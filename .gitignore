@@ -1,0 +1,16 @@
+# Robot360: recordings and processed sessions live in Google Drive (My Drive\Sync_Workspace), not in git
+Robot360/sessions/
+Robot360/pipeline/viewer-template/data/snapshots/
+
+# Large media and intermediate files
+*.insv
+*.lrv
+*.mp4
+*.gray
+*.bin
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+node_modules/

@@ -1,0 +1,145 @@
+// Local server for the 360 viewer.
+// - serves this folder on http://127.0.0.1:8360 (or the next free port) - video needs HTTP range requests for seeking
+// - /still?f=<frame> returns that frame of the full-size export as a JPEG (used when the viewer is paused);
+//   which export is named in data/viewer.json (written by the Robot360 pipeline)
+// - /api/notes, /api/snapshot/<id>.jpg store the viewer's notes in data/annotations.json and data/snapshots/
+// usage: node serve.mjs [--open] [--port N] [--notes-dir DIR]        env: PORT, MASTER_8K (path to the 8K export), NOTES_DIR
+import http from 'node:http';
+import { createReadStream, statSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, extname, normalize, dirname, sep, isAbsolute } from 'node:path';
+import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
+const PORT = Number(arg('--port') || process.env.PORT || 8360);
+let VIEW = {}; try { VIEW = JSON.parse(readFileSync(join(ROOT, 'data', 'viewer.json'), 'utf8')); } catch { }
+const NAME = VIEW.masterName || 'hallway_run003_360_8k.mp4';
+const MASTER = [process.env.MASTER_8K, VIEW.master && (isAbsolute(VIEW.master) ? VIEW.master : join(ROOT, VIEW.master)),
+  join(ROOT, 'media', NAME), join(ROOT, '..', NAME), join(os.homedir(), 'Downloads', NAME)].find(p => p && existsSync(p));
+const MW = VIEW.width || 7680, MH = VIEW.height || 3840, FRAME_DUR = VIEW.fps ? 1 / VIEW.fps : 1001 / 30000;
+const TITLE = VIEW.title || 'Hallway 360 viewer';
+// paused-frame cache, one per export: the same frame number is a different picture in another run
+const CACHE = join(os.tmpdir(), 'robot360_stills', createHash('sha1').update(`${MASTER}|${MASTER ? statSync(MASTER).size : 0}`).digest('hex').slice(0, 12));
+mkdirSync(CACHE, { recursive: true });
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
+
+function sendFile(req, res, file, type) {
+  let size; try { size = statSync(file).size; } catch { res.writeHead(404); return res.end('not found'); }
+  const headers = { 'Content-Type': type || TYPES[extname(file).toLowerCase()] || 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (m && (m[1] || m[2])) {
+    let start = m[1] ? Number(m[1]) : size - Number(m[2]);
+    let end = m[1] && m[2] ? Number(m[2]) : size - 1;
+    if (start < 0) start = 0; if (end >= size) end = size - 1;
+    if (start > end) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+    res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
+    return createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': size });
+  if (req.method === 'HEAD') return res.end();
+  createReadStream(file).pipe(res);
+}
+
+let job = null; // only the latest still request is decoded; a newer one cancels the older
+function still(req, res, f) {
+  if (!MASTER) { res.writeHead(404); return res.end('8K export not found'); }
+  const out = join(CACHE, `f_${f}.jpg`);
+  if (existsSync(out)) return sendFile(req, res, out, 'image/jpeg');
+  if (job) { job.proc.kill(); job = null; }
+  const tmp = out + '.part.jpg';
+  const ss = Math.max(0, (f - 0.3) * FRAME_DUR).toFixed(4);
+  const proc = spawn('ffmpeg', ['-v', 'error', '-y', '-ss', ss, '-i', MASTER, '-frames:v', '1',
+    '-vf', 'scale=in_color_matrix=bt709:out_color_matrix=bt601:in_range=full:out_range=full,format=yuvj420p', '-q:v', '3', tmp], { windowsHide: true });
+  const me = { proc }; job = me;
+  let done = false;
+  req.on('close', () => { if (!done && job === me) { proc.kill(); job = null; } });
+  proc.on('close', code => {
+    done = true; if (job === me) job = null;
+    if (code !== 0 || !existsSync(tmp)) { if (!res.headersSent) { res.writeHead(500); res.end('decode failed'); } return; }
+    try { renameSync(tmp, out); } catch { /* another request finished first */ }
+    prune(); sendFile(req, res, existsSync(out) ? out : tmp, 'image/jpeg');
+  });
+}
+function prune() {
+  const files = readdirSync(CACHE).filter(n => n.endsWith('.jpg') && !n.includes('.part'))
+    .map(n => ({ n, t: statSync(join(CACHE, n)).mtimeMs })).sort((a, b) => b.t - a.t);
+  for (const { n } of files.slice(60)) try { unlinkSync(join(CACHE, n)); } catch { }
+}
+
+// ---- notes (annotations) : data/annotations.json + data/snapshots/<id>.jpg ----
+const NOTES_DIR = arg('--notes-dir') || process.env.NOTES_DIR || join(ROOT, 'data');
+const NOTES = join(NOTES_DIR, 'annotations.json'), SNAPS = join(NOTES_DIR, 'snapshots');
+mkdirSync(SNAPS, { recursive: true });
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = []; let n = 0;
+    req.on('data', c => { n += c.length; if (n > limit) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks))); req.on('error', reject);
+  });
+}
+const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+async function notesApi(req, res, url) {
+  try {
+    if (url.pathname === '/api/notes' && req.method === 'GET') {
+      if (!existsSync(NOTES)) return json(res, 200, { version: 1, items: [] });
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return createReadStream(NOTES).pipe(res);
+    }
+    if (url.pathname === '/api/notes' && req.method === 'PUT') {
+      const body = await readBody(req, 20e6); const data = JSON.parse(body.toString('utf8'));
+      if (!data || !Array.isArray(data.items)) return json(res, 400, { error: 'expected {items: [...]}' });
+      if (existsSync(NOTES)) writeFileSync(NOTES.replace(/\.json$/, '.bak.json'), readFileSync(NOTES));   // keep the previous version
+      const tmp = NOTES + '.tmp'; writeFileSync(tmp, JSON.stringify(data, null, 1)); renameSync(tmp, NOTES);
+      return json(res, 200, { ok: true, count: data.items.length });
+    }
+    const m = /^\/api\/snapshot\/([A-Za-z0-9_-]{1,64})\.jpg$/.exec(url.pathname);
+    if (m && req.method === 'PUT') { const body = await readBody(req, 8e6); writeFileSync(join(SNAPS, m[1] + '.jpg'), body); return json(res, 200, { ok: true }); }
+    if (m && req.method === 'DELETE') { try { unlinkSync(join(SNAPS, m[1] + '.jpg')); } catch { } return json(res, 200, { ok: true }); }
+    return json(res, 404, { error: 'unknown api' });
+  } catch (e) { return json(res, 500, { error: String(e.message || e) }); }
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (url.pathname.startsWith('/api/')) return notesApi(req, res, url);
+  const snap = /^\/data\/snapshots\/([A-Za-z0-9_-]{1,64}\.jpg)$/.exec(url.pathname);
+  if (snap) return sendFile(req, res, join(SNAPS, snap[1]), 'image/jpeg');
+  if (url.pathname === '/still/info') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ available: !!MASTER, width: MW, height: MH }));
+  }
+  if (url.pathname === '/viewer/id') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({ root: ROOT, title: TITLE }));
+  }
+  if (url.pathname === '/still') {
+    const f = Math.max(0, Math.floor(Number(url.searchParams.get('f')) || 0));
+    return still(req, res, f);
+  }
+  const rel = normalize(decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)).replace(/^[\\/]+/, '');
+  const file = join(ROOT, rel);
+  if (!file.startsWith(ROOT + sep)) { res.writeHead(403); return res.end(); }
+  sendFile(req, res, file);
+});
+const openUrl = url => { if (process.argv.includes('--open')) spawn('cmd', ['/c', 'start', '', url], { windowsHide: true, detached: true }).unref(); };
+let port = PORT;
+server.on('error', async err => {
+  if (err.code !== 'EADDRINUSE') throw err;
+  const url = `http://127.0.0.1:${port}/`;
+  let same = false; try { const r = await fetch(url + 'viewer/id'); same = r.ok && (await r.json()).root === ROOT; } catch { }
+  if (same) { console.log(`This viewer is already running at ${url} - opening it.`); openUrl(url); setTimeout(() => process.exit(0), 1500); return; }
+  if (port >= PORT + 9) { console.log(`Ports ${PORT}-${port} are all in use - close another viewer and try again.`); setTimeout(() => process.exit(1), 4000); return; }
+  port++; server.listen(port, '127.0.0.1');   // another session's viewer has this port: use the next one
+});
+server.on('listening', () => {
+  const url = `http://127.0.0.1:${port}/`;
+  console.log(`${TITLE}: ${url}`);
+  console.log(MASTER ? `Full-size paused frames from: ${MASTER}` : `Export ${NAME} not found - paused frames will use the 4K video`);
+  console.log('Close this window to stop the viewer.');
+  openUrl(url);
+});
+server.listen(port, '127.0.0.1');

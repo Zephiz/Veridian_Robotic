@@ -1,0 +1,78 @@
+// Per-frame robot track for the viewer, in the time of the stitched export.
+import { interp, wrap180 } from './util.mjs';
+import { WALK_SD } from './insv.mjs';
+
+// heading = X5 gyro yaw, drift-corrected to the robot keyframe yaw (piecewise linear residual);
+// position = keyframe poses, interpolated in proportion to walking (X5 accel), not just time.
+// E: x5_t = export_t + E (0 unless the export's start was trimmed).
+export function buildTrack({ imu, W, k, D, act, poses, frames, fps, E }) {
+  const T = imu.T, n = T.length, Y = new Float64Array(n);
+  for (let i = 1; i < n; i++) Y[i] = Y[i - 1] + (-W[i]) * k * (T[i] - T[i - 1]);
+  const gy = t => interp(T, Y, t);
+  const r0 = poses[0].t; let un = 0, prev = null;
+  const K = poses.map((p, i) => {
+    let y = p.yaw; if (prev !== null) { while (y + un - prev > 180) un -= 360; while (y + un - prev < -180) un += 360; } y += un; prev = y;
+    return { k: i, vt: p.t - r0 - D, x: p.x, y: p.y, yaw: y, yawRaw: p.yaw };
+  });
+  const c = K[0].yaw - gy(K[0].vt), KT = K.map(q => q.vt), KR = K.map(q => q.yaw - (gy(q.vt) + c));
+  const AT = [act[0].t], AC = [0]; for (const a of act) { AT.push(a.t + 0.5); AC.push(AC.at(-1) + (a.sd >= WALK_SD ? 0.5 : 0)); }
+  const cum = t => interp(AT, AC, t);
+  const rows = [];
+  for (let f = 0; f < frames; f++) {
+    const t = f / fps + E; let x, y;
+    if (t <= K[0].vt) { x = K[0].x; y = K[0].y; } else if (t >= K.at(-1).vt) { x = K.at(-1).x; y = K.at(-1).y; }
+    else {
+      let i = 0; while (K[i + 1].vt < t) i++; const a = K[i], b = K[i + 1], da = cum(b.vt) - cum(a.vt);
+      const u = da > 1e-6 ? (cum(t) - cum(a.vt)) / da : (t - a.vt) / (b.vt - a.vt); x = a.x + (b.x - a.x) * u; y = a.y + (b.y - a.y) * u;
+    }
+    rows.push([x, y, gy(t) + c + interp(KT, KR, t)]);
+  }
+  const residual = Math.sqrt(KR.reduce((s, v) => s + v * v, 0) / KR.length);
+  return { rows, keyframes: K.map(q => ({ k: q.k, t: q.vt - E, x: q.x, y: q.y, yaw: q.yawRaw })), driftRms: residual, driftMax: Math.max(...KR.map(Math.abs)) };
+}
+
+// Heading read `shift` s later than the frame (fitted on run 003: 0.19 s), linear between frames.
+export function shiftedHeading(rows, fps, shift) {
+  const m = rows.length;
+  return rows.map((_, i) => { const x = Math.max(0, Math.min(m - 1.0001, i + shift * fps)), a = Math.floor(x), u = x - a; return rows[a][2] + (rows[Math.min(m - 1, a + 1)][2] - rows[a][2]) * u; });
+}
+
+// Turns on the spot (>= 45 deg within 3 s while moving < 0.6 m): the sync turns at the start and end of a run.
+export function findEvents(rows, heading, keyframes, fps) {
+  const N = rows.length, w = Math.round(3 * fps), hits = [];
+  for (let i = 0; i + w < N; i += 3) {
+    const dh = Math.abs(heading[i + w] - heading[i]), dp = Math.hypot(rows[i + w][0] - rows[i][0], rows[i + w][1] - rows[i][1]);
+    if (dh >= 45 && dp < 0.6) hits.push(i);
+  }
+  const turns = []; for (const i of hits) { const last = turns.at(-1); if (last && i <= last.b + w) last.b = i; else turns.push({ a: i, b: i }); }
+  const t0 = keyframes[0].t, t1 = keyframes.at(-1).t, span = t1 - t0;
+  const ev = [{ t: +t0.toFixed(2), label: 'Mapping starts' }];
+  turns.forEach((s, j) => {
+    const t = (s.a + w / 2) / fps; let label = 'Turn on the spot';
+    if (j === 0 && t < t0 + 0.4 * span) label = 'Sync turn (start)'; else if (j === turns.length - 1 && t > t0 + 0.6 * span) label = 'Sync turn (end)';
+    ev.push({ t: +t.toFixed(2), label });
+  });
+  ev.push({ t: +t1.toFixed(2), label: 'Mapping ends' });
+  return ev.sort((a, b) => a.t - b.t);
+}
+
+// window.TOUR for the viewer. rows are packed per frame: x cm, y cm, heading 0.1 deg, robot-forward longitude 0.1 deg.
+export function tourData({ id, title, fps, rows, heading, fwd, keyframes, events, map, camera, ctrlOffset, robotOffset, hasFront, sync }) {
+  const packed = []; for (let i = 0; i < rows.length; i++) packed.push(Math.round(rows[i][0] * 100), Math.round(rows[i][1] * 100), Math.round(heading[i] * 10), Math.round(fwd[i] * 10));
+  return {
+    id, title, fps, frames: rows.length, duration: rows.length / fps,
+    video: 'media/pano_4k.mp4', controller: hasFront ? 'media/controller.mp4' : null,
+    ctrlOffset, robotOffset, mountYaw: camera.mountYaw,
+    map: { png: 'data/occ_grid.png', res: map.res, origin: map.origin, w: map.W, h: map.H },
+    rows: packed, keyframes: keyframes.map(k => ({ k: k.k, t: +k.t.toFixed(3), x: +k.x.toFixed(3), y: +k.y.toFixed(3), yaw: +k.yaw.toFixed(2) })), events,
+    camera: { cz: camera.cz, dfwd: camera.dfwd, dleft: camera.dleft, dyaw: 0, floorZ: camera.floorZ, ceilZ: camera.ceilZ },
+    cloud: 'data/cloud.bin',
+    notes: {
+      rows: 'per frame: x_cm, y_cm, heading_decideg (CCW from map +x), fwd_decideg (robot forward as equirect longitude in the export, right = +)',
+      sync,
+    },
+  };
+}
+
+// helper for the QA: robot-forward longitude, unwrapped
+export const lonOf = (fwd, i) => wrap180(fwd[i]);

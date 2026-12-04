@@ -1,0 +1,43 @@
+ROBOT360 - from a robot mapping run to a 360 viewer
+====================================================
+
+One command turns a mapping run (robot map + X5 360 video + front-camera video) into the 360 viewer with
+floor plan, front camera and notes, plus a QA report that says whether everything lined up.
+
+  New Session.cmd ...... makes sessions\<date>_<name>\ with folders for each recording
+  Process Session.cmd .. processes a session (pick from the list, or drag a session folder onto it)
+  CHECKLIST.txt ........ what to do in the field and afterwards, Studio export settings, what the QA colours mean
+
+Folders
+  sessions\<date>_<name>\
+    session.json         name, notes; "inputs" can point at files elsewhere instead of copying them
+    robot\ x5\ frontcam\ export\    the recordings (see WHERE FILES GO.txt in each session)
+    viewer\              the finished viewer: "Open 360 Viewer.cmd". Copy this folder to share it.
+    qa\report.html       checks, numbers and pictures
+    work\                in-between files and log.txt (can be deleted; the next run then redoes the slow steps)
+  pipeline\              the scripts, the viewer template, and camera_mount.json (last camera fit, used as a start)
+
+What "Process Session" does
+   1. Finds the files.                     Needs: map folder, VID_..._00_....insv, the stitched export.
+   2. Reads the robot map, checks the path lies on open floor, draws qa\path.png.
+   3. Lines up X5 and robot time: the X5's gyro against every turn between robot keyframes, searched over the
+      whole recording (clocks are not used, so device clocks don't need syncing).
+   4. Checks the stitched export. If it's missing, prints the Studio settings and waits for it to appear.
+   5. Makes the 4K playback copy (the slowest step, ~10 min for a 4 min run).
+   6. Checks the export starts at the first recorded frame (picture motion vs. the LRV, and sound).
+   7. Lines up the front camera by matching movement (whole run, then start/middle/end for drift).
+   8. Tracks the robot body at the bottom of every 360 frame, which gives where "robot forward" is.
+   9. Builds the per-frame position and heading; finds the sync turns.
+  10. Fits where the camera sits on the robot (height, offsets, direction) by matching lidar edges with
+      edges in 12 frames; packs the lidar cloud for notes.
+  11. Writes viewer\ and qa\report.html.
+  Slow steps are remembered: running it again only redoes what changed. Notes in viewer\data are kept.
+  Force a step again with:  node pipeline\process-session.mjs <session> --redo transcode,front,body,calib,cloud  (or all)
+
+Needs: Node.js and ffmpeg on the PC that processes.
+  winget install OpenJS.NodeJS.LTS
+  winget install Gyan.FFmpeg
+  To process on the gaming PC, copy the whole Robot360 folder there.
+
+Run 003 (3 Dec 2026) is in sessions\2026-12-03_run003. Its session.json points at the original files in
+Desktop\Hallway_Video, Desktop\Robot Maps and Downloads, so nothing was copied.

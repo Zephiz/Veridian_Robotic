@@ -1,0 +1,131 @@
+// Shared helpers for the Robot360 pipeline: ffmpeg/ffprobe, logging, step cache, small maths.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync, statSync, appendFileSync, mkdirSync, unlinkSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import os from 'node:os';
+
+export const D2R = Math.PI / 180;
+export const wrap180 = a => ((a % 360) + 540) % 360 - 180;
+
+function findTool(name) {
+  const env = process.env[name.toUpperCase() + '_PATH'];
+  if (env && existsSync(env)) return env;
+  const r = spawnSync('where', [name], { encoding: 'utf8', windowsHide: true });
+  if (r.status === 0) { const p = r.stdout.split(/\r?\n/).map(s => s.trim()).find(s => s); if (p) return p; }
+  for (const p of [join(os.homedir(), 'AppData/Local/Microsoft/WinGet/Links', name + '.exe'), `C:/ffmpeg/bin/${name}.exe`]) if (existsSync(p)) return p;
+  return null;
+}
+export const FFMPEG = findTool('ffmpeg'), FFPROBE = findTool('ffprobe');
+
+// ---------- logging ----------
+let LOG = null;
+export function setLog(file) { LOG = file; mkdirSync(dirname(file), { recursive: true }); appendFileSync(file, `\n==== ${new Date().toISOString()} ====\n`); }
+export function log(...a) { const s = a.join(' '); console.log(s); if (LOG) appendFileSync(LOG, s + '\n'); }
+export function warn(...a) { log('  ! ' + a.join(' ')); }
+export function progress(label, frac) { process.stdout.write(`\r  ${label} ${Math.min(100, frac * 100).toFixed(0)}%   `); if (frac >= 1) process.stdout.write('\n'); }
+
+// ---------- json / files ----------
+export const readJson = f => JSON.parse(readFileSync(f, 'utf8'));
+export const writeJson = (f, o) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify(o, null, 1)); };
+export function fileSig(f) { const s = statSync(f); return `${f}|${s.size}|${Math.round(s.mtimeMs)}`; }
+
+// Remembers which heavy steps are done, keyed by their inputs, so a re-run skips them.
+export class Steps {
+  constructor(file) { this.file = file; this.s = existsSync(file) ? readJson(file) : {}; }
+  ok(name, key, outputs = []) { const e = this.s[name]; return !!e && e.key === key && outputs.every(o => existsSync(o)); }
+  mark(name, key, info = {}) { this.s[name] = { key, at: new Date().toISOString(), ...info }; writeJson(this.file, this.s); }
+  info(name) { return this.s[name] || {}; }
+}
+
+// ---------- maths ----------
+export function interp(X, V, x) {
+  const m = X.length; if (x <= X[0]) return V[0]; if (x >= X[m - 1]) return V[m - 1];
+  let lo = 0, hi = m - 1; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (X[md] <= x) lo = md; else hi = md; }
+  const d = X[hi] - X[lo]; return d > 0 ? V[lo] + (V[hi] - V[lo]) * (x - X[lo]) / d : V[lo];
+}
+
+// ---------- ffprobe / ffmpeg ----------
+export function probe(file) {
+  const r = spawnSync(FFPROBE, ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', file], { encoding: 'utf8', windowsHide: true, maxBuffer: 1e8 });
+  if (r.status !== 0) throw new Error(`Could not read ${file}: ${r.stderr.trim()}`);
+  const j = JSON.parse(r.stdout);
+  const v = j.streams.find(s => s.codec_type === 'video'), a = j.streams.find(s => s.codec_type === 'audio');
+  const rate = v ? (v.avg_frame_rate && v.avg_frame_rate !== '0/0' ? v.avg_frame_rate : v.r_frame_rate) : '0/1';
+  const [rn, rd] = rate.split('/').map(Number);
+  return { file, duration: Number(j.format.duration), size: Number(j.format.size),
+    video: v ? { codec: v.codec_name, width: v.width, height: v.height, fps: rd ? rn / rd : 0, rate, frames: Number(v.nb_frames) || 0, range: v.color_range || 'unknown' } : null, audio: !!a };
+}
+
+// Runs ffmpeg; shows a percentage when `total` (seconds of output) and `label` are given.
+// `stdout(stream)` receives ffmpeg's stdout when the output is '-'.
+export function ffmpeg(args, { total = 0, label = '', stdout = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(FFMPEG, ['-hide_banner', '-nostats', '-v', 'error', '-progress', 'pipe:2', ...args],
+      { windowsHide: true, stdio: ['ignore', stdout ? 'pipe' : 'ignore', 'pipe'] });
+    let err = '', last = -1, buf = '';
+    p.stderr.on('data', d => {
+      buf += d; let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        const m = /^out_time_us=(\d+)/.exec(line);
+        if (m) { if (total && label) { const pct = Math.min(100, Math.floor(Number(m[1]) / 1e4 / total)); if (pct >= last + 5) { last = pct; process.stdout.write(`\r  ${label} ${pct}%   `); } } }
+        else if (line && !/^[a-z_0-9.]+=/.test(line)) err += line + '\n';
+      }
+    });
+    if (stdout) stdout(p.stdout);
+    p.on('error', reject);
+    p.on('close', code => {
+      if (total && label) process.stdout.write(`\r  ${label} done      \n`);
+      code === 0 ? resolve(err) : reject(new Error(`ffmpeg failed (${code}): ${err.slice(-1500)}`));
+    });
+  });
+}
+
+// Decodes a video to small gray frames and hands each frame (a Buffer, valid only during the call) to onFrame.
+export async function grayFrames(input, w, h, onFrame, { pre = [], vf = '', total = 0, label = '', fps = '30000/1001' } = {}) {
+  const F = w * h; let pending = Buffer.alloc(0), n = 0;
+  const filter = `${vf ? vf + ',' : ''}fps=${fps},scale=${w}:${h}:flags=area,format=gray`;
+  await ffmpeg([...pre, '-i', input, '-map', '0:v:0', '-vf', filter, '-f', 'rawvideo', '-'], { total, label, stdout: s => s.on('data', c => {
+    pending = pending.length ? Buffer.concat([pending, c]) : c;
+    let off = 0; while (pending.length - off >= F) { onFrame(pending.subarray(off, off + F), n++); off += F; }
+    pending = Buffer.from(pending.subarray(off));
+  }) });
+  return n;
+}
+
+// Mean absolute difference between consecutive frames (a motion signal for lining videos up).
+export async function motionSignal(input, w, h, opts = {}) {
+  const m = []; let prev = null;
+  await grayFrames(input, w, h, (f) => {
+    let s = 0; if (prev) for (let i = 0; i < f.length; i++) s += Math.abs(f[i] - prev[i]);
+    m.push(prev ? s / f.length : 0); prev = Buffer.from(f);
+  }, opts);
+  return m;
+}
+
+// Mono 8 kHz float audio from a file (start ss, duration dur seconds).
+export async function audioClip(file, ss, dur) {
+  const chunks = [];
+  await ffmpeg(['-ss', String(ss), '-t', String(dur), '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', '8000', '-f', 'f32le', '-'], { stdout: s => s.on('data', c => chunks.push(c)) });
+  const b = Buffer.concat(chunks); return new Float32Array(b.buffer, b.byteOffset, Math.floor(b.length / 4));
+}
+
+// Writes an RGB (3 channels) or gray (1 channel) image as PNG/JPG through ffmpeg.
+export function saveImage(file, w, h, data, channels = 3) {
+  const tmp = file + (channels === 3 ? '.tmp.ppm' : '.tmp.pgm');
+  writeFileSync(tmp, Buffer.concat([Buffer.from(`${channels === 3 ? 'P6' : 'P5'}\n${w} ${h}\n255\n`), Buffer.from(data.buffer, data.byteOffset, data.byteLength)]));
+  const r = spawnSync(FFMPEG, ['-v', 'error', '-y', '-i', tmp, ...(file.endsWith('.jpg') ? ['-q:v', '3'] : []), file], { windowsHide: true, encoding: 'utf8' });
+  try { unlinkSync(tmp); } catch { }
+  if (r.status !== 0) throw new Error('image write failed: ' + r.stderr);
+}
+// ffmpeg writing raw output to stdout; returns it as a Buffer
+export function ffBuffer(args) {
+  const r = spawnSync(FFMPEG, ['-hide_banner', '-v', 'error', ...args, '-'], { windowsHide: true, maxBuffer: 2e9 });
+  if (r.status !== 0) throw new Error('ffmpeg failed: ' + String(r.stderr || '').slice(-1500));
+  return r.stdout;
+}
+export function ffSync(args) {
+  const r = spawnSync(FFMPEG, ['-hide_banner', '-v', 'error', '-y', ...args], { windowsHide: true, encoding: 'utf8', maxBuffer: 1e9 });
+  if (r.status !== 0) throw new Error('ffmpeg failed: ' + (r.stderr || '').slice(-1500));
+  return r;
+}

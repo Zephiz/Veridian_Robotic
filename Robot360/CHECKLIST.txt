@@ -1,0 +1,50 @@
+ROBOT360 FIELD CHECKLIST - one mapping run
+==========================================
+
+BEFORE
+  [ ] Robot, X5 and controller charged; X5 card has room (about 1.5 GB per minute at 8K).
+  [ ] X5 on the robot in the marked mount, same height and direction as last time.
+      (The pipeline fits the mount every run, but starts from the last result.)
+  [ ] X5 in 360 video mode, same settings as last time (29.97 fps).
+  [ ] Laptop on the robot's network, MobaXterm connected to the robot.
+
+START
+  1. Start the front-camera screen recording on the controller.
+  2. Press record on the X5.
+  3. Start mapping in MobaXterm (dr map mapping).
+  4. Let the robot stand still for at least 10 s.
+  5. SYNC TURN: turn on the spot about 90 deg left, then back. Stand 2 s.
+  6. Walk the route.
+
+END
+  7. Stop where you like and do the SYNC TURN again (90 deg left and back). Stand still 5 s.
+  8. Stop mapping in MobaXterm.
+  9. Stop the X5, then stop the front-camera recording.
+     (Every recording must cover the whole mapping run: start them before mapping and stop them after.)
+
+AFTER
+ 10. Double-click "New Session.cmd" and give the run a short name (e.g. hallway run 004).
+     A folder opens with robot\  x5\  frontcam\  export\
+ 11. robot\     copy the map folder from the robot (the newest map-YYYYMMDD-HHMMSS), for example in PowerShell:
+                  scp -r user@10.21.31.106:/var/opt/robot/data/maps/map-YYYYMMDD-HHMMSS "<session folder>\robot\"
+ 12. x5\        from the X5 card: VID_..._00_....insv and the matching LRV_..._01_....lrv (the originals)
+ 13. frontcam\  the front-camera recording from the controller (.mp4)
+ 14. Stitch the 360 video in Insta360 Studio (settings below) and save it into export\
+ 15. Double-click "Process Session.cmd" and pick the session (or drag the session folder onto it).
+     About 15-25 min. When it finishes, the QA report opens: green = fine, yellow = look at it, red = redo something.
+ 16. Open the viewer: <session>\viewer\Open 360 Viewer.cmd
+
+INSTA360 STUDIO EXPORT SETTINGS
+  - Import VID_..._00_....insv (keep the LRV file next to it).
+  - Trim: do NOT trim the start. Trimming the end is fine (the pipeline also corrects a trimmed start, but don't rely on it).
+  - FlowState Stabilization: ON.  Direction Lock: on or off, either works.  Tilt Recovery / Jitter restoration: off.
+  - Export: 360 Video, 8K 7680 x 3840 (5.7K 5760 x 2880 also works), frame rate "match source", H.265, default bitrate.
+  - The laptop's GPU crashed on 8K exports: stitch on the gaming PC and bring the .mp4 back.
+
+IF THE QA REPORT SHOWS RED OR YELLOW
+  X5 <-> robot timing       Sync turns missing or too gentle, or the X5 started after mapping. Redo the run if red.
+  Export start              The start was trimmed in Studio. Corrected automatically; re-export untrimmed if it says the
+                            picture and sound disagree.
+  Front camera timing       The front-camera recording didn't move with the robot (or covers a different run).
+  Camera direction fit      Check the red-line pictures; dark or featureless places can confuse it.
+  Robot body tracking       Something covered the bottom of the 360 picture (cable, hand, bag on the robot).
