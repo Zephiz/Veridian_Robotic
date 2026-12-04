@@ -37,7 +37,8 @@ What "Process Session" does
 Needs: Node.js and ffmpeg on the PC that processes.
   winget install OpenJS.NodeJS.LTS
   winget install Gyan.FFmpeg
-  To process on the gaming PC, copy the whole Robot360 folder there.
+  Robot360 lives in My Drive\Sync_Workspace, so Google Drive keeps it the same on every PC.
 
-Run 003 (3 Dec 2026) is in sessions\2026-12-03_run003. Its session.json points at the original files in
-Desktop\Hallway_Video, Desktop\Robot Maps and Downloads, so nothing was copied.
+Run 003 (3 Dec 2026) is in sessions\2026-12-03_run003. All its recordings are inside that folder
+(robot\ x5\ frontcam\ export\), and session.json uses paths relative to it, so it works on any PC.
+The first hand-made viewer for this run (with its notes) is in extras\360_viewer.

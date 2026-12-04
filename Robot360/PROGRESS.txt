@@ -1,7 +1,8 @@
 ROBOT360 PIPELINE - work in progress (paused 4 Dec 2026)
 ========================================================
 
-Nothing here is used yet. The run 003 viewer in Desktop\Hallway_Video\360_viewer is unchanged and still works.
+Nothing here is used yet. The run 003 viewer in sessions\2026-12-03_run003\extras\360_viewer is unchanged (it plays,
+but its 8K paused frames looked in Downloads; the new viewer\ finds the 8K in export\).
 
 Done so far
   pipeline\lib\util.mjs   ffmpeg/ffprobe helpers, logging, step cache (re-runs skip finished heavy steps)
