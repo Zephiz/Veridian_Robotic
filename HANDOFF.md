@@ -2,6 +2,7 @@
 
 Read this first when you switch machines. Newest entries at the top of the log.
 Worked on Robot360 before 5 Dec 2026? Read [docs/2026-12-05_reorganisation.md](docs/2026-12-05_reorganisation.md): all paths changed.
+Starting the next work session? Read [docs/NEXT_SESSION_BRIEF.md](docs/NEXT_SESSION_BRIEF.md): context, goal and phased plan.
 
 ## Where things are
 
