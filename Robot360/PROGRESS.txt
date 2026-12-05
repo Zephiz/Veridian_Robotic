@@ -1,24 +1,9 @@
-ROBOT360 PIPELINE - work in progress (paused 4 Dec 2026)
-========================================================
+ROBOT360 - progress
+===================
 
-Nothing here is used yet. The run 003 viewer in sessions\2026-12-03_run003\extras\360_viewer is unchanged (it plays,
-but its 8K paused frames looked in Downloads; the new viewer\ finds the 8K in export\).
+The Phase 1 pipeline is built and runs end to end on run 003 (verdict: warn).
 
-Done so far
-  pipeline\lib\util.mjs   ffmpeg/ffprobe helpers, logging, step cache (re-runs skip finished heavy steps)
-  pipeline\lib\map.mjs    reads the robot map folder (occ grid, poses, lidar cloud), draws the path check image
-                          (tested on map-20261203-162418: 105 poses, all on the floor plan)
-
-Still to build
-  lib\insv.mjs        X5 gyro/accel from the .insv trailer (record 3 = IMU, record 4 = frame times)
-  lib\sync.mjs        robot <-> X5 time fit (whole-run search), front camera motion match, export trim check (audio + LRV motion)
-  lib\bodyshift.mjs   robot-forward direction in every frame (search follows the last position, so Direction Lock on/off both work)
-  lib\track.mjs       per-frame position/heading, events (sync turns found automatically), viewer data
-  lib\calib.mjs       camera mount fit to the lidar: full-circle yaw search, then fine fit; saved as the prior for the next run
-  process-session.mjs one command; waits for the Studio export if it is missing; writes viewer\ and qa\report.html
-  new-session.mjs     makes sessions\<date>_<name>\ with robot\ x5\ frontcam\ export\ folders
-  viewer-template\    current viewer + per-session fixes (8K file name from data\viewer.json, separate still cache
-                      per run, next free port if another run's viewer is open, browser-only notes kept per run)
-  Process Session.cmd, New Session.cmd, CHECKLIST.txt (field routine + Studio export settings), README.txt
-  Test: run 003 as sessions\2026-12-03_run003 (pointing at the original files, no copies) and compare with the
-        known results: x5_t = robot_t + 0.698, controller_t = x5_t - 3.237, camera 0.615 m / 0.10 / -0.04, yaw -83.8.
+For the full picture read, in this order:
+  docs\ROBOT360_CONTEXT.md        what was built 2-5 Dec, how it works, open issues (section 9)
+  docs\NEXT_SESSION_BRIEF.md      goal, plan and phases for the next work session
+  HANDOFF.md                      where things are and the machine-switching log

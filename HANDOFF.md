@@ -2,6 +2,7 @@
 
 Read this first when you switch machines. Newest entries at the top of the log.
 Worked on Robot360 before 5 Dec 2026? Read [docs/2026-12-05_reorganisation.md](docs/2026-12-05_reorganisation.md): all paths changed.
+Full project context (2 to 5 Dec): [docs/ROBOT360_CONTEXT.md](docs/ROBOT360_CONTEXT.md).
 Starting the next work session? Read [docs/NEXT_SESSION_BRIEF.md](docs/NEXT_SESSION_BRIEF.md): context, goal and phased plan.
 
 ## Where things are
@@ -24,7 +25,7 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 
 ## Current state
 
-- Robot360 pipeline: all steps written; run 003 processed once (verdict: warn). See `Robot360\PROGRESS.txt`.
+- Robot360 pipeline: all steps written; run 003 processed (verdict: warn). Open issues: `docs/ROBOT360_CONTEXT.md` section 9.
 - Run 003's recordings are inside its session folder; `session.json` uses relative paths.
 
 ## Log

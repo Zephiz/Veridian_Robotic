@@ -18,6 +18,9 @@ The robot's two vendor guides are already in the repo as Markdown (section 3).
 ## 1. Start here
 
 1. Repo: `github.com/Zephiz/Veridian_Robotic`, branch `main`. Read in this order:
+   - **`docs/ROBOT360_CONTEXT.md`**: the earlier session's full context, read this first. It covers what was
+     built from 2 to 5 Dec, how the recordings are lined up, the camera model, the viewer and notes, the
+     pipeline steps, **the open issues (section 9)** and **the rules the user set (section 11)**.
    - `HANDOFF.md`: where things are and the switching routine. Add a log entry when you finish a phase.
    - `docs/2026-12-05_reorganisation.md`: what changed on 5 Dec. All the old paths are gone.
    - `Robot360/README.txt`, `Robot360/CHECKLIST.txt` (field routine), `Robot360/PROGRESS.txt`,
@@ -52,8 +55,11 @@ The robot's two vendor guides are already in the repo as Markdown (section 3).
    - **Never command robot motion without the user's explicit go-ahead,** and only with a trained operator and
      a spotter on the emergency stop. Navigation tasks (type 1003) are robot motion. Reading pose, maps and
      camera streams is fine.
-   - Don't store robot passwords in git. The vendor's default SSH/VNC password is a single quote; set up an
-     SSH key for the user instead.
+   - **The user's standing rules** (context, section 11): never type or handle passwords (the user types the
+     robot password); keep original footage untouched; **don't change the robot's time settings**
+     (NTP/chrony, or the protocol's time-sync messages 1101/15 and GPS sync); note authors are typed by the
+     user. The Insta360 Studio export settings are listed there too.
+   - Don't store robot passwords in git. For SSH key setup, the user types the password once.
    - If you can't run commands on the user's PC (no shell), give exact commands for the user to run, and
      check results through the files.
 
@@ -95,8 +101,14 @@ The robot's two vendor guides are already in the repo as Markdown (section 3).
 **Run 003 result:** verdict **warn**. Camera 1.21 m above the floor; yaw -84.7°;
 `x5_t = robot_t + 0.696 s`; front camera = export - 3.27 s.
 
-**Known bug:** the three front-camera QA pictures are skipped ("ffmpeg failed: Invalid data found when
-processing input"). It also happened on 4 Dec.
+**Known issues:** see context section 9. Most urgent:
+
+- **9a:** run 003's `viewer\media\controller.mp4` is damaged (decode errors). That's why the front-camera QA
+  pictures are skipped. Fix with `--redo front`, then add a decode check after every encode.
+- **9b:** the export-start decision should trust sound over picture motion. The current −1 frame is wrong.
+- **9c:** sync turns are detected split in two.
+- **9d, 9e:** compare tracks frame by frame against the hand-built viewer, and check floor and ceiling height.
+- **9g:** the pipeline-built viewer still needs browser checks.
 
 ## 3. Hardware and interfaces (from the vendor guides and the SDK package)
 
@@ -121,7 +133,8 @@ processing input"). It also happened on 4 Dec.
 - **Sleep mode** (firmware ≥1.1.2): the robot lies down after a period with no messages. Keep this in mind
   for long idle periods; the protocol has a heartbeat (1.2.1) and sleep settings (1.2.9).
 - **Mapping** on NOS:
-  - `sudo drmap mapping [-n name] [-s no RViz] [-b don't activate]`, then `sudo drmap stop_mapping`
+  - `sudo drmap mapping [-n name] [-s no RViz] [-b don't activate]`, then `sudo drmap stop_mapping` (vendor
+    guide). CHECKLIST and the context say `dr map mapping`; check with the user which one their robot uses.
   - Maps are in `/var/opt/robot/data/maps/<name>-<date>-<time>/`, with an `active` symlink
   - `drmap pack` zips the active map to `/home/user/Downloads`
   - Map↔pixel conversion uses `occ_grid.yaml` (resolution, origin)
@@ -134,7 +147,8 @@ processing input"). It also happened on 4 Dec.
     - 2002/1: localisation and obstacle state
     - **1003/1: navigation task** (go to a point; `PointInfo` 1 = task point, where the robot stops and holds)
     - 1003-series messages to cancel and query task state, plus navigation error notifications
-    - **1101/15: external time sync** (sets the robot's system time on all hosts)
+    - 1101/15: external time sync (sets the robot's system time on all hosts). **Don't use it:** the user's
+      rule is to leave the robot's time settings alone.
     - heartbeat and status reports
   - Appendix 1 has UDP sample code.
 - **ROS 2 topics** (`su`, then `source /opt/robot/scripts/setup_ros2.sh`):
@@ -252,7 +266,8 @@ usage runs low. **Phases A–D are aimed at the 17 Dec demo.**
 - Keep the old `.cmd` launchers working.
 - Rewrite `CHECKLIST.txt` as the short operator routine, with the real `drmap` commands.
 - Add `docs/WORKFLOW.md`, one page: what to run, where, what comes out.
-- Fix the front-camera QA picture bug.
+- Fix context issues **9a, 9b, 9c** (then `--redo front,calib` on run 003), and run the **9d** comparison and
+  the **9g** browser checks.
 - Wire in `tools/pcd-check`: run it on the map in Process Session, and add `robot360 check <session|pcd>`.
 
 ### Phase C: stitching without Studio (biggest manual step removed)
@@ -286,9 +301,9 @@ usage runs low. **Phases A–D are aimed at the 17 Dec demo.**
 - **Front camera:** record `rtsp://10.21.31.103:8554/video1` with ffmpeg (`-rtsp_transport tcp -c copy`,
   segmented), with the wall-clock start in `session.json`. This replaces the controller screen recording; the
   existing motion matching stays as the check.
-- **Pose log:** poll 1007/2 over UDP or TCP at about 10 Hz into `robot\pose_log.jsonl` with wall-clock
-  timestamps. This is read-only and safe. It makes the robot↔video time sync a cross-check instead of the only
-  source.
+- **Pose log:** poll 1007/2 over UDP or TCP at about 10 Hz into `robot\pose_log.jsonl` with the laptop's
+  wall-clock timestamps. This is read-only and safe. **Don't set the robot's time** (user rule). Log clock
+  offsets instead, and keep the sync-turn motion matching as the source of truth.
 - **Map pull:** `scp` the newest map from the NOS over an SSH key, or use `drmap pack`.
 - **`.insv` start time** from InsMetaDataSDK `GetFirstTimeStamp`, compared with the gyro sync.
 - `robot360 start` / `stop` tie this together and print a clear on-screen checklist.
@@ -320,8 +335,8 @@ usage runs low. **Phases A–D are aimed at the 17 Dec demo.**
   - Standard-library Python with a window and a command line.
   - Checks a `.pcd` and draws a top-down picture coloured by height. The packaged `.exe` stays outside git.
   - **It does not export LAS or E57**, although the deck says the data "exports to LAS and E57". Add an export
-    (`robot360 export <session> --las/--e57`). LAS 1.2/1.4 can be written with the standard library or
-    `laspy`; E57 needs `pye57` or `libE57Format`. Check which the user wants.
+    (`robot360 export <session> --las`). **The user chose LAS.** LAS 1.2/1.4 can be written with the standard
+    library or `laspy`. Validate the export by opening it in CloudCompare.
   - Also run the checker in Process Session on the map's `full_cloud.pcd`, and put its verdict and picture in
     the QA report.
 - **Insta360 SDK:** the team hasn't used it yet; it's **exploration they want**. Phase C is the place for it,
