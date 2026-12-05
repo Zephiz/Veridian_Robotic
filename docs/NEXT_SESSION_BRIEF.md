@@ -134,7 +134,7 @@ The robot's two vendor guides are already in the repo as Markdown (section 3).
   for long idle periods; the protocol has a heartbeat (1.2.1) and sleep settings (1.2.9).
 - **Mapping** on NOS:
   - `sudo drmap mapping [-n name] [-s no RViz] [-b don't activate]`, then `sudo drmap stop_mapping` (vendor
-    guide). CHECKLIST and the context say `dr map mapping`; check with the user which one their robot uses.
+    guide; the user confirmed these are the right commands. Older notes saying `dr map mapping` are wrong.)
   - Maps are in `/var/opt/robot/data/maps/<name>-<date>-<time>/`, with an `active` symlink
   - `drmap pack` zips the active map to `/home/user/Downloads`
   - Map↔pixel conversion uses `occ_grid.yaml` (resolution, origin)

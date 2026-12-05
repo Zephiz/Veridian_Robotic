@@ -11,14 +11,14 @@ BEFORE
 START
   1. Start the front-camera screen recording on the controller.
   2. Press record on the X5.
-  3. Start mapping in MobaXterm (dr map mapping).
+  3. Start mapping in MobaXterm on the navigation host: sudo drmap mapping
   4. Let the robot stand still for at least 10 s.
   5. SYNC TURN: turn on the spot about 90 deg left, then back. Stand 2 s.
   6. Walk the route.
 
 END
   7. Stop where you like and do the SYNC TURN again (90 deg left and back). Stand still 5 s.
-  8. Stop mapping in MobaXterm.
+  8. Stop mapping in MobaXterm: sudo drmap stop_mapping
   9. Stop the X5, then stop the front-camera recording.
      (Every recording must cover the whole mapping run: start them before mapping and stop them after.)
 
