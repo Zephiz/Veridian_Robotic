@@ -467,7 +467,7 @@ function commitCard() {
 }
 function deleteNote(n) {
   doc.items = doc.items.filter(x => x.id !== n.id);
-  if (storage === 'file' && n.snapshot && !n.snapshot.startsWith('data:')) fetch(`/api/snapshot/${n.id}.jpg`, { method: 'DELETE' }).catch(() => { });
+  if (storage === 'file' && n.snapshot && !n.snapshot.startsWith('data:')) fetch(`api/snapshot/${n.id}.jpg`, { method: 'DELETE' }).catch(() => { });
   if (selectedId === n.id) selectedId = null;
   closeCard(); save(); refreshAll(); toast(`Note #${n.num} deleted`);
 }
@@ -779,7 +779,7 @@ async function takeSnapshot(n) {
     highlightId = null; render();
     if (storage === 'file') {
       const blob = await new Promise(r => out.toBlob(r, 'image/jpeg', 0.82));
-      const r = await fetch(`/api/snapshot/${n.id}.jpg`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+      const r = await fetch(`api/snapshot/${n.id}.jpg`, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       n.snapshot = `data/snapshots/${n.id}.jpg`;
     } else n.snapshot = out.toDataURL('image/jpeg', 0.7);
@@ -828,7 +828,7 @@ async function flush(keepalive = false) {
   try { localStorage.setItem(LS_NOTES, JSON.stringify({ ...doc, storage })); } catch (e) { console.warn('local copy failed', e); }
   if (storage !== 'file') { refreshList(); return; }
   try {
-    const r = await fetch('/api/notes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc), keepalive });
+    const r = await fetch('api/notes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc), keepalive });
     if (!r.ok) throw new Error('HTTP ' + r.status);
   } catch (e) {
     console.warn('save failed', e); storage = 'browser';
@@ -840,7 +840,7 @@ addEventListener('pagehide', () => { if (pending) flush(true); });
 async function load() {
   let local = null; try { local = JSON.parse(localStorage.getItem(LS_NOTES) || 'null'); } catch { }
   try {
-    const r = await fetch('/api/notes', { cache: 'no-store' });
+    const r = await fetch('api/notes', { cache: 'no-store' });
     if (!r.ok || !(r.headers.get('content-type') || '').includes('json')) throw new Error('no notes api');
     const j = await r.json(); if (!j || !Array.isArray(j.items)) throw new Error('bad notes file');
     doc = normalize(j); storage = 'file';
@@ -850,7 +850,7 @@ async function load() {
       for (const n of extra) {
         if (doc.items.some(x => x.num === n.num)) n.num = doc.items.reduce((m, x) => Math.max(m, x.num), 0) + 1;
         if (n.snapshot && n.snapshot.startsWith('data:')) {
-          try { const blob = await (await fetch(n.snapshot)).blob(); const u = await fetch(`/api/snapshot/${n.id}.jpg`, { method: 'PUT', body: blob }); n.snapshot = u.ok ? `data/snapshots/${n.id}.jpg` : null; } catch { n.snapshot = null; }
+          try { const blob = await (await fetch(n.snapshot)).blob(); const u = await fetch(`api/snapshot/${n.id}.jpg`, { method: 'PUT', body: blob }); n.snapshot = u.ok ? `data/snapshots/${n.id}.jpg` : null; } catch { n.snapshot = null; }
         }
         doc.items.push(n);
       }

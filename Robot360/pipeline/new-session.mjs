@@ -1,4 +1,4 @@
-// Robot360 - make a new session folder:  node new-session.mjs ["short name"]
+// Robot360 - make a new session folder:  node new-session.mjs ["short name"] [--site office --floor L3 --route l3-loop]
 // Creates sessions\YYYY-MM-DD_<name>\ as a copy of sessions\_template (folders for each recording, READMEs saying
 // what goes where, session.json), fills in the name and date, then opens it. Without a template it makes the folders itself.
 import { mkdirSync, writeFileSync, existsSync, cpSync, readFileSync } from 'node:fs';
@@ -7,7 +7,8 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { SESSIONS, TEMPLATE_SESSION } from './lib/paths.mjs';
 
-let name = process.argv.slice(2).filter(a => !a.startsWith('--')).join(' ').trim();
+const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
+let name = argv.filter((a, i) => !a.startsWith('--') && !['--site', '--floor', '--route'].includes(argv[i - 1])).join(' ').trim();
 if (!name) {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   name = (await rl.question('Short name for this run (for example: hallway run 004): ')).trim(); rl.close();
@@ -16,6 +17,8 @@ const slug = (name || 'run').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/
 const d = new Date(), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 let dir = join(SESSIONS, `${date}_${slug}`); for (let i = 2; existsSync(dir); i++) dir = join(SESSIONS, `${date}_${slug}_${i}`);
 const meta = { name: name || slug, created: d.toISOString(), location: '', operator: '', notes: '', inputs: {} };
+// repeat inspections: which site, floor and route this run belongs to (robot360 view --site <site>)
+for (const k of ['site', 'floor', 'route']) if (opt('--' + k)) meta[k] = opt('--' + k);
 if (existsSync(TEMPLATE_SESSION)) {
   cpSync(TEMPLATE_SESSION, dir, { recursive: true });
   let tpl = {}; try { tpl = JSON.parse(readFileSync(join(dir, 'session.json'), 'utf8')); } catch { }
