@@ -4,17 +4,18 @@ ROBOT360 - from a robot mapping run to a 360 viewer
 One command turns a mapping run (robot map + X5 360 video + front-camera video) into the 360 viewer with
 floor plan, front camera and notes, plus a QA report that says whether everything lined up.
 
-  New Session.cmd ...... makes sessions\<date>_<name>\ with folders for each recording
+  New Session.cmd ...... makes sessions\<date>_<name>\ from the template, with a folder for each recording
   Process Session.cmd .. processes a session (pick from the list, or drag a session folder onto it)
   CHECKLIST.txt ........ what to do in the field and afterwards, Studio export settings, what the QA colours mean
 
 Folders
   Code and data live in two places:
     Desktop\Veridian_Robotic\Robot360\        (GitHub)  this README, the .cmd launchers, pipeline\
-    My Drive\Sync_Workspace\Robot360\         (Google Drive, same on every PC)  sessions\ and camera_mount.json
-  The scripts find the Drive folder by themselves (<home>\My Drive\Sync_Workspace\Robot360). To use another
+    My Drive\Sync_Workspace\Robot360_Data\    (Google Drive, same on every PC)  sessions\ and camera_mount.json
+  The scripts find the Drive folder by themselves (<home>\My Drive\Sync_Workspace\Robot360_Data). To use another
   folder, set the ROBOT360_DATA environment variable to it. Without either, sessions\ go next to this README.
 
+  sessions\_template\               (in the Drive folder) what New Session copies; its README.txt says what goes where
   sessions\<date>_<name>\           (in the Drive folder)
     session.json         name, notes; "inputs" can point at files elsewhere instead of copying them
     robot\ x5\ frontcam\ export\    the recordings (see WHERE FILES GO.txt in each session)
@@ -23,7 +24,8 @@ Folders
     work\                in-between files and log.txt (can be deleted; the next run then redoes the slow steps)
   camera_mount.json      last good camera fit, used as the start for the next run (pipeline\camera_mount.json
                          in git is only the first starting value)
-  pipeline\              (in git) the scripts and the viewer template; lib\paths.mjs says where the data is
+  pipeline\              (in git) the scripts and the viewer template (see pipeline\README.txt)
+  pipeline\viewer-template\Open 360 Viewer.cmd   tries the viewer template on the first recorded session
 
 What "Process Session" does
    1. Finds the files.                     Needs: map folder, VID_..._00_....insv, the stitched export.

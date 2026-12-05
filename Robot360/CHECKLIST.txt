@@ -23,8 +23,8 @@ END
      (Every recording must cover the whole mapping run: start them before mapping and stop them after.)
 
 AFTER
- 10. Double-click "New Session.cmd" and give the run a short name (e.g. hallway run 004).
-     A folder opens with robot\  x5\  frontcam\  export\
+ 10. Double-click "New Session.cmd" (Desktop\Veridian_Robotic\Robot360) and give the run a short name (e.g. hallway run 004).
+     A folder opens in Google Drive with robot\  x5\  frontcam\  export\  extras\ (each has a README saying what goes in)
  11. robot\     copy the map folder from the robot (the newest map-YYYYMMDD-HHMMSS), for example in PowerShell:
                   scp -r user@10.21.31.106:/var/opt/robot/data/maps/map-YYYYMMDD-HHMMSS "<session folder>\robot\"
  12. x5\        from the X5 card: VID_..._00_....insv and the matching LRV_..._01_....lrv (the originals)

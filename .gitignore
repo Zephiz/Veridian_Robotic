@@ -14,3 +14,4 @@ Thumbs.db
 desktop.ini
 .DS_Store
 node_modules/
+Robot360/pipeline/viewer-template/data/

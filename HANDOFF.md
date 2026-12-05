@@ -7,8 +7,9 @@ Read this first when you switch machines. Newest entries at the top of the log.
 | What | Where |
 |---|---|
 | Code, launchers, notes, this file | GitHub `Zephiz/Veridian_Robotic`, cloned to `Desktop\Veridian_Robotic` on each PC |
-| Recordings, sessions, viewers, QA reports | Google Drive `My Drive\Sync_Workspace\Robot360\sessions\` |
-| Last camera fit | Google Drive `My Drive\Sync_Workspace\Robot360\camera_mount.json` |
+| Recordings, sessions, viewers, QA reports | Google Drive `My Drive\Sync_Workspace\Robot360_Data\sessions\` |
+| Template for new sessions | Google Drive `...\Robot360_Data\sessions\_template\` (README says what goes where) |
+| Last camera fit | Google Drive `My Drive\Sync_Workspace\Robot360_Data\camera_mount.json` |
 
 Machines: laptop `laptop-ndv2kjcb` (user `User`), gaming PC `desktop-33f2m8k` (user `hafee`).
 Both use Google Drive for desktop in **Mirror files** mode, signed in as the same account.
@@ -25,6 +26,11 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 - Run 003's recordings are inside its session folder; `session.json` uses relative paths.
 
 ## Log
+
+- 2026-12-05: Drive data folder renamed to `Robot360_Data` (the code also still finds the old name `Robot360`).
+  New sessions are copied from `sessions\_template`, which has a README in every folder. The viewer template
+  (`pipeline\viewer-template\Open 360 Viewer.cmd`) now previews the first recorded session, run 003. READMEs added
+  for the repo, `pipeline\` and the viewer template.
 
 - 2026-12-05: Code and data split. Code runs from the GitHub clone; `lib\paths.mjs` finds the
   sessions in `My Drive\Sync_Workspace\Robot360` on whichever PC it runs on. `camera_mount.json`

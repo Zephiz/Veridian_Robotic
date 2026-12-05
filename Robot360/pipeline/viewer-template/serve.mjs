@@ -3,22 +3,39 @@
 // - /still?f=<frame> returns that frame of the full-size export as a JPEG (used when the viewer is paused);
 //   which export is named in data/viewer.json (written by the Robot360 pipeline)
 // - /api/notes, /api/snapshot/<id>.jpg store the viewer's notes in data/annotations.json and data/snapshots/
-// usage: node serve.mjs [--open] [--port N] [--notes-dir DIR]        env: PORT, MASTER_8K (path to the 8K export), NOTES_DIR
+// - in the template folder (pipeline\viewer-template, which has no data of its own) it previews a recorded session:
+//   the page, script and styles come from the template, data\ and media\ from the session's viewer. So a change to the
+//   template can be tried on real data before the next "Process Session". The session is the first recording in the
+//   sessions folder, or the one given with --session <name or folder> (env PREVIEW_SESSION).
+// usage: node serve.mjs [--open] [--port N] [--notes-dir DIR] [--session NAME]   env: PORT, MASTER_8K (path to the 8K export), NOTES_DIR
 import http from 'node:http';
 import { createReadStream, statSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, extname, normalize, dirname, sep, isAbsolute } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
 const PORT = Number(arg('--port') || process.env.PORT || 8360);
-let VIEW = {}; try { VIEW = JSON.parse(readFileSync(join(ROOT, 'data', 'viewer.json'), 'utf8')); } catch { }
+// Template preview: find a session viewer to borrow data\ and media\ from (null = this folder has its own data).
+async function previewDir() {
+  if (existsSync(join(ROOT, 'data', 'track.js'))) return null;
+  const want = arg('--session') || process.env.PREVIEW_SESSION;
+  const paths = join(ROOT, '..', 'lib', 'paths.mjs');
+  const sessions = existsSync(paths) ? (await import(pathToFileURL(paths).href)).SESSIONS : null;
+  const cands = want ? [isAbsolute(want) || !sessions ? want : join(sessions, want)]
+    : sessions && existsSync(sessions) ? readdirSync(sessions).filter(n => !n.startsWith('_') && !n.startsWith('.')).sort().map(n => join(sessions, n)) : [];
+  for (const c of cands) for (const v of [join(c, 'viewer'), c]) if (existsSync(join(v, 'data', 'track.js'))) return v;
+  return undefined;
+}
+const PREVIEW = await previewDir();
+const DATA = PREVIEW || ROOT;   // folder that holds data\ and media\
+let VIEW = {}; try { VIEW = JSON.parse(readFileSync(join(DATA, 'data', 'viewer.json'), 'utf8')); } catch { }
 const NAME = VIEW.masterName || 'hallway_run003_360_8k.mp4';
-const MASTER = [process.env.MASTER_8K, VIEW.master && (isAbsolute(VIEW.master) ? VIEW.master : join(ROOT, VIEW.master)),
-  join(ROOT, 'media', NAME), join(ROOT, '..', NAME), join(os.homedir(), 'Downloads', NAME)].find(p => p && existsSync(p));
+const MASTER = [process.env.MASTER_8K, VIEW.master && (isAbsolute(VIEW.master) ? VIEW.master : join(DATA, VIEW.master)),
+  join(DATA, 'media', NAME), join(DATA, '..', NAME), join(os.homedir(), 'Downloads', NAME)].find(p => p && existsSync(p));
 const MW = VIEW.width || 7680, MH = VIEW.height || 3840, FRAME_DUR = VIEW.fps ? 1 / VIEW.fps : 1001 / 30000;
 const TITLE = VIEW.title || 'Hallway 360 viewer';
 // paused-frame cache, one per export: the same frame number is a different picture in another run
@@ -72,7 +89,7 @@ function prune() {
 }
 
 // ---- notes (annotations) : data/annotations.json + data/snapshots/<id>.jpg ----
-const NOTES_DIR = arg('--notes-dir') || process.env.NOTES_DIR || join(ROOT, 'data');
+const NOTES_DIR = arg('--notes-dir') || process.env.NOTES_DIR || join(DATA, 'data');
 const NOTES = join(NOTES_DIR, 'annotations.json'), SNAPS = join(NOTES_DIR, 'snapshots');
 mkdirSync(SNAPS, { recursive: true });
 function readBody(req, limit) {
@@ -121,8 +138,9 @@ const server = http.createServer((req, res) => {
     return still(req, res, f);
   }
   const rel = normalize(decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)).replace(/^[\\/]+/, '');
-  const file = join(ROOT, rel);
-  if (!file.startsWith(ROOT + sep)) { res.writeHead(403); return res.end(); }
+  const base = /^(data|media)[\\/]/.test(rel) ? DATA : ROOT;   // page files from here, recordings from the session
+  const file = join(base, rel);
+  if (!file.startsWith(base + sep)) { res.writeHead(403); return res.end(); }
   sendFile(req, res, file);
 });
 const openUrl = url => { if (process.argv.includes('--open')) spawn('cmd', ['/c', 'start', '', url], { windowsHide: true, detached: true }).unref(); };
@@ -137,6 +155,8 @@ server.on('error', async err => {
 });
 server.on('listening', () => {
   const url = `http://127.0.0.1:${port}/`;
+  if (PREVIEW) console.log(`Template preview with the data of ${PREVIEW}`);
+  if (PREVIEW === undefined) console.log('This is the viewer template and there is no processed session to preview yet - run "Process Session" first.');
   console.log(`${TITLE}: ${url}`);
   console.log(MASTER ? `Full-size paused frames from: ${MASTER}` : `Export ${NAME} not found - paused frames will use the 4K video`);
   console.log('Close this window to stop the viewer.');

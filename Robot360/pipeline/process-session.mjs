@@ -36,7 +36,7 @@ const fmtT = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}
 
 async function chooseSession() {
   if (positional[0]) { const p = resolve(positional[0]); if (!existsSync(p)) throw new Error(`No such folder: ${p}`); return p; }
-  const list = existsSync(SESSIONS) ? readdirSync(SESSIONS, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => join(SESSIONS, d.name))
+  const list = existsSync(SESSIONS) ? readdirSync(SESSIONS, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith('_')).map(d => join(SESSIONS, d.name))
     .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs) : [];
   if (!list.length) throw new Error(`No sessions in ${SESSIONS}. Make one with "New Session.cmd" first.`);
   if (list.length === 1) return list[0];
