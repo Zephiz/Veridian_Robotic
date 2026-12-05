@@ -2,12 +2,17 @@
   "name": "veridian-robotic",
   "private": true,
   "description": "Robot360: robot run + Insta360 X5 video -> 360 walkthrough viewer. No dependencies: Node 18+ and ffmpeg.",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "test": "node Robot360/pipeline/test/smoke-run003.mjs && node Robot360/pipeline/test/poselog-run003.mjs",
     "test:quick": "node Robot360/pipeline/test/smoke-run003.mjs --quick && node Robot360/pipeline/test/poselog-run003.mjs",
     "new": "node Robot360/pipeline/new-session.mjs",
     "process": "node Robot360/pipeline/process-session.mjs",
     "view": "node Robot360/pipeline/viewer-template/serve.mjs"
+  },
+  "dependencies": {
+    "web-ifc": "^0.0.81"
   }
 }

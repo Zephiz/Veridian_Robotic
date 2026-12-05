@@ -2,7 +2,7 @@ VIEWER TEMPLATE
 ===============
 
 These files become each session's viewer\ when "Process Session" runs (index.html, notes.js, notes.css,
-cloudview.js, measure.js, measure.css, tools.js, tools.css, rooms.js, layout.js, layout.css, serve.mjs, Open 360 Viewer.cmd are copied;
+cloudview.js, measure.js, measure.css, tools.js, tools.css, rooms.js, bim.js, bim.css, layout.js, layout.css, serve.mjs, Open 360 Viewer.cmd are copied;
 data\ and media\ are written for that run).
 
   notes.js       notes pinned to the building (data\annotations.json)
@@ -24,6 +24,12 @@ data\ and media\ are written for that run).
                  written by the pipeline; older sessions get them from the server on demand).
   rooms.js       "Rooms" on the plan: click corners, double-click, type the name (data\rooms.json; in the site
                  viewer per floor in site.json). The info panel says which room; notes get their room.
+  bim.js         BIM compare (J, or BIM in the rail): the design model beside the 360 view, same spot and view
+                 direction (lock in the middle), or over the photo (O, opacity slider). Click an element for its IFC
+                 type, name, GlobalId; Measure = design dimensions (snaps to corners), drawn on the photo too; the
+                 model's walls on the plan and over the point cloud. Align... = place the model on the robot map with
+                 2-3 matching corners, saved per floor. Model: data\bim (robot360 bim import, see docs/BIM_COMPARE_PLAN.md);
+                 serve.mjs finds the floor's model in Robot360_Data\sites\<site>\bim\<floor> from session.json.
   index.html     plan zoom (wheel, pinch, ＋ −), pan (drag), ⤢ enlarge; tablets: one finger turns, two fingers zoom.
   layout.js/css  screen layout: icon rail on the left (follow/ahead/cloud, note, notes list, share, display,
                  full screen, help), mini plan top-right, run pill bottom-left (date, time into the run; ‹ › step

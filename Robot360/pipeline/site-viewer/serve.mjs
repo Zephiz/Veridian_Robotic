@@ -198,6 +198,20 @@ async function runRoute(req, res, url, id, rest) {
       saveSite(); return json(res, 200, { ok: true, count: F.rooms.length });
     }
   }
+  // BIM compare: the floor's design model, its placement on the map and the design measurements (sites/<site>/bim/<floor>/)
+  const bimF = /^(?:data\/bim\/(model\.json|model\.bin)|api\/bim\/(align|measurements))$/.exec(rest);
+  if (bimF) {
+    const dir = join(SDIR, 'bim', String(r.R.floor || '_')), own = join(r.viewer, 'data', 'bim'), D = existsSync(join(dir, 'model.json')) || !existsSync(join(own, 'model.json')) ? dir : own;
+    if (bimF[1]) return existsSync(join(D, bimF[1])) ? sendFile(req, res, join(D, bimF[1])) : json(res, 404, { error: 'no design model for this floor' });
+    const F = join(D, bimF[2] + '.json');
+    if (req.method === 'GET') return existsSync(F) ? sendFile(req, res, F, 'application/json') : json(res, 200, bimF[2] === 'align' ? {} : { version: 1, items: [] });
+    if (req.method === 'PUT') {
+      const data = await bodyJson(req);
+      if (bimF[2] === 'align' ? !(data && ['theta', 'tx', 'ty', 'tz'].every(k => Number.isFinite(data[k]))) : !(data && Array.isArray(data.items))) return json(res, 400, { error: 'bad ' + bimF[2] });
+      if (!existsSync(join(D, 'model.json'))) return json(res, 404, { error: 'no design model for this floor' });
+      writeJsonAtomic(F, data, { backup: true }); return json(res, 200, { ok: true });
+    }
+  }
   if (rest === 'thumb') {   // floor-plan hover preview for runs processed before data/thumbs existed: one frame per second
     const s = Math.max(0, Math.floor(+url.searchParams.get('s') || 0)), f = Math.min(r.T.frames - 1, Math.round(s * r.T.fps));
     try { return sendFile(req, res, await extract(id, f, 768), 'image/jpeg'); } catch (e) { res.writeHead(500); return res.end(String(e.message)); }
