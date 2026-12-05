@@ -13,6 +13,7 @@ Workspace for Veridian Robotics work.
 | Code, launchers, notes | This repo, cloned to `Desktop\Veridian_Robotic` on each PC |
 | Recordings, sessions, viewers | Google Drive: `My Drive\Sync_Workspace\Robot360_Data` |
 | Handoff between machines | [HANDOFF.md](HANDOFF.md) |
+| What changed on 5 Dec 2026 | [docs/2026-12-05_reorganisation.md](docs/2026-12-05_reorganisation.md) |
 
 ## New PC
 

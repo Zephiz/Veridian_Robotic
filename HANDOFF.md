@@ -1,6 +1,7 @@
 # Handoff
 
 Read this first when you switch machines. Newest entries at the top of the log.
+Worked on Robot360 before 5 Dec 2026? Read [docs/2026-12-05_reorganisation.md](docs/2026-12-05_reorganisation.md): all paths changed.
 
 ## Where things are
 
