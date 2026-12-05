@@ -3,6 +3,7 @@
 //   robot360 new <name>              new session folder
 //   robot360 process [session] [...] process a session into viewer\ and qa\report.html
 //   robot360 view [--session <name>] serve a session's viewer
+//   robot360 las <pcd|map|session> [out] full-detail LAS export of a map's point cloud
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -12,6 +13,7 @@ const COMMANDS = {
   new: 'new-session.mjs',
   process: 'process-session.mjs',
   view: join('viewer-template', 'serve.mjs'),
+  las: 'pcd-to-las.mjs',
 };
 const [cmd, ...rest] = process.argv.slice(2);
 if (!cmd || !COMMANDS[cmd]) {
@@ -19,7 +21,8 @@ if (!cmd || !COMMANDS[cmd]) {
   log [--check]        robot pose logger for route runs (read-only); --check = 2-minute robot check
   new <name>           make a new session folder
   process [session]    process a session (--redo all|transcode,front,body,calib,cloud, --no-wait)
-  view [--session x]   open a session's viewer`);
+  view [--session x]   open a session's viewer
+  las <pcd|map|session> [out.las]   point cloud at full detail as LAS (CloudCompare)`);
   process.exitCode = cmd ? 1 : 0;
 } else {
   const script = join(HERE, COMMANDS[cmd]);

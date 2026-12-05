@@ -42,7 +42,8 @@ What "Process Session" does
    8. Tracks the robot body at the bottom of every 360 frame, which gives where "robot forward" is.
    9. Builds the per-frame position and heading; finds the sync turns.
   10. Fits where the camera sits on the robot (height, offsets, direction) by matching lidar edges with
-      edges in 12 frames; packs the lidar cloud for notes.
+      edges in 12 frames; packs the lidar cloud for notes, the cloud view and measuring (3 cm grid), and
+      writes every map point to viewer\data\cloud_full.las for CloudCompare.
   11. Writes viewer\ and qa\report.html.
   Slow steps are remembered: running it again only redoes what changed. Notes in viewer\data are kept.
   Force a step again with:  node pipeline\process-session.mjs <session> --redo transcode,front,body,calib,cloud  (or all)

@@ -15,15 +15,18 @@ export function readPcd(file) {
   const n = Number(get('POINTS')[0]);
   const xyz = new Float32Array(n * 3), idx = ['x', 'y', 'z'].map(f => fields.indexOf(f));
   if (idx.some(i => i < 0)) throw new Error(`${file}: no x y z fields`);
+  const ii = fields.indexOf('intensity'), intensity = ii >= 0 ? new Float32Array(n) : null;   // kept for the LAS export
   if (m[1] === 'binary') {
     const off = []; let o = 0; fields.forEach((_, i) => { off.push(o); o += sizes[i] * counts[i]; }); const stride = o;
     for (const i of idx) if (types[i] !== 'F' || sizes[i] !== 4) throw new Error(`${file}: x y z must be float32`);
     for (let p = 0; p < n; p++) { const b = headEnd + p * stride; for (let k = 0; k < 3; k++) xyz[3 * p + k] = buf.readFloatLE(b + off[idx[k]]); }
+    if (intensity) { const rd = types[ii] === 'F' && sizes[ii] === 4 ? (b => buf.readFloatLE(b)) : types[ii] === 'U' && sizes[ii] === 2 ? (b => buf.readUInt16LE(b)) : types[ii] === 'U' && sizes[ii] === 1 ? (b => buf.readUInt8(b)) : null;
+      if (rd) for (let p = 0; p < n; p++) intensity[p] = rd(headEnd + p * stride + off[ii]); }
   } else if (m[1] === 'ascii') {
     const lines = buf.subarray(headEnd).toString('latin1').split(/\r?\n/);
-    for (let p = 0; p < n; p++) { const v = lines[p].trim().split(/\s+/); for (let k = 0; k < 3; k++) xyz[3 * p + k] = Number(v[idx[k]]); }
+    for (let p = 0; p < n; p++) { const v = lines[p].trim().split(/\s+/); for (let k = 0; k < 3; k++) xyz[3 * p + k] = Number(v[idx[k]]); if (intensity) intensity[p] = Number(v[ii]) || 0; }
   } else throw new Error(`${file}: PCD "${m[1]}" format is not supported (binary or ascii only)`);
-  return { n, xyz };
+  return { n, xyz, intensity };
 }
 
 // Floor = densest 5 cm height band below the lidar; ceiling = densest band 1.8-8 m above the floor.

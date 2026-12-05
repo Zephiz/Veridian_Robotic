@@ -11,8 +11,11 @@ PIPELINE - the code behind New Session and Process Session
   lib\sync.mjs           robot <-> X5 timing, front-camera matching, export start check
   lib\bodyshift.mjs      robot-forward direction in every 360 frame
   lib\track.mjs          per-frame position and heading, sync turns, viewer data
-  lib\calib.mjs          camera mount fit to the lidar
+  lib\calib.mjs          camera mount fit to the lidar, PCD reading, the viewer's web cloud
+  lib\las.mjs            LAS 1.2 export of every map point (data\cloud_full.las), with a read-back check
+  pcd-to-las.mjs         the same for any PCD or map folder:  robot360 las <pcd | map folder | session> [out.las]
   lib\qa.mjs             the QA report
   viewer-template\       the viewer copied into each session (see its README.txt)
 
 Run from the Robot360 folder:  node pipeline\process-session.mjs [session] [--redo all|transcode,front,body,calib,cloud]
+(--redo cloud also rewrites the LAS export)
