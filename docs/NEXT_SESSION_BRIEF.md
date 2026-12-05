@@ -257,3 +257,8 @@ Venue: test and rehearse in **Veridian's office** (JKR's venue comes later).
    operates the robot, and how are routes and stops created today (app, or something else)?
 2. Is it OK to run the pose logger from the laptop on the robot Wi-Fi during runs? It's read-only.
 3. Anything JKR has asked to see that isn't in the deck?
+
+## User answers (5 Dec, late)
+1. **Office recording on Monday 7 Dec.** The office is already mapped. Next, the operator sets the route with the controller, and then the robot walks that route on its own. Plan the Monday capture around this flow: record the X5 video and a pose log during the autonomous route run.
+2. **On the open question about adding a component:** the user's view is to first ask whether it's needed at all. If it is, do what's necessary (your call).
+3. **JKR also want the PCD in the 360 viewer.** Add a point-cloud view (convert the map PCD, decimated for the web) linked to the 360 path, as a demo item next to the LAS export.
