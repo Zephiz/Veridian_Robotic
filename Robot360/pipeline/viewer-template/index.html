@@ -118,6 +118,8 @@
     <tr><td>M / C</td><td>show / hide floor plan, front camera</td></tr>
     <tr><td>N</td><td>new note: click around the thing, double-click or Enter to finish (one click + Enter = pin)</td></tr>
     <tr><td>L</td><td>show / hide the notes list (click a note's time to jump to it)</td></tr>
+    <tr><td>D</td><td>measure: click two points (360 view or point cloud); Backspace redoes the first, Esc stops</td></tr>
+    <tr><td>P</td><td>switch between the 360 view and the point cloud (in the cloud: K ceiling, G go to robot, T top view)</td></tr>
   </table>
   <p>The floor plan is the robot's own occupancy map. The blue wedge shows where you are looking. Click anywhere on the path to jump to the moment the robot was there. When paused, the frame is reloaded from the full 8K export.</p>
   <p style="text-align:right;margin-top:12px"><button id="helpClose">Close</button></p>
@@ -499,6 +501,9 @@ window.__viewer = { st, pv, ctrl, seekTime, setMode, setSpeed, mapXY, timelineXY
   seekFrame, setView, togglePlay, updateHud, draw, drawMap, drawTimeline, toggleCam, help };
 </script>
 <link rel="stylesheet" href="notes.css">
+<link rel="stylesheet" href="measure.css">
 <script src="notes.js"></script>
+<script src="cloudview.js"></script>
+<script src="measure.js"></script>
 </body>
 </html>
