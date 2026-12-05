@@ -9,7 +9,8 @@ issues across runs, run report, measuring) are not repeated here.
 
 ## Quality-of-life shortlist (no new recordings needed)
 
-Ranked; effort in the inspection plan's units. 1 to 5 are the Monday set if time is short.
+Ranked; effort in the inspection plan's units. Monday set if time is short: 1 to 5 plus 9 (JKR will use tablets on site,
+the user confirmed 5 Dec).
 
 | # | Item | Seen in | Effort | Notes |
 |---|---|---|---|---|
@@ -19,10 +20,10 @@ Ranked; effort in the inspection plan's units. 1 to 5 are the Monday set if time
 | 4 | Brightness slider and auto setting for dark sites | neither | 0.25 d | Shader uniform |
 | 5 | Double-click the floor to jump to the nearest frame; optional floor chevrons | DroneDeploy | 0.5 d | Uses the notes ray-cast |
 | 6 | One-page PDF of a view: picture, plan crop with cone, date, notes and measurements in view | DroneDeploy single media PDF, OpenSpace PDF report | 0.5 d | Share print style with the run report |
-| 7 | Notes: filter by category, severity, area, author; sort; printable filtered report; optional typed "assigned to" and "due date" | OpenSpace field notes | 0.75 d | Build on the site `issues.json` |
+| 7 | Notes: filter by category, severity, area, author; sort; printable filtered report; typed "assigned to" and "due date" | OpenSpace field notes | 0.75 d | Build on the site `issues.json`. Assignee and due date go in as they are; adjust after JKR comment (user, 5 Dec) |
 | 8 | Rooms (zones) drawn and named on the floor plan; notes get their room; filter by room | OpenSpace Zones | 0.75 d | Stored per floor in `site.json` |
-| 9 | Full screen, pinch zoom, tablet layout | both (mobile apps) | 0.5 d | Priority depends on whether JKR use tablets |
-| 10 | Cap with the Veridian logo over the robot at the bottom of the view, with a toggle | OpenSpace hides the walker | 0.25 d | Ask the user first |
+| 9 | Full screen, pinch zoom, tablet layout | both (mobile apps) | 0.5 d | In the Monday set: JKR use tablets on site |
+| 10 | Cap with the Veridian logo over the robot at the bottom of the view, with a toggle | OpenSpace hides the walker | 0.25 d | Undecided: the user asked why; don't build until they decide |
 
 ## Backlog (after Monday)
 
