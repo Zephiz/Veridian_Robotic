@@ -25,10 +25,26 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 
 ## Current state
 
-- Robot360 pipeline: all steps written; run 003 processed (verdict: warn). Open issues: `docs/ROBOT360_CONTEXT.md` section 9.
+- Status of every phase and item: `docs/NEXT_SESSION_BRIEF.md` section 0. Short version: `Robot360/PROGRESS.txt`.
+- Robot360 pipeline: run 003 processes with verdict ok (issues 9a-9d and 9g fixed). Still open from the first test:
+  `docs/ROBOT360_CONTEXT.md` section 9e and 9h.
+- Built and waiting for real captures (Monday 7 / Tuesday 8 Dec, `docs/MONDAY_RUNBOOK.md`): pose logger, site viewer,
+  measuring against tape distances. BIM compare waits on a JKR model.
 - Run 003's recordings are inside its session folder; `session.json` uses relative paths.
 
 ## Log
+
+- 2026-12-05 (cloud): Docs brought up to date with PRs 1-17: CLAUDE.md, READMEs (repo, Robot360, pipeline, viewer,
+  site viewer), CHECKLIST.txt, PROGRESS.txt, the brief (new section 0: status of every phase item), the inspection
+  plan (status column), BACKLOG (items 1-10 marked done), POSE_LOGGER (merged-branch note removed), PROJECT_SETUP
+  (current project instructions), and the viewer's help box (Display menu, rooms, Esc, Ctrl+Enter; the site viewer adds
+  PageUp/PageDown and I). The three newest cloud entries moved from the bottom of this log to the top. No behaviour changes.
+
+- 2026-12-05 (cloud): Viewer tried on a public dataset (Holo360D Indoor_016, hand-held 360 + lidar, 3 fps, CC BY-NC: internal only). `tools/public-datasets/`: subset downloader, converter, synthetic self-test (7/7), viewer-check for any session (17/17 on Indoor_016). Viewer fixes from it: frame after a seek was one late (0.33 s at 3 fps), camera height per frame (`T.camZ`, optional), cloud path picks ~6 per second instead of every 5th frame, "4K/8K" labels from the real sizes. run003 suites not re-run (no fixtures in the cloud); the changes leave run003 output unchanged by construction.
+
+- 2026-12-05 (cloud): BIM compare prototype: `robot360 bim import` (web-ifc, IFC2x3/4/4x3) -> data/bim web model; viewer BIM (J): model beside the 360 view locked to the same view, overlay (O), element info, design measuring, model walls on the plan and over the cloud, Align panel (2-3 corner pairs, saved per floor in sites/<site>/bim/<floor>/align.json). Checks: test/bim-run003.mjs 9/9, test/bim-browser.mjs 14/14 (aligned 0.07 deg / 0.7 cm from the truth), viewer-browser 33/35 (the 2 fails also fail on main: stand-in video). Tested with a stand-in lidar video and stand-in office IFC because the fixtures' 360 video could not be copied to the cloud. Waiting on a JKR model. Plan: docs/BIM_COMPARE_PLAN.md.
+
+- 2026-12-05 (cloud): Viewer quick wins (BACKLOG 1-10) done: link to exact view, plan zoom/pan/enlarge with hover pictures, picture / 360 frame / one-page PDF, brightness, double-click to go there, notes assignee + due + filters + printed report, named rooms (per floor in the site viewer), robot cover toggle, full screen and tablet touch, two-row bar that folds, timeline seek preview. Pipeline writes data/thumbs (1 per second) for the previews; serve `--lan` for tablets. Checks: `test/viewer-browser.mjs` 30/30, site-browser 25/25, npm test pass.
 
 - 2026-12-05 (cloud): Capture runbook for Monday 7 Dec (level-3 route, tape distances, level-2 mapping, switch back)
   and Tuesday 8 Dec (level-3 repeat with staged changes), processing on the gaming PC, and an SDK stitching checklist:
@@ -77,9 +93,3 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 - 2026-12-05 18:10 (gaming PC): Phase A done. Run 003 processes (1.2 min, cached steps reused; calib re-ran: yaw -84.38 deg vs -84.73 on the laptop; verdict warn; front-camera QA pictures still skipped, controller.mp4 fails decode = issue 9a). Test fixtures made in Drive `Robot360_Data\fixtures\` (125 MB, README inside): 20 s 4K pano cut, full 2K pano, matching front-camera clip, the .insv metadata trailer (IMU), map folder with poses.txt and full_cloud.pcd, and reference outputs.
 
 - 2026-12-05 18:40 (gaming PC): Phase B item 2 done (issues 9a-9d, 9g). controller.mp4 had two moov boxes from an in-Drive +faststart write; every video step now decode-checks before moving into place. Export start: sound decides, allowing for the 1024-sample AAC delay (ffmpeg 9.1 reads -23 ms, laptop -1.6 ms). Split sync turns merged. Run 003 now verdict ok, all checks pass: export frame 0, front -3.237 s, mount yaw -84.58. Track vs hand-built: 1.4 cm, 0.2 deg heading, view -0.8 deg (mount yaw). Browser checks pass. Fixture references refreshed.
-
-- 2026-12-05 (cloud): Viewer quick wins (BACKLOG 1-10) done: link to exact view, plan zoom/pan/enlarge with hover pictures, picture / 360 frame / one-page PDF, brightness, double-click to go there, notes assignee + due + filters + printed report, named rooms (per floor in the site viewer), robot cover toggle, full screen and tablet touch, two-row bar that folds, timeline seek preview. Pipeline writes data/thumbs (1 per second) for the previews; serve `--lan` for tablets. Checks: `test/viewer-browser.mjs` 30/30, site-browser 25/25, npm test pass.
-
-- 2026-12-05 (cloud): BIM compare prototype: `robot360 bim import` (web-ifc, IFC2x3/4/4x3) -> data/bim web model; viewer BIM (J): model beside the 360 view locked to the same view, overlay (O), element info, design measuring, model walls on the plan and over the cloud, Align panel (2-3 corner pairs, saved per floor in sites/<site>/bim/<floor>/align.json). Checks: test/bim-run003.mjs 9/9, test/bim-browser.mjs 14/14 (aligned 0.07 deg / 0.7 cm from the truth), viewer-browser 33/35 (the 2 fails also fail on main: stand-in video). Tested with a stand-in lidar video and stand-in office IFC because the fixtures' 360 video could not be copied to the cloud. Waiting on a JKR model. Plan: docs/BIM_COMPARE_PLAN.md.
-
-- 2026-12-05 (cloud): Viewer tried on a public dataset (Holo360D Indoor_016, hand-held 360 + lidar, 3 fps, CC BY-NC: internal only). `tools/public-datasets/`: subset downloader, converter, synthetic self-test (7/7), viewer-check for any session (17/17 on Indoor_016). Viewer fixes from it: frame after a seek was one late (0.33 s at 3 fps), camera height per frame (`T.camZ`, optional), cloud path picks ~6 per second instead of every 5th frame, "4K/8K" labels from the real sizes. run003 suites not re-run (no fixtures in the cloud); the changes leave run003 output unchanged by construction.

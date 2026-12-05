@@ -235,8 +235,8 @@ The laptop's GPU crashed on 8K exports, so stitching and processing happen on th
       **Robot path is from this run**.
 - [ ] Site: `.\robot360 site build office` (process does it at the end too), then **`Open Site.cmd`**.
       Expect level 3 with two runs (one if Tuesday isn't processed yet) and level 2 in the level picker.
-- [ ] Measuring check: in the level-3 run, press **D** and measure each taped distance in the 360 view, then
-      press **P** and measure it in the point cloud. Add both viewer values next to the tape value in
+- [ ] Measuring check: in the level-3 run, press **D** (or the ruler on the right edge) and measure each taped
+      distance in the 360 view, then press **P** (or **Cloud** in the left rail) and measure it in the point cloud. Add both viewer values next to the tape value in
       `extras\tape_measurements.txt`.
 - [ ] Compare: open Compare at a stop with a staged change; split view and Reveal should show it.
 - [ ] Send us: the robot check and read-only check outputs, the QA verdict of each session, the tape table with

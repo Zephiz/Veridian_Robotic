@@ -462,7 +462,7 @@ helpRow('double-click', 'go to that spot (floor or a thing in the view): the nea
 helpRow('S', 'save a picture of the view (Share menu: link to this view, full 360 frame, one-page PDF)');
 helpRow('plan', 'wheel or pinch zooms, drag pans, ⤢ enlarges; hover the path for a picture of that spot');
 helpRow('W', 'show / hide the robot\'s path on the floor (walked part blue, the part ahead lighter)');
-helpRow('☀ / ⛶', 'brightness, robot cover, panels on/off / full screen');
+helpRow('Display / Full', 'brightness, robot cover, path on the floor, panels on/off / full screen');
 if (touch) { helpRow('tablet', 'one finger turns, two fingers zoom, tap plays / pauses, double-tap goes there'); }
 
 window.__tools = { toast, logoCanvas, copyLink, viewHash, viewLink, applyHash, savePicture, save360, printView, printSheet, viewCanvas, planCrop, applyBright, autoBright, meanLuma, setCover, setPath, get pathOn() { return pathOn; }, pathPoints, toggleFs, floorPoint, nearestFrame, goTo, hooksPreview: () => hooks.pathPreview, renderPreview, get bright() { return bright; }, get ring() { return ring; } };

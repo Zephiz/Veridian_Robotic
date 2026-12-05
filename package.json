@@ -1,7 +1,7 @@
 {
   "name": "veridian-robotic",
   "private": true,
-  "description": "Robot360: robot run + Insta360 X5 video -> 360 walkthrough viewer. No dependencies: Node 18+ and ffmpeg.",
+  "description": "Robot360: robot run + Insta360 X5 video -> 360 walkthrough viewer. Needs Node 18+ and ffmpeg; web-ifc only for robot360 bim import.",
   "engines": {
     "node": ">=18"
   },

@@ -1,6 +1,12 @@
 > Saved into the repo on 5 Dec 2026 from the earlier Claude session (2 to 5 Dec work). Later changes on 5 Dec
 > supersede a few details here: slow outputs are now built in `%TEMP%\robot360_part` (not `.part` beside the file),
 > and `tools/pcd-check/` was added. See `docs/2026-12-05_reorganisation.md` and `HANDOFF.md`.
+>
+> **Since then (5 Dec, PRs 1-17):** route runs with the pose logger, the site viewer (repeat runs, compare at stops,
+> issues across runs, run reports), point cloud view, measuring and LAS export, many viewer tools and a new layout,
+> and BIM compare. This file is kept as the 2-5 Dec history; for the current state read `docs/NEXT_SESSION_BRIEF.md`
+> section 0, and for the viewer's controls and files `Robot360/pipeline/viewer-template/README.txt` (section 7 below
+> lists only the original ones).
 
 # Robot360: project context and handoff
 
@@ -133,6 +139,9 @@ The yaws are not directly comparable, because each is relative to a different bo
 ---
 
 ## 7. The viewer
+
+*As on 4 Dec. The current file list, keys and server routes are in `Robot360/pipeline/viewer-template/README.txt`
+and the viewer's help (? or H).*
 
 Files, copied from `pipeline\viewer-template\` into each session's `viewer\`:
 
@@ -314,7 +323,7 @@ Expect a few cm and under about 1–2°. The comparison script was written in th
 
 **e. Floor height.** The z histogram gives floor −0.53 against the −0.58 set by hand. The camera height above the floor is consistent (1.21–1.22 m against 1.20 m). Check that `floorZ` and `ceilZ` in `track.js` don't hurt the notes' floor/ceiling fallback.
 
-**f. Stale files in the repo.**
+**f. Stale files in the repo.** *Done 5 Dec: `PROGRESS.txt` now gives the current state and points here.*
 
 - `Robot360\PROGRESS.txt` still says the pipeline is unbuilt.
 - `HANDOFF.md` points to it.

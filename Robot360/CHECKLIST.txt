@@ -1,5 +1,6 @@
-ROBOT360 FIELD CHECKLIST - one mapping run
-==========================================
+ROBOT360 FIELD CHECKLIST - one mapping run, or one route run on an existing map
+================================================================================
+(Monday 7 / Tuesday 8 Dec office captures, step by step with tick boxes: docs\MONDAY_RUNBOOK.md)
 
 BEFORE
   [ ] Robot, X5 and controller charged; X5 card has room (about 1.5 GB per minute at 8K).
@@ -24,14 +25,16 @@ END
 
 ROUTE RUN ON AN EXISTING MAP (the robot walks a saved route) - details in docs\POSE_LOGGER.md
   Before (still on internet): git pull. On the robot Wi-Fi: double-click "Robot Check.cmd" - it must say PASS.
-  1. "New Session.cmd" with a short name.
+  1. New session. For a run that joins a site (repeat inspections), in PowerShell in this folder:
+       .\robot360 new "office L3 route" --site office --floor L3 --route l3-loop
+     (or "New Session.cmd" with a short name, and add "site", "floor", "route" to session.json later)
   2. "Pose Logger.cmd" - leave it open; it should show about 10 poses/s and "localised".
   3. Front-camera recording on, X5 record on. Stand 10 s, SYNC TURN, then start the route on the controller.
   4. Route done: SYNC TURN, stand 5 s. Stop the X5 and the front camera, then Ctrl+C in the logger window.
   5. robot\  copy the ACTIVE map. Its real name:  ssh user@10.21.31.106 "readlink -f /var/opt/robot/data/maps/active"
      then:  scp -r user@10.21.31.106:/var/opt/robot/data/maps/<that map-... name> "<session folder>\robot\"
      (the logger already put robot\pose_log.jsonl there - keep it; it is the robot's path for this run)
-  6. Then steps 12-16 below as usual.
+  6. Then steps 12-16 below as usual. The run then shows in the site viewer too: "Open Site.cmd".
 
 AFTER
  10. Double-click "New Session.cmd" (Desktop\Veridian_Robotic\Robot360) and give the run a short name (e.g. hallway run 004).
@@ -43,7 +46,8 @@ AFTER
  14. Stitch the 360 video in Insta360 Studio (settings below) and save it into export\
  15. Double-click "Process Session.cmd" and pick the session (or drag the session folder onto it).
      About 15-25 min. When it finishes, the QA report opens: green = fine, yellow = look at it, red = redo something.
- 16. Open the viewer: <session>\viewer\Open 360 Viewer.cmd
+ 16. Open the viewer: <session>\viewer\Open 360 Viewer.cmd  (a run in a site: "Open Site.cmd")
+     Tablets on the same Wi-Fi: node pipeline\viewer-template\serve.mjs --session <name> --lan, open the printed address.
 
 INSTA360 STUDIO EXPORT SETTINGS
   - Import VID_..._00_....insv (keep the LRV file next to it).

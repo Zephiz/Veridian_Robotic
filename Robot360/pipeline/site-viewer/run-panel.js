@@ -143,6 +143,9 @@ V.hooks.keydown = ev => {
   if ((ev.key === 'i' || ev.key === 'I') && !ev.ctrlKey) { togglePanel(); return true; }
   return prevKey ? prevKey(ev) : false;
 };
+// help rows for the site viewer's keys (the help box is in index.html)
+const helpT = document.querySelector('#helpBox table');
+if (helpT) for (const [k, t] of [['PageUp / PageDown', 'previous / next run on this floor, at the same spot looking the same way (or ‹ › on the run pill)'], ['I', 'inspection: mark each open issue still there / gone / not visible for this run, close or reopen (name typed)']]) { const tr = mk('tr'); tr.append(mk('td', '', k), mk('td', '', t)); helpT.append(tr); }
 const prevResize = V.hooks.resize; V.hooks.resize = () => { if (prevResize) prevResize(); if (!panel.classList.contains('hidden')) placePanel(); };
 const prevMap = V.hooks.afterMap; V.hooks.afterMap = ctx => { if (prevMap) prevMap(ctx); drawStops(ctx); scheduleFar(); };
 function drawStops(ctx) {   // the route's stops on the viewer's floor plan

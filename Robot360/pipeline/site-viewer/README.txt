@@ -11,6 +11,7 @@ Plan and reasons: docs/INSPECTION_VIEWER_PLAN.md.
    if session.json inputs.map doesn't name it. One map per floor; runs on another map are left out until aligned.
 2. Process the run as usual. "process" rebuilds the site at the end; by hand: robot360 site build office
 3. Open it: "Open Site.cmd" (or robot360 view --site office). http://127.0.0.1:8370/
+   Tablets on the same Wi-Fi: robot360 view --site office --lan, then open the printed address on the tablet.
 
 What you get
   Site page       inspections newest first (runs within 4 hours = one inspection), per run: floor, route, length,
@@ -19,7 +20,7 @@ What you get
                   every stop (type a name once: "plant room door"), and the floor's issues with what each run saw.
   360 view        each run opens in the normal viewer (notes, measuring, point cloud) plus a run bar: one button
                   per run on this floor. Choosing one opens that run at the same spot, looking the same way in the
-                  building (PageUp / PageDown too). "Inspection" (I): mark each open issue still there / gone / not
+                  building (PageUp / PageDown, or ‹ › on the run pill at the bottom left). "Inspection" (I): mark each open issue still there / gone / not
                   visible for THIS run, or close / reopen it. Your name is typed, never filled in.
   Compare         split view (two runs side by side, turning together; the lock in the middle unlocks them) or
                   Reveal (one view, drag the white bar to wipe between runs). The strip at the bottom shows the
@@ -34,6 +35,7 @@ Where things are kept (Robot360_Data\sites\<site>\)
                 joined the site (viewer\data\annotations.json) are imported once, keeping their numbers and authors
   snapshots\    issue pictures         reports\   static run reports
   Measurements stay with their run (viewer\data\measurements.json).
+  Rooms drawn on the plan are kept per floor in site.json, so every run on that floor shows them.
 
 Stops: where the robot held still for 2 s or more. With the pose logger, the task-point numbers it logs (1007/1)
 name the stops; otherwise stops are matched across runs by position (within 0.5 m).

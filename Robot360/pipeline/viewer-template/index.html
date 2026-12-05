@@ -68,7 +68,7 @@
   #tlTip img, #tlTip canvas { display: block; width: 256px; height: 144px; object-fit: cover; border-radius: 5px; margin-bottom: 3px; background: #111; }
   #tlTip b { font-variant-numeric: tabular-nums; font-size: 13px; }
   #tlTip .sub { color: var(--dim); max-width: 256px; overflow: hidden; text-overflow: ellipsis; }
-  #helpBox { left: 50%; top: 50%; transform: translate(-50%,-50%); padding: 16px 20px; width: 440px; z-index: 5; }
+  #helpBox { left: 50%; top: 50%; transform: translate(-50%,-50%); padding: 16px 20px; width: min(600px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; box-sizing: border-box; z-index: 5; }
   #helpBox h3 { margin: 0 0 8px; font-size: 15px; }
   #helpBox table { border-collapse: collapse; width: 100%; }
   #helpBox td { padding: 3px 6px; vertical-align: top; }
@@ -153,13 +153,15 @@
     <tr><td>F / B</td><td>follow the robot / lock view to the building</td></tr>
     <tr><td>R</td><td>look straight ahead of the robot</td></tr>
     <tr><td>Tab</td><td>fold the control bar to the timeline (or ▾); hover the timeline to preview a moment</td></tr>
-    <tr><td>M / C</td><td>show / hide floor plan, front camera (also in the ☀ menu)</td></tr>
-    <tr><td>N</td><td>new note: click around the thing, double-click or Enter to finish (one click + Enter = pin)</td></tr>
+    <tr><td>M / C</td><td>show / hide floor plan, front camera (also in the Display menu)</td></tr>
+    <tr><td>N</td><td>new note: click around the thing, double-click or Enter to finish (one click + Enter = pin); Ctrl+Enter saves the card</td></tr>
     <tr><td>L</td><td>show / hide the notes list (click a note's time to jump to it)</td></tr>
     <tr><td>D</td><td>measure: click two points (360 view or point cloud); Backspace redoes the first, Esc stops</td></tr>
     <tr><td>P</td><td>switch between the 360 view and the point cloud (in the cloud: K ceiling, G go to robot, T top view)</td></tr>
+    <tr><td>Rooms</td><td>on the plan's header: click the corners, double-click or Enter, type the name (Backspace removes a corner)</td></tr>
+    <tr><td>Esc</td><td>close this help, a menu, or stop drawing / measuring</td></tr>
   </table>
-  <p>The floor plan is the robot's own occupancy map. The blue wedge shows where you are looking. Click anywhere on the path to jump to the moment the robot was there. When paused, the frame is reloaded from the full 8K export.</p>
+  <p>The floor plan is the robot's own occupancy map. The blue wedge shows where you are looking. Click anywhere on the path to jump to the moment the robot was there. When paused, the frame is reloaded from the full-size export (8K) when it is there.</p>
   <p style="text-align:right;margin-top:12px"><button id="helpClose">Close</button></p>
 </div>
 <div id="msg">Loading…</div>

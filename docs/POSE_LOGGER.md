@@ -24,8 +24,6 @@ In PowerShell type `.\robot360 log`; in a plain Command Prompt `robot360 log` wo
 Before leaving the office Wi-Fi (this needs internet):
 
 1. In `Desktop\Veridian_Robotic`: `git pull`. You should see `Robot360\Robot Check.cmd` and `Robot360\Pose Logger.cmd`.
-   *(Until the pull request is merged, use `git fetch origin claude/project-thread-nwsk2s` then
-   `git checkout claude/project-thread-nwsk2s`.)*
 
 Then, with the robot on and standing on the office map:
 
@@ -64,7 +62,8 @@ ssh user@10.21.31.106 "readlink -f /var/opt/robot/data/maps/active"
 
 ## The route run (Monday)
 
-1. `New Session.cmd` (or `robot360 new "office route 001"`). Works offline; Drive uploads later.
+1. `New Session.cmd` (or `robot360 new "office L3 route" --site office --floor L3 --route l3-loop`, which also puts
+   the run in the office site). Works offline; Drive uploads later.
 2. `Pose Logger.cmd`. Check the window shows the session name and a line like
    `00:12  121 poses (10.0/s)  x 3.41 y -1.07 hdg   87  localised 0.95`.
 3. Start the front-camera recording on the controller, then press record on the X5.
