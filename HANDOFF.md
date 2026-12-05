@@ -30,6 +30,10 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 
 ## Log
 
+- 2026-12-05 (cloud): Capture runbook for Monday 7 Dec (level-3 route, tape distances, level-2 mapping, switch back)
+  and Tuesday 8 Dec (level-3 repeat with staged changes), processing on the gaming PC, and an SDK stitching checklist:
+  [docs/MONDAY_RUNBOOK.md](docs/MONDAY_RUNBOOK.md) (also a phone page with tick boxes).
+
 - 2026-12-05 (cloud): Pipeline runs on Linux/macOS too: ffmpeg is found with `which` off Windows, and the QA contact
   sheet no longer needs the Windows font. Added `npm test`: `test/smoke-run003.mjs` runs map, sync, track, events, body
   tracking, camera fit, viewer cloud and a decode-checked encode on the run 003 fixtures against their reference
