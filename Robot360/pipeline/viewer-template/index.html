@@ -261,9 +261,9 @@ function draw() {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (hooks.afterDraw) hooks.afterDraw();
   const b = $('badge');
-  if (useStill) { b.textContent = '8K still'; b.className = 'hi'; }
-  else if (pv.paused && stillAvail && st.stillWanted === st.frame) { b.textContent = 'loading 8K still…'; b.className = ''; }
-  else { b.textContent = pv.paused ? '4K video (paused)' : '4K video'; b.className = ''; }
+  if (useStill) { b.textContent = `${kLabel(stillW)} still`; b.className = 'hi'; }
+  else if (pv.paused && stillAvail && st.stillWanted === st.frame) { b.textContent = `loading ${kLabel(stillW)} still…`; b.className = ''; }
+  else { b.textContent = `${kLabel(pv.videoWidth)} video${pv.paused ? ' (paused)' : ''}`; b.className = ''; }
 }
 
 // ---------------- video ----------------
@@ -279,7 +279,7 @@ function uploadVideo() {
   vidReady = true; msg.classList.add('hidden');
 }
 function onFrame(mediaTime) {
-  const f = clampF(Math.round(mediaTime * FPS));
+  const f = clampF(Math.floor(mediaTime * FPS + 1e-3));   // the frame showing at this time (seeks land mid-frame; round() was one frame late, a third of a second at 3 fps)
   if (f !== st.frame) { st.frame = f; }
   uploadVideo(); st.dirty = true; syncCtrl(); updateHud();
 }
@@ -315,9 +315,10 @@ function syncCtrl() {
   }
 }
 
-// 8K stills while paused
-let stillAvail = false, stillTimer = 0, stillAbort = null;
-fetch('still/info').then(r => r.json()).then(j => { stillAvail = j.available && maxTex >= j.width; if (stillAvail) stillTex = makeTex(j.width, j.height); schedStill(); }).catch(() => { });
+// full-size stills while paused (8K on our runs)
+let stillAvail = false, stillTimer = 0, stillAbort = null, stillW = 7680;
+const kLabel = w => w ? `${Math.round(w / 960)}K` : '360';   // 7680 -> 8K, 3840 -> 4K, 2880 -> 3K
+fetch('still/info').then(r => r.json()).then(j => { stillW = j.width; stillAvail = j.available && maxTex >= j.width; if (stillAvail) stillTex = makeTex(j.width, j.height); schedStill(); }).catch(() => { });
 function schedStill() {
   clearTimeout(stillTimer);
   if (!stillAvail || !pv.paused) return;
