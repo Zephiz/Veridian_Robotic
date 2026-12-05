@@ -6,4 +6,4 @@ On the gaming PC: run `git pull` and check that this file arrives.
 Then add a line below from the gaming PC, commit and push.
 
 ## Gaming PC
-- (not yet)
+- 2026-12-05: clone checked on desktop-33f2m8k, up to date with e38082b.
