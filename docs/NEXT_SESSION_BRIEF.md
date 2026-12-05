@@ -8,10 +8,15 @@ the user before changing anything.
 **Deadline: the JKR live demonstration is on 17 Dec 2026.** Phases A–D are ordered so the demo workflow is
 solid and simpler first. Anything that risks the demo comes after it.
 
-The user (Hafiz, Veridian Robotics, Malaysia, UTC+8) will paste the reference files given to the session that
-wrote this brief: the JKR proposal deck, two OpenSpace PDFs, a DroneDeploy ground-robotics video, robot
-photos, the Insta360 SDK approval email and the robot's RTSP table. Section 4 summarises what matters in them.
-The robot's two vendor guides are already in the repo as Markdown (section 3).
+The user is Hafiz, Veridian Robotics, Malaysia (UTC+8). You'll most likely run **on the gaming PC**, so you
+won't need to clone anything:
+
+- **Repo:** already at `C:\Users\hafee\OneDrive\Desktop\Veridian_Robotic`. Run `git pull` first.
+- **Reference files:** in `C:\Users\hafee\My Drive\Sync_Workspace\Reference\`. That's the JKR proposal deck,
+  the two OpenSpace PDFs, the DroneDeploy ground-robotics video, the robot photos with the X5 mast, the
+  Insta360 SDK approval email and the robot's RTSP table. A README there lists them; section 4 summarises
+  what matters in them.
+- **Robot vendor guides:** in the repo under `docs/vendor/` (section 3).
 
 ---
 
