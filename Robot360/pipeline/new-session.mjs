@@ -1,12 +1,11 @@
 // Robot360 - make a new session folder:  node new-session.mjs ["short name"]
 // Creates sessions\YYYY-MM-DD_<name>\ with robot\ x5\ frontcam\ export\ and a session.json, then opens it.
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 
-const SESSIONS = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'sessions');
+import { SESSIONS } from './lib/paths.mjs';
 let name = process.argv.slice(2).filter(a => !a.startsWith('--')).join(' ').trim();
 if (!name) {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -26,7 +25,7 @@ x5\\         from the X5 card: VID_..._00_....insv and the matching LRV_..._01_.
 frontcam\\   the front-camera recording from the controller (.mp4)
 export\\     the stitched 360 video from Insta360 Studio (do not trim the start; see CHECKLIST.txt)
 
-Then double-click "Process Session.cmd" in the Robot360 folder and pick this session.
+Then double-click "Process Session.cmd" in Veridian_Robotic\\Robot360 (the GitHub folder) and pick this session.
 The viewer appears in viewer\\ and the checks in qa\\report.html.
 
 Files somewhere else? Put their full paths in session.json "inputs" instead of copying them:

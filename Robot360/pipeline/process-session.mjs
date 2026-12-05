@@ -1,6 +1,6 @@
 // Robot360 - turn one recording session into a 360 viewer with a QA report.
 // usage: node process-session.mjs [session folder] [--redo all|transcode,front,body,calib,cloud] [--no-wait]
-//   Without a folder it lists the sessions in ..\sessions and asks which one.
+//   Without a folder it lists the sessions in the data folder (see lib/paths.mjs) and asks which one.
 //   Slow steps are remembered in work\steps.json and skipped next time unless their inputs changed (or --redo).
 import { existsSync, readdirSync, statSync, mkdirSync, copyFileSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname, basename, isAbsolute, relative, resolve } from 'node:path';
@@ -18,8 +18,10 @@ import { readPcd, floorCeil, voxel, packForViewer, calibrate } from './lib/calib
 import { writeReport } from './lib/qa.mjs';
 
 const VERSION = 1;
-const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, '..'), SESSIONS = join(ROOT, 'sessions');
-const TEMPLATE = join(HERE, 'viewer-template'), MOUNT_FILE = join(HERE, 'camera_mount.json');
+import { SESSIONS, MOUNT_FILE, MOUNT_SEED } from './lib/paths.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const TEMPLATE = join(HERE, 'viewer-template');
 const HEADING_SHIFT = 0.19;   // s - the heading is read this much later than the frame (fitted on run 003 with a red door seen in turns)
 const AAC_DELAY = 0;          // s - audio lag of an untrimmed Studio export against the .insv
 const DEFAULT_MOUNT = { cz: 0.6, dfwd: 0, dleft: 0 };
@@ -39,7 +41,7 @@ async function chooseSession() {
   if (!list.length) throw new Error(`No sessions in ${SESSIONS}. Make one with "New Session.cmd" first.`);
   if (list.length === 1) return list[0];
   if (!process.stdin.isTTY) throw new Error('Several sessions - give the folder to process.');
-  console.log('Sessions (newest first):'); list.forEach((p, i) => console.log(`  ${i + 1}. ${basename(p)}`));
+  console.log(`Sessions in ${SESSIONS} (newest first):`); list.forEach((p, i) => console.log(`  ${i + 1}. ${basename(p)}`));
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   const a = (await rl.question('Which one? Type the number and press Enter [1]: ')).trim(); rl.close();
   const k = a ? Number(a) : 1; if (!(k >= 1 && k <= list.length)) throw new Error('No such number.');
@@ -261,7 +263,7 @@ async function main() {
   head('Fitting the camera position to the lidar map');
   const pcd = readPcd(map.cloud), fc = floorCeil(pcd.xyz);
   log(`  ${pcd.n} lidar points; floor at ${fc.floorZ} m, ceiling at ${fc.ceilZ} m (lidar height)`);
-  const prior = existsSync(MOUNT_FILE) ? readJson(MOUNT_FILE) : DEFAULT_MOUNT;
+  const prior = existsSync(MOUNT_FILE) ? readJson(MOUNT_FILE) : existsSync(MOUNT_SEED) ? readJson(MOUNT_SEED) : DEFAULT_MOUNT;
   const calFile = join(work, 'calib.json'), calKey = `${VERSION}|${tcKey}|${fileSig(map.cloud)}|${fit.D.toFixed(3)}|${Ef}|${bodyKey}|${JSON.stringify([prior.cz, prior.dfwd, prior.dleft])}`;
   let cal;
   if (done('calib', calKey, [calFile])) { cal = readJson(calFile); log('  already done'); }

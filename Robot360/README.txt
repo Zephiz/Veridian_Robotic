@@ -9,13 +9,21 @@ floor plan, front camera and notes, plus a QA report that says whether everythin
   CHECKLIST.txt ........ what to do in the field and afterwards, Studio export settings, what the QA colours mean
 
 Folders
-  sessions\<date>_<name>\
+  Code and data live in two places:
+    Desktop\Veridian_Robotic\Robot360\        (GitHub)  this README, the .cmd launchers, pipeline\
+    My Drive\Sync_Workspace\Robot360\         (Google Drive, same on every PC)  sessions\ and camera_mount.json
+  The scripts find the Drive folder by themselves (<home>\My Drive\Sync_Workspace\Robot360). To use another
+  folder, set the ROBOT360_DATA environment variable to it. Without either, sessions\ go next to this README.
+
+  sessions\<date>_<name>\           (in the Drive folder)
     session.json         name, notes; "inputs" can point at files elsewhere instead of copying them
     robot\ x5\ frontcam\ export\    the recordings (see WHERE FILES GO.txt in each session)
     viewer\              the finished viewer: "Open 360 Viewer.cmd". Copy this folder to share it.
     qa\report.html       checks, numbers and pictures
     work\                in-between files and log.txt (can be deleted; the next run then redoes the slow steps)
-  pipeline\              the scripts, the viewer template, and camera_mount.json (last camera fit, used as a start)
+  camera_mount.json      last good camera fit, used as the start for the next run (pipeline\camera_mount.json
+                         in git is only the first starting value)
+  pipeline\              (in git) the scripts and the viewer template; lib\paths.mjs says where the data is
 
 What "Process Session" does
    1. Finds the files.                     Needs: map folder, VID_..._00_....insv, the stitched export.
@@ -37,8 +45,8 @@ What "Process Session" does
 Needs: Node.js and ffmpeg on the PC that processes.
   winget install OpenJS.NodeJS.LTS
   winget install Gyan.FFmpeg
-  Robot360 lives in My Drive\Sync_Workspace, so Google Drive keeps it the same on every PC.
+  Get the code on a new PC with:  git clone https://github.com/Zephiz/Veridian_Robotic  (not inside My Drive)
 
-Run 003 (3 Dec 2026) is in sessions\2026-12-03_run003. All its recordings are inside that folder
+Run 003 (3 Dec 2026) is in the Drive folder's sessions\2026-12-03_run003. All its recordings are inside that folder
 (robot\ x5\ frontcam\ export\), and session.json uses paths relative to it, so it works on any PC.
 The first hand-made viewer for this run (with its notes) is in extras\360_viewer.

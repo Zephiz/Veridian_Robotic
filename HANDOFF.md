@@ -1,0 +1,32 @@
+# Handoff
+
+Read this first when you switch machines. Newest entries at the top of the log.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Code, launchers, notes, this file | GitHub `Zephiz/Veridian_Robotic`, cloned to `Desktop\Veridian_Robotic` on each PC |
+| Recordings, sessions, viewers, QA reports | Google Drive `My Drive\Sync_Workspace\Robot360\sessions\` |
+| Last camera fit | Google Drive `My Drive\Sync_Workspace\Robot360\camera_mount.json` |
+
+Machines: laptop `laptop-ndv2kjcb` (user `User`), gaming PC `desktop-33f2m8k` (user `hafee`).
+Both use Google Drive for desktop in **Mirror files** mode, signed in as the same account.
+
+## Switching machines
+
+1. Before leaving: `git push` in `Desktop\Veridian_Robotic`, and wait until Google Drive says it is up to date.
+2. On the other machine: `git pull`, and let Google Drive finish downloading.
+3. Don't process the same session on both machines before Drive has caught up.
+
+## Current state
+
+- Robot360 pipeline: all steps written; run 003 processed once (verdict: warn). See `Robot360\PROGRESS.txt`.
+- Run 003's recordings are inside its session folder; `session.json` uses relative paths.
+
+## Log
+
+- 2026-12-05: Code and data split. Code runs from the GitHub clone; `lib\paths.mjs` finds the
+  sessions in `My Drive\Sync_Workspace\Robot360` on whichever PC it runs on. `camera_mount.json`
+  moved to the Drive folder. Sync test between laptop and gaming PC passed (files byte for byte,
+  push and pull from both).
