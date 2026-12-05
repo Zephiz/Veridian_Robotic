@@ -41,13 +41,13 @@ clone:
   - `sessions\2026-12-03_run003\` (the only real run; a mapping run)
   - `camera_mount.json`
 - **Insta360 SDK** (licensed; keep it out of git; the user has backed up the original zips):
-  - **Windows** (unzipped, ready): `C:\Users\hafee\OneDrive\Desktop\Windows_CameraSDK-2.2.4_MediaSDK-3.2.0\`
-  - **Linux** (still `.tar.gz`): `C:\Users\hafee\OneDrive\Desktop\Linux_CameraSDK-2.2.4_MediaSDK-3.2.0\`
+  - **Windows** (unzipped, ready): `C:\Users\hafee\OneDrive\Desktop\Insta360_SDK\Windows_CameraSDK-2.2.4_MediaSDK-3.2.0\`
+  - **Linux** (still `.tar.gz`): `C:\Users\hafee\OneDrive\Desktop\Insta360_SDK\Linux_CameraSDK-2.2.4_MediaSDK-3.2.0\`
     - CameraSDK 2.2.4 for x86-64, and for **aarch64** in several toolchain builds (gcc-arm 11.2 / 9.2, linaro
       5.4 / 7.5, and a **Jetson** build); pick the one matching the robot GOS's gcc and glibc
     - MediaSDK 3.2.0 linux64 (about 2 GB)
     - InsMetaDataSDK linux64
-  - **Android** demo project: `C:\Users\hafee\OneDrive\Desktop\AndroidSDKDemo\` (Gradle). The mobile SDK
+  - **Android** demo project: `C:\Users\hafee\OneDrive\Desktop\Insta360_SDK\AndroidSDKDemo\` (Gradle). The mobile SDK
     connects to the camera over **Wi-Fi or Bluetooth**, not only USB. That's a possible way to control the X5
     without using its single USB-C, which the power bank occupies.
 - **Laptop:** `laptop-ndv2kjcb` (user `User`), clone at `C:\Users\User\Desktop\Veridian_Robotic`. GTX 1660 Ti
