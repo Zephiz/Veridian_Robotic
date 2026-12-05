@@ -1,0 +1,41 @@
+# Veridian_Robotic: Robot360
+
+The LYNX M20 Pro robot dog carries an Insta360 X5. Robot360 turns one run (360 video plus the robot's map and path) into a
+browser walkthrough: 360 view, floor plan, stop stills and the point cloud. Client: JKR. Live demo: 17 Dec 2026.
+Background: `docs/ROBOT360_CONTEXT.md` (history, numbers), `docs/NEXT_SESSION_BRIEF.md` (plan, phases, robot facts).
+Read only the parts your task needs.
+
+# Commands (Node 18+, ffmpeg on PATH)
+- New session folder: `node Robot360/pipeline/new-session.mjs <name> [--no-open]`
+- Process a session: `node Robot360/pipeline/process-session.mjs [session folder] [--redo all|transcode,front,body,calib,cloud] [--no-wait]`
+  (steps are cached in `<session>/work/steps.json`; outputs land in `<session>/viewer/`)
+- View: `node Robot360/pipeline/viewer-template/serve.mjs [--session <name>]`, then open the printed URL
+- Point-cloud check: `python tools/pcd-check/pcd_check.py <file.pcd> --report`
+
+# Where things live
+- Code: this repo only. Data: `ROBOT360_DATA` env var, else `~/My Drive/Sync_Workspace/Robot360_Data`
+  (sessions/, camera_mount.json). Paths are resolved in `Robot360/pipeline/lib/paths.mjs`.
+- `sessions/_template/` is copied by new-session; names starting with `_` aren't sessions.
+- Vendor manuals (markdown + figures): `docs/vendor/`. Reference decks/PDFs: Drive `Sync_Workspace/Reference/`.
+- Insta360 SDKs (licensed, never commit): `C:\Users\hafee\OneDrive\Desktop\Insta360_SDK\` on the gaming PC.
+
+# Rules
+- Never change original footage (`.insv`, `.lrv`, exports) or the robot's clock (no NTP/chrony, no 1101/15 or GPS sync).
+- Robot motion (nav task 1003/1, velocity topics) only after the user says go in this conversation. Reading pose,
+  maps and RTSP streams is always fine.
+- Robot SSH/VNC: user `user`, password `'` (vendor default, user-approved) on NOS 10.21.31.106 and GOS 10.21.31.104.
+- No git repo inside My Drive. No large media in git (see `.gitignore`).
+- Nothing on the robot side may need internet: the laptop is on the robot Wi-Fi during runs.
+- Note authors in the viewer are typed by the user, never filled in.
+
+# Done means
+- Show evidence: the command you ran and its output (or a screenshot of the viewer).
+- After an encode, decode-check the file (`ffprobe` + one frame), since a damaged mp4 once passed silently.
+- Commit and push work in progress on long tasks; add a dated line to `HANDOFF.md` when a phase ends.
+
+# Gotchas
+- Mapping runs write `.sessions/*/poses.txt`; repeat route runs on an existing map write none, so they need the pose
+  logger (message 1007/2). This is the demo's critical path.
+- Interrupted runs once cached empty outputs: outputs are written to `%TEMP%/robot360_part` and moved into place.
+- 8K H.264 hardware encode isn't possible (4096 px cap): use H.265 for 7680x3840.
+- `.cmd` files must keep CRLF line endings.

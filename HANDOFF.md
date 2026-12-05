@@ -43,3 +43,5 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   sessions in `My Drive\Sync_Workspace\Robot360_Data` on whichever PC it runs on. `camera_mount.json`
   moved to the Drive folder. Sync test between laptop and gaming PC passed (files byte for byte,
   push and pull from both).
+
+- 2026-12-05: Moved to a Claude Code project. Added root `CLAUDE.md` (loaded by every thread) and `docs/PROJECT_SETUP.md` (setup steps, project instructions, first message).
