@@ -27,6 +27,10 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 
 ## Log
 
+- 2026-12-05 13:20 (laptop): Run 003 reprocessed after an interrupted run had emptied its 4K video. Took 8.6 min;
+  front-camera copy and body tracking were reused. Verdict still warn. Open issue: the three front-camera
+  pictures in the QA report are skipped ("Invalid data found when processing input"); this happened before too.
+
 - 2026-12-05: Drive data folder renamed to `Robot360_Data`.
   New sessions are copied from `sessions\_template`, which has a README in every folder. The viewer template
   (`pipeline\viewer-template\Open 360 Viewer.cmd`) now previews the first recorded session, run 003. READMEs added
