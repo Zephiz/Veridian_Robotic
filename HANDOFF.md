@@ -30,6 +30,11 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 
 ## Log
 
+- 2026-12-05 (cloud): Phase B item 1 built, not yet tried on the robot: pose logger `robot360 log` (`Robot360\Pose Logger.cmd`,
+  `Robot Check.cmd`), read-only 1007/2 at 10 Hz into `<session>\robot\pose_log.jsonl`; `process` uses it instead of
+  the map's poses.txt. Tested on run 003 fixtures with a stand-in log (sync within 1 ms, camera 1.21 m / -84.38 deg as
+  reference) and against a test robot. Monday steps and the 2-minute check: `docs/POSE_LOGGER.md`.
+
 - 2026-12-05 13:20 (laptop): Run 003 reprocessed after an interrupted run had emptied its 4K video. Took 8.6 min;
   front-camera copy and body tracking were reused. Verdict still warn. Open issue: the three front-camera
   pictures in the QA report are skipped ("Invalid data found when processing input"); this happened before too.
