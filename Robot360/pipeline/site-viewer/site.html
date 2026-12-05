@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Site</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="sv-page">
+<div class="sp-top">
+  <h1 id="siteName">Site</h1><span class="dim" id="siteFacts"></span>
+  <span class="grow"></span>
+  <span class="dim" id="built"></span>
+  <button id="rebuild" title="Look for new or re-processed runs of this site">Look for new runs</button>
+</div>
+<div class="sp-main">
+  <div>
+    <div class="sp-card"><h2>Inspections <span class="dim" id="visitHint">newest first; runs recorded within 4 hours of each other form one inspection</span></h2><div id="visits"></div></div>
+    <div class="sp-card" id="skipCard" hidden><h2>Not included</h2><div id="skipped" class="dim"></div></div>
+  </div>
+  <div>
+    <div class="sp-card">
+      <div class="floorTabs" id="floorTabs"></div>
+      <h2><span id="floorTitle"></span><span class="grow"></span><span class="dim" id="floorHint"></span></h2>
+      <canvas id="plan"></canvas>
+      <div class="dim" style="margin-top:6px;font-size:12px">Numbered circles are the route's stops (where the robot holds still); dots are issues. Click a stop to compare it across runs.</div>
+      <div class="stops" id="stops"></div>
+    </div>
+    <div class="sp-card">
+      <h2>Issues on this floor <span class="grow"></span><span class="dim" id="issueCount"></span></h2>
+      <div class="filters" id="issueFilters">
+        <button data-f="open" class="on">Open</button><button data-f="closed">Closed</button><button data-f="all">All</button>
+        <select id="catFilter"><option value="">All categories</option></select>
+        <span class="grow"></span>
+      </div>
+      <table class="iss" id="issues"></table>
+      <div class="dim" style="margin-top:8px;font-size:12px">Each run's column shows what a person marked while looking at that run. Only a person closes an issue, and the name is typed every time.</div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayLabel = s => { const d = new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10))); return `${DAYS[d.getUTCDay()]} ${+s.slice(8, 10)} ${MON[+s.slice(5, 7) - 1]} ${s.slice(0, 4)}`; };
+const fmtDur = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const SEV = ['Low', 'Minor', 'Moderate', 'High', 'Critical'];
+const STATE_CLS = { new: 'new', present: 'present', gone: 'gone', 'not visible': 'notvisible', 'not checked': 'notchecked', closed: 'closed' };
+const STATE_LBL = { new: 'new', present: 'still there', gone: 'gone', 'not visible': 'not visible', 'not checked': 'not checked', closed: 'closed' };
+let toastT = 0; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2800); };
+const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; });
+
+let S = null, floor = localStorage.getItem('robot360.site.floor') || null, issues = { items: [], categories: [] }, ifilter = 'open';
+const runById = id => S.runs.find(r => r.id === id);
+const floorOf = id => S.floors.find(f => f.id === id);
+
+async function load(rebuild) {
+  S = await (rebuild ? post('/api/build') : fetch('/api/site').then(r => r.json()));
+  if (!floor || !floorOf(floor)) floor = (S.runs.at(-1) || {}).floor || (S.floors[0] || {}).id;
+  document.title = S.name + ' - Robot360 site';
+  $('siteName').textContent = S.name;
+  $('siteFacts').textContent = `${S.runs.length} run${S.runs.length === 1 ? '' : 's'} · ${S.floors.length} floor${S.floors.length === 1 ? '' : 's'}`;
+  $('built').textContent = 'built ' + new Date(S.built).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  renderVisits(); renderSkipped(); await selectFloor(floor);
+}
+function renderSkipped() {
+  $('skipCard').hidden = !S.skipped.length; $('skipped').innerHTML = '';
+  for (const s of S.skipped) $('skipped').append(mk('div', '', `${s.id}: ${s.reason}`));
+}
+function renderVisits() {
+  const box = $('visits'); box.innerHTML = '';
+  if (!S.runs.length) { box.append(mk('div', 'empty', 'No processed runs say they belong to this site yet.')); return; }
+  for (const v of [...S.visits].reverse()) {
+    const runsV = v.runs.map(runById), floors = [...new Set(runsV.map(r => floorOf(r.floor).name))];
+    const card = mk('div', 'visit'); card.append(mk('h3', '', `${dayLabel(v.start)} · ${floors.join(', ')}`));
+    for (const R of [...runsV].reverse()) {
+      const row = mk('div', 'run'), when = mk('div', 'when', R.start.slice(11, 16)); when.append(mk('span', 'd', R.label.split(' ').slice(0, 2).join(' ')));
+      const F = floorOf(R.floor), Rt = F.routes.find(x => x.id === R.route), I = R.issues;
+      const facts = mk('div', 'facts');
+      facts.innerHTML = `<b>${F.name}</b> · ${Rt.name} · ${R.kind} run · ${fmtDur(R.duration)}<br>` +
+        `Stops <b>${R.stopsReached}/${R.stopsTotal}</b> · issues: <b>${I.new}</b> new, <b>${I.open}</b> open` + (I.unchecked ? ` (<span style="color:#ffa99f">${I.unchecked} not checked</span>)` : '') + `, <b>${I.closed}</b> closed`;
+      if (/synthetic/i.test(R.title + ' ' + (R.verdict || ''))) facts.append(' ', mk('span', 'chip synth', 'synthetic test run'));
+      const sameRoute = S.runs.filter(r => r.floor === R.floor && r.route === R.route);
+      const acts = mk('div', 'acts');
+      const a = (text, href, title) => { const e = mk('a', 'sv-btn small', text); e.href = href; if (title) e.title = title; e.style.display = 'inline-flex'; e.style.alignItems = 'center'; return e; };
+      acts.append(a('360 view', `run/${R.id}/`, 'Open this run in the 360 viewer'));
+      if (sameRoute.length > 1 && R.stops.length) acts.append(a('Compare', `compare.html?run=${encodeURIComponent(R.id)}&stop=${R.stops[0].n}`, 'Stand at a stop and compare with another run'));
+      acts.append(a('Report', `report/${R.id}`, 'Printable one-page report of this run'));
+      row.append(when, facts, acts); card.append(row);
+    }
+    box.append(card);
+  }
+}
+
+// ---------------- floor: plan, stops, issues ----------------
+let planImg = null, tour = null, pins = [];
+async function selectFloor(id) {
+  floor = id; localStorage.setItem('robot360.site.floor', id);
+  const F = floorOf(id); if (!F) return;
+  const tabs = $('floorTabs'); tabs.innerHTML = '';
+  for (const f of S.floors) { const b = mk('button', f.id === id ? 'on' : '', f.name); if (f.openIssues) b.append(mk('span', 'n', f.openIssues)); b.onclick = () => selectFloor(f.id); b.title = `Map ${f.map || '?'}`; tabs.append(b); }
+  const fr = S.runs.filter(r => r.floor === id);
+  $('floorTitle').textContent = `${F.name}`;
+  $('floorHint').textContent = fr.length === 1 ? 'one run so far: nothing to compare yet' : `${fr.length} runs · map ${F.map || '?'}`;
+  issues = await fetch('/api/issues?floor=' + encodeURIComponent(id)).then(r => r.json());
+  const cats = $('catFilter'), cur = cats.value; cats.innerHTML = '<option value="">All categories</option>';
+  for (const c of issues.categories) { const o = mk('option', '', c.name); o.value = c.name; cats.append(o); } cats.value = cur;
+  const latest = fr.at(-1);
+  tour = null; planImg = null;
+  if (latest) { try { const t = await fetch(`run/${latest.id}/data/track.js`).then(r => r.text()); tour = JSON.parse(t.replace(/^[\s\S]*?window\.TOUR\s*=\s*/, '').replace(/;\s*$/, '')); } catch { } }
+  const img = new Image(); img.onload = () => { planImg = recolor(img); drawPlan(); }; img.src = F.plan.png;
+  renderStops(); renderIssues(); drawPlan();
+}
+function recolor(img) {   // same colours as the 360 viewer's floor plan
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (let k = 0; k < p.length; k += 4) { const v = p[k]; if (v >= 250) { p[k] = 44; p[k + 1] = 50; p[k + 2] = 62; p[k + 3] = 255; } else if (v <= 100) { p[k] = 220; p[k + 1] = 226; p[k + 2] = 236; p[k + 3] = 255; } else p[k + 3] = 0; }
+  x.putImageData(d, 0, 0); return c;
+}
+function drawPlan() {
+  const F = floorOf(floor), P = F.plan, cv = $('plan'), ctx = cv.getContext('2d');
+  const stops = F.routes.flatMap(r => r.stops), pts = [...stops.map(s => [s.x, s.y])];
+  if (tour) for (let i = 0; i < tour.frames; i += 15) pts.push([tour.rows[4 * i] / 100, tour.rows[4 * i + 1] / 100]);
+  for (const it of issues.items) { const c = it.world && it.world.c; if (c) pts.push([c[0], c[1]]); }
+  if (!pts.length) pts.push([P.origin[0] + P.w * P.res / 2, P.origin[1] + P.h * P.res / 2]);
+  const gx = x => (x - P.origin[0]) / P.res, gy = y => P.h - (y - P.origin[1]) / P.res, pad = 3 / P.res;
+  let x0 = Math.min(...pts.map(p => gx(p[0]))) - pad, x1 = Math.max(...pts.map(p => gx(p[0]))) + pad, y0 = Math.min(...pts.map(p => gy(p[1]))) - pad, y1 = Math.max(...pts.map(p => gy(p[1]))) + pad;
+  const W = cv.clientWidth, maxH = Math.min(innerHeight * 0.55, 520);
+  let k = W / (x1 - x0); if ((y1 - y0) * k > maxH) { k = maxH / (y1 - y0); const cx = (x0 + x1) / 2, hw = W / k / 2; x0 = cx - hw; x1 = cx + hw; }
+  const H = (y1 - y0) * k, dpr = devicePixelRatio || 1;
+  cv.style.height = H + 'px'; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#12151b'; ctx.fillRect(0, 0, W, H);
+  const sx = x => (gx(x) - x0) * k, sy = y => (gy(y) - y0) * k;
+  if (planImg) { ctx.imageSmoothingEnabled = false; ctx.drawImage(planImg, x0, y0, x1 - x0, y1 - y0, 0, 0, W, H); }
+  if (tour) { ctx.beginPath(); for (let i = 0; i < tour.frames; i += 3) { const X = sx(tour.rows[4 * i] / 100), Y = sy(tour.rows[4 * i + 1] / 100); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); } ctx.strokeStyle = 'rgba(255,179,71,.6)'; ctx.lineWidth = 2; ctx.stroke(); }
+  pins = [];
+  for (const it of issues.items) {
+    const c = it.world && it.world.c ? it.world.c : it.robot ? [it.robot.x, it.robot.y] : null; if (!c) continue;
+    const X = sx(c[0]), Y = sy(c[1]), col = it.closed ? '#7bd88f' : it.status === 'In progress' ? '#4fb3ff' : '#ffb347';
+    ctx.beginPath(); ctx.arc(X, Y, 5, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.stroke();
+    pins.push({ X, Y, it });
+  }
+  for (const Rt of F.routes) for (const s of Rt.stops) {
+    const X = sx(s.x), Y = sy(s.y);
+    ctx.beginPath(); ctx.arc(X, Y, 10, 0, 7); ctx.fillStyle = '#4fb3ff'; ctx.fill(); ctx.strokeStyle = '#001522'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#001522'; ctx.font = 'bold 11px Segoe UI'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s.n, X, Y + .5);
+    pins.push({ X, Y, stop: s, route: Rt.id });
+  }
+  const sb = 2 / P.res * k; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(10, H - 14); ctx.lineTo(10, H - 10); ctx.lineTo(10 + sb, H - 10); ctx.lineTo(10 + sb, H - 14); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = '11px Segoe UI'; ctx.fillText('2 m', 14 + sb, H - 12);
+}
+const pinAt = ev => { const r = $('plan').getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top; return [...pins].reverse().find(p => Math.hypot(p.X - x, p.Y - y) < (p.stop ? 11 : 7)); };
+$('plan').addEventListener('mousemove', ev => { const p = pinAt(ev); $('plan').style.cursor = p ? 'pointer' : ''; $('plan').title = p ? (p.stop ? `Stop ${p.stop.n}${p.stop.name ? ': ' + p.stop.name : ''}` : `#${p.it.num} ${p.it.category}: ${p.it.notes || ''}`) : ''; });
+$('plan').addEventListener('click', ev => {
+  const p = pinAt(ev); if (!p) return;
+  const fr = S.runs.filter(r => r.floor === floor && (!p.route || r.route === p.route));
+  if (p.stop) { const R = fr.filter(r => r.stops.some(q => q.n === p.stop.n)).at(-1); if (R) location.href = `compare.html?run=${encodeURIComponent(R.id)}&stop=${p.stop.n}`; }
+  else location.href = `run/${p.it.latestRun}/#note=${p.it.num}`;
+});
+addEventListener('resize', () => drawPlan());
+
+function renderStops() {
+  const F = floorOf(floor), box = $('stops'); box.innerHTML = '';
+  for (const Rt of F.routes) for (const s of Rt.stops) {
+    const R = S.runs.filter(r => r.floor === floor && r.route === Rt.id && r.stops.some(q => q.n === s.n)).at(-1);
+    const el = mk('div', 'stop');
+    if (R) { const img = mk('img'); img.loading = 'lazy'; img.src = `thumb/${R.id}/${R.stops.find(q => q.n === s.n).frame}.jpg`; img.title = `Stop ${s.n} in ${R.label}: click to compare across runs`; img.onclick = () => location.href = `compare.html?run=${encodeURIComponent(R.id)}&stop=${s.n}`; el.append(img); }
+    const l = mk('div', 'lbl'); l.append(mk('b', '', `${F.routes.length > 1 ? Rt.name + ' ' : ''}${s.n}`));
+    const inp = mk('input'); inp.type = 'text'; inp.placeholder = 'Name this stop'; inp.value = s.name || ''; inp.title = 'Typed once, shown on every run (for example: plant room door)';
+    inp.onchange = async () => { try { await post('/api/stop-name', { floor, route: Rt.id, stop: s.n, name: inp.value }); s.name = inp.value.trim(); toast(`Stop ${s.n} named`); } catch (e) { toast('Could not save: ' + e.message); } };
+    l.append(inp); el.append(l); box.append(el);
+  }
+  if (!box.children.length) box.append(mk('div', 'empty', 'No stops found yet (the robot never held still for 2 s).'));
+}
+
+function renderIssues() {
+  const fr = S.runs.filter(r => r.floor === floor), cat = $('catFilter').value;
+  const list = issues.items.filter(it => (ifilter === 'all' || (ifilter === 'open' ? !it.closed : !!it.closed)) && (!cat || it.category === cat)).sort((a, b) => a.num - b.num);
+  $('issueCount').textContent = `${issues.items.filter(i => !i.closed).length} open, ${issues.items.filter(i => i.closed).length} closed`;
+  const t = $('issues'); t.innerHTML = '';
+  if (!list.length) { t.innerHTML = '<tr><td class="empty">No issues here.</td></tr>'; return; }
+  const head = mk('tr'); for (const h of ['', '#', 'Issue', 'First seen', 'Each run', '']) head.append(mk('th', '', h)); t.append(head);
+  const catCol = n => (issues.categories.find(c => c.name === n) || { color: '#cfd6e2' }).color;
+  for (const it of list) {
+    const tr = mk('tr'), th = mk('td');
+    if (it.snapshot) { const img = mk('img'); img.src = `run/${it.firstRun}/${it.snapshot}?v=${it.snapVer || 0}`; img.loading = 'lazy'; th.append(img); }
+    const num = mk('td'); const a = mk('a', '', '#' + it.num); a.href = `run/${it.latestRun}/#note=${it.num}`; a.title = 'Open at this issue in the latest run'; num.append(a);
+    const d = mk('td'); const c = mk('span', 'dot'); c.style.background = catCol(it.category); d.append(c, mk('b', '', it.category), mk('span', 'dim', ` · ${SEV[(it.severity || 1) - 1] || ''} · ${it.status}`));
+    if (it.notes) d.append(mk('div', '', it.notes)); if (it.author) d.append(mk('div', 'dim', 'noted by ' + it.author));
+    if (it.closed) d.append(mk('div', 'dim', `closed ${it.closed.by ? 'by ' + it.closed.by : '(no name typed)'}${it.closed.note ? ': ' + it.closed.note : ''}`));
+    const fs = mk('td', '', it.firstLabel); if (it.lastSeen && it.lastSeen !== it.firstLabel) fs.append(mk('div', 'dim', 'last seen ' + it.lastSeen));
+    const per = mk('td'); for (const p of it.perRun) { const ch = mk('span', 'chip ' + (STATE_CLS[p.state] || ''), `${p.label.split(' ').slice(0, 2).join(' ')} ${p.label.split(' ')[2] || ''}: ${STATE_LBL[p.state] || p.state}`); ch.title = p.by ? `marked by ${p.by}${p.note ? ': ' + p.note : ''}` : ''; per.append(ch, ' '); }
+    const act = mk('td'); act.style.whiteSpace = 'nowrap';
+    const btn = mk('button', 'small', it.closed ? 'Reopen…' : 'Close…'); btn.onclick = () => closeFlow(it, act); act.append(btn);
+    tr.append(th, num, d, fs, per, act); t.append(tr);
+  }
+}
+function closeFlow(it, cell) {   // name typed every time, never filled in
+  cell.innerHTML = '';
+  const name = mk('input'); name.type = 'text'; name.placeholder = 'Your name'; name.style.width = '110px';
+  const note = mk('input'); note.type = 'text'; note.placeholder = 'Note (optional)'; note.style.width = '130px';
+  const ok = mk('button', 'small', it.closed ? 'Reopen' : 'Close'), no = mk('button', 'small', 'Cancel');
+  const run = it.latestRun;
+  ok.onclick = async () => {
+    if (!name.value.trim()) { name.focus(); toast('Type your name first'); return; }
+    try { await post(`/api/issues/${it.id}/${it.closed ? 'reopen' : 'close'}`, { run, by: name.value, note: note.value }); toast(`#${it.num} ${it.closed ? 'reopened' : 'closed'}`); await load(false); }
+    catch (e) { toast('Could not save: ' + e.message); }
+  };
+  no.onclick = () => renderIssues();
+  cell.append(name, ' ', note, ' ', ok, ' ', no); name.focus();
+}
+document.querySelectorAll('#issueFilters button').forEach(b => b.onclick = () => { ifilter = b.dataset.f; document.querySelectorAll('#issueFilters button').forEach(x => x.classList.toggle('on', x === b)); renderIssues(); });
+$('catFilter').onchange = renderIssues;
+$('rebuild').onclick = async () => { $('rebuild').disabled = true; try { await load(true); toast('Site rebuilt from the sessions'); } catch (e) { toast('Rebuild failed: ' + e.message); } $('rebuild').disabled = false; };
+load(false).catch(e => { document.body.append(mk('pre', '', 'Could not load the site: ' + e.message)); });
+</script>
+</body>
+</html>

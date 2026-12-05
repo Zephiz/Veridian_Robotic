@@ -468,6 +468,12 @@ async function main() {
   log(`  QA report:  ${join(qa, 'report.html')}`);
   writeFileSync(join(work, 'last_result.txt'), `${verdict}\n${join(qa, 'report.html')}\n${join(viewer, 'Open 360 Viewer.cmd')}\n`);
   if (flag('--open')) spawn('cmd', ['/c', 'start', '', join(qa, 'report.html')], { windowsHide: true, detached: true, stdio: 'ignore' }).unref();
+  if (cfg.site) {   // the run belongs to a site (repeat inspections): rebuild the site so it shows up there
+    try { const { buildSite, loadIssues, writeReports } = await import('./lib/site.mjs'); const { SITES } = await import('./lib/paths.mjs');
+      const site = buildSite(cfg.site, { sessionsDir: dirname(sess), sitesDir: SITES, log }); writeReports(join(SITES, cfg.site), site, loadIssues(join(SITES, cfg.site)));
+      log(`  Site:       robot360 view --site ${cfg.site}`); }
+    catch (e) { log(`  ! site ${cfg.site} not rebuilt: ${e.message} (run: robot360 site build ${cfg.site})`); }
+  }
 }
 
 function viewerReadme({ title, inp, fit, Ef, fps, ctrlOffset, hasFront, cal, camHeight, fc, map, pe, plog }) {

@@ -11,7 +11,7 @@ let fails = 0; const check = (name, ok, detail) => { console.log(`${ok ? 'ok  ' 
   const p = await b.newPage({ viewport: { width: 1500, height: 900 } });
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.goto(URL); await p.waitForFunction(() => window.__viewer && __viewer.pv.readyState >= 2, null, { timeout: 30000 });
-  await p.evaluate(() => fetch('/api/measurements', { method: 'PUT', body: JSON.stringify({ version: 1, items: [] }) }));
+  await p.evaluate(() => fetch('api/measurements', { method: 'PUT', body: JSON.stringify({ version: 1, items: [] }) }));
   await p.reload(); await p.waitForFunction(() => __viewer.pv.readyState >= 2); await p.evaluate(() => __notes.cloudReady);
   // 360 view: walls either side, then floor and ceiling, at frame 2121
   await p.evaluate(() => { __viewer.pv.pause(); __viewer.seekFrame(2121); }); await p.waitForTimeout(1200);
@@ -45,7 +45,7 @@ let fails = 0; const check = (name, ok, detail) => { console.log(`${ok ? 'ok  ' 
   await p.mouse.click(sp[0], sp[1]); await p.waitForTimeout(600);
   const f = await p.evaluate(() => __viewer.st.frame);
   check('click on the path in the cloud jumps the 360 view', Math.abs(f - 1500) < 60, `frame ${f} (clicked at frame 1500)`);
-  const saved = await p.evaluate(() => fetch('/api/measurements').then(r => r.json()).then(j => j.items.length));
+  const saved = await p.evaluate(() => fetch('api/measurements').then(r => r.json()).then(j => j.items.length));
   check('measurements saved by the server', saved === 3, `${saved} in data/measurements.json`);
   const head = await p.evaluate(() => fetch(__viewer.T.cloudInfo.las, { method: 'HEAD' }).then(r => r.status + ' ' + r.headers.get('content-length')));
   check('LAS download served', head.startsWith('200'), head);

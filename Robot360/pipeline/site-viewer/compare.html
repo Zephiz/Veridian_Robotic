@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compare runs</title>
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="sv-page cp-body">
+<div class="cp-top">
+  <a class="sv-btn" href="./" style="display:inline-flex;align-items:center">‹ Site</a>
+  <span class="ttl" id="ttl"></span>
+  <button id="prevStop" title="Previous stop ([)">‹</button>
+  <select id="stopSel" title="Stop"></select>
+  <button id="nextStop" title="Next stop (])">›</button>
+  <span class="grow"></span>
+  <div style="display:flex">
+    <button id="mSplit" class="on" title="Two runs side by side (S)" style="border-radius:7px 0 0 7px">Split view</button>
+    <button id="mReveal" title="One view with a slider between the two runs (V)" style="border-radius:0 7px 7px 0;border-left:none">Reveal</button>
+  </div>
+  <button id="ahead" title="Look the way the robot faces at this stop (R)">Look ahead</button>
+  <button id="helpBtn" title="Help (H)">?</button>
+</div>
+<div class="cp-stage" id="stage">
+  <canvas id="cv"></canvas>
+  <button id="lockBtn" class="on" title="Locked: both views turn together and look the same way in the building (L)">🔒</button>
+  <div id="revealBar" hidden></div>
+  <div class="pane-msg" id="msgA"></div><div class="pane-msg" id="msgB"></div>
+  <div class="pane-lbl" id="lblA"></div><div class="pane-lbl" id="lblB"></div>
+</div>
+<div class="sheet" id="sheet"></div>
+<div id="help" class="sp-card" hidden style="position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:440px;z-index:9;box-shadow:0 10px 40px #000">
+  <h2>Compare runs at a stop</h2>
+  <div style="font-size:12px;line-height:1.7">
+  Drag to look around, wheel to zoom. Both views look the same way <i>in the building</i>, so the same wall stays in front of
+  you even if the robot stood at a slightly different heading.<br>
+  <b>‹ ›</b> beside a date: previous / next run. Click a picture in the strip below to show that run on the right; Shift-click for the left.<br>
+  <b>Reveal</b>: drag the white bar to wipe between the two runs.<br>
+  Keys: <b>[ ]</b> stop, <b>PageUp / PageDown</b> right-hand run, <b>S</b> split, <b>V</b> reveal, <b>L</b> lock, <b>R</b> look ahead.<br>
+  The pictures are the robot's stops: it holds still there, so two runs show the same spot within a few centimetres.
+  </div>
+  <p style="text-align:right;margin:10px 0 0"><button id="helpClose">Close</button></p>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const D2R = Math.PI / 180, wrap180 = a => ((a % 360) + 540) % 360 - 180;
+let toastT = 0; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2800); };
+const Q = new URLSearchParams(location.search);
+
+// ---------------- WebGL: one canvas, two panes ----------------
+const cv = $('cv'), gl = cv.getContext('webgl2', { antialias: false });
+if (!gl) document.body.innerHTML = '<p style="padding:40px">This browser has no WebGL2 - try a current Chrome or Edge.</p>';
+const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0., 1.); }`));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;
+uniform sampler2D u_tex; uniform vec4 u_vp; uniform float u_yaw, u_pitch, u_tanx, u_ready;
+out vec4 o;
+void main(){   // same projection as the 360 viewer (index.html)
+  vec2 p = ((gl_FragCoord.xy - u_vp.xy) / u_vp.zw) * 2.0 - 1.0;
+  vec3 d = normalize(vec3(p.x * u_tanx, p.y * u_tanx * u_vp.w / u_vp.z, 1.0));
+  float cp = cos(u_pitch), sp = sin(u_pitch);
+  d = vec3(d.x, d.y * cp + d.z * sp, -d.y * sp + d.z * cp);
+  float cy = cos(u_yaw), sy = sin(u_yaw);
+  d = vec3(d.x * cy + d.z * sy, d.y, -d.x * sy + d.z * cy);
+  float lon = atan(d.x, d.z), lat = asin(clamp(d.y, -1.0, 1.0));
+  vec2 uv = vec2(lon / 6.28318531 + 0.5, 0.5 - lat / 3.14159265);
+  o = u_ready > 0.5 ? texture(u_tex, uv) : vec4(0.05, 0.06, 0.08, 1.0);
+}`));
+gl.linkProgram(prog); gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+const aLoc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(aLoc); gl.vertexAttribPointer(aLoc, 2, gl.FLOAT, false, 0, 0);
+const U = n => gl.getUniformLocation(prog, n), uVp = U('u_vp'), uYaw = U('u_yaw'), uPitch = U('u_pitch'), uTan = U('u_tanx'), uReady = U('u_ready');
+
+// ---------------- state ----------------
+// view: world azimuth az (deg, CCW from map +x, the same convention as the viewer's "lock to building"), pitch, fov.
+// A pane at frame f of a run shows image longitude K - az, where K = robot forward longitude + heading (+ mount yaw).
+const view = { az: 0, pitch: -5, fov: 90, mode: Q.get('mode') === 'reveal' ? 'reveal' : 'split', locked: true, reveal: 0.5, dazB: 0, dirty: true };
+const panes = [{ key: 'A' }, { key: 'B' }].map(p => ({ ...p, run: null, frame: -1, K: 0, tex: null, ready: false, src: '', loading: false, miss: '', d: null }));
+let S = null, floor = null, route = null, stop = null, spot = null, runsHere = [];
+const runById = id => S.runs.find(r => r.id === id);
+
+async function init() {
+  S = await fetch('/api/site').then(r => r.json());
+  const B = runById(Q.get('run') || Q.get('b')) || S.runs.at(-1); if (!B) { toast('No runs in this site'); return; }
+  floor = B.floor; route = B.route;
+  if (Q.get('x') && Q.get('y')) spot = { x: +Q.get('x'), y: +Q.get('y') };
+  else stop = +(Q.get('stop') || (B.stops[0] || {}).n || 1);
+  runsHere = S.runs.filter(r => r.floor === floor && (spot || r.route === route));
+  const has = r => spot ? true : r.stops.some(q => q.n === stop);
+  const bIdx = runsHere.indexOf(B);
+  const A = runById(Q.get('a')) || [...runsHere.slice(0, bIdx)].reverse().find(has) || runsHere.slice(bIdx + 1).find(has) || B;
+  panes[0].run = A.id; panes[1].run = B.id;
+  if (Q.get('az')) view.az = +Q.get('az'); if (Q.get('pitch')) view.pitch = +Q.get('pitch'); if (Q.get('fov')) view.fov = +Q.get('fov');
+  const F = S.floors.find(f => f.id === floor), Rt = F.routes.find(x => x.id === route);
+  $('ttl').textContent = `${F.name} · ${spot ? 'same spot' : Rt.name}`;
+  const sel = $('stopSel');
+  for (const s of Rt.stops) { const o = mk('option', '', `Stop ${s.n}${s.name ? ' · ' + s.name : ''}`); o.value = s.n; sel.append(o); }
+  if (spot) { const o = mk('option', '', `Spot x ${spot.x.toFixed(1)}, y ${spot.y.toFixed(1)}`); o.value = 'spot'; sel.prepend(o); sel.value = 'spot'; } else sel.value = stop;
+  await setTarget(!Q.get('az'));
+  setMode(view.mode);
+  if (runsHere.length < 2) toast('Only one run on this floor so far: nothing to compare yet');
+}
+async function setTarget(lookAhead) {   // frames of every run at the current stop / spot
+  let spotFrames = null;
+  if (spot) spotFrames = (await fetch(`/api/spot?floor=${encodeURIComponent(floor)}&x=${spot.x}&y=${spot.y}`).then(r => r.json())).items;
+  for (const r of runsHere) {
+    if (spot) { const s = spotFrames.find(q => q.run === r.id); r._at = s && s.frame >= 0 ? { frame: s.frame, K: s.K, d: s.dist, heading: s.heading } : null; }
+    else { const q = r.stops.find(q => q.n === stop); r._at = q ? { frame: q.frame, K: q.K, d: q.d, heading: q.heading } : null; }
+  }
+  for (const p of panes) assign(p, p.run);
+  if (lookAhead) { const at = runById(panes[1].run)._at || runById(panes[0].run)._at; if (at) view.az = at.heading; }
+  renderSheet(); updateUrl(); view.dirty = true;
+}
+function assign(p, runId) {
+  const r = runById(runId); p.run = runId; const at = r._at;
+  p.miss = at ? '' : spot ? 'This run never came within 0.5 m of this spot' : `Stop ${stop} was missed in this run`;
+  if (!at) { p.frame = -1; p.ready = false; labels(); view.dirty = true; return; }
+  p.K = at.K; p.d = at.d;
+  if (p.frame !== at.frame || p.loadedRun !== runId) { p.frame = at.frame; p.ready = false; loadStill(p); }
+  labels(); view.dirty = true;
+}
+async function loadStill(p) {
+  const run = p.run, f = p.frame, r = runById(run); p.loading = true; labels();
+  try {
+    const res = await fetch(`run/${run}/still?f=${f}`); if (!res.ok) throw new Error(await res.text());
+    const blob = await res.blob(); let bmp = await createImageBitmap(blob, { imageOrientation: 'none', premultiplyAlpha: 'none' });
+    if (bmp.width > maxTex) { bmp.close(); bmp = await createImageBitmap(blob, { imageOrientation: 'none', premultiplyAlpha: 'none', resizeWidth: maxTex, resizeHeight: maxTex / 2, resizeQuality: 'high' }); }
+    if (p.run !== run || p.frame !== f) { bmp.close(); return; }
+    if (p.tex) gl.deleteTexture(p.tex);
+    p.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, p.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    p.src = r.still === '8K export' ? `8K still ${bmp.width < 7680 ? '(shown at ' + bmp.width + ' px)' : ''}` : `video still, ${bmp.width} px`;
+    p.ready = true; p.loadedRun = run; bmp.close();
+  } catch (e) { p.miss = 'Could not load this still: ' + e.message; }
+  p.loading = false; labels(); view.dirty = true;
+}
+
+// ---------------- layout, labels ----------------
+function rects() {
+  const W = cv.clientWidth, H = cv.clientHeight;
+  return view.mode === 'split' ? [{ x: 0, w: W / 2 }, { x: W / 2, w: W / 2 }].map(r => ({ ...r, y: 0, h: H })) : [{ x: 0, y: 0, w: W, h: H }, { x: 0, y: 0, w: W, h: H }];
+}
+function labels() {
+  if (!S) return;
+  const R = rects();
+  panes.forEach((p, i) => {
+    const el = $('lbl' + p.key), r = runById(p.run); if (!r) return; el.innerHTML = '';
+    const prev = mk('button', '', '‹'), next = mk('button', '', '›'); prev.title = 'Earlier run'; next.title = 'Later run';
+    const idx = runsHere.findIndex(x => x.id === p.run);
+    prev.disabled = idx <= 0; next.disabled = idx >= runsHere.length - 1;
+    prev.onclick = () => { assign(p, runsHere[idx - 1].id); renderSheet(); updateUrl(); }; next.onclick = () => { assign(p, runsHere[idx + 1].id); renderSheet(); updateUrl(); };
+    const tag = mk('span', 'chip', p.key); tag.style.background = p.key === 'A' ? 'var(--warm)' : 'var(--acc)'; tag.style.color = '#001522'; tag.style.fontWeight = '700';
+    const sub = p.loading ? 'loading still…' : p.miss ? '' : `${p.src}${p.d != null ? ` · ${(p.d * 100).toFixed(0)} cm from the ${spot ? 'spot' : 'stop'}` : ''}`;
+    const open = mk('a', 'sv-btn small', '360'); open.title = 'Open this run in the 360 viewer here, looking the same way';
+    open.style.display = 'inline-flex'; open.style.alignItems = 'center';
+    const at = r._at; open.href = `run/${r.id}/${at ? `#at=${(at ? posOf(r) : [0, 0]).map(v => v.toFixed(3)).join(',')},${(view.az + (i ? view.dazB : 0)).toFixed(1)},${view.pitch.toFixed(1)},${view.fov.toFixed(0)}` : ''}`;
+    el.append(tag, prev, mk('span', 't', r.label), next, mk('span', 's', sub), open);
+    const x = view.mode === 'split' ? R[i].x + 12 : i === 0 ? 12 : null;
+    if (x === null) { el.style.left = ''; el.style.right = '12px'; } else { el.style.left = x + 'px'; el.style.right = ''; }
+    const m = $('msg' + p.key); m.textContent = p.miss; m.style.left = (view.mode === 'split' ? R[i].x : i ? cv.clientWidth * view.reveal : 0) + 'px';
+    m.style.width = (view.mode === 'split' ? R[i].w : i ? cv.clientWidth * (1 - view.reveal) : cv.clientWidth * view.reveal) + 'px';
+  });
+  $('lockBtn').style.left = (cv.clientWidth / 2) + 'px'; $('lockBtn').hidden = view.mode !== 'split';
+}
+const posOf = r => { const q = spot ? null : r.stops.find(q => q.n === stop); return q ? [q.x, q.y] : spot ? [spot.x, spot.y] : [0, 0]; };
+function renderSheet() {
+  const box = $('sheet'); box.innerHTML = '';
+  for (const r of runsHere) {
+    const el = mk('div', 'th'), at = r._at;
+    if (r.id === panes[0].run) el.classList.add('a'); if (r.id === panes[1].run) el.classList.add('b');
+    el.append(mk('span', 'tag ta', 'A'), mk('span', 'tag tb', 'B'));
+    if (at) { const img = mk('img'); img.loading = 'lazy'; img.src = `thumb/${r.id}/${at.frame}.jpg`; el.append(img); } else { el.classList.add('miss'); el.append(mk('div', '', '')).style.height = '72px'; }
+    const l = mk('div', 'l'); l.append(mk('span', '', r.label), mk('span', 'dim', at ? '' : 'missed')); el.append(l);
+    el.title = at ? 'Click: show on the right (B). Shift-click: show on the left (A).' : (spot ? 'Never within 0.5 m of this spot' : 'Stop missed in this run');
+    el.onclick = ev => { if (!at) return; assign(panes[ev.shiftKey ? 0 : 1], r.id); renderSheet(); updateUrl(); };
+    box.append(el);
+  }
+}
+function updateUrl() {
+  const q = new URLSearchParams({ run: panes[1].run, a: panes[0].run });
+  if (spot) { q.set('x', spot.x); q.set('y', spot.y); } else q.set('stop', stop);
+  q.set('az', view.az.toFixed(1)); if (view.mode === 'reveal') q.set('mode', 'reveal');
+  history.replaceState(null, '', 'compare.html?' + q);
+}
+
+// ---------------- draw ----------------
+function resize() { const dpr = Math.min(devicePixelRatio || 1, 1.5), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; labels(); } return dpr; }
+function draw() {
+  const dpr = resize(), R = rects();
+  gl.disable(gl.SCISSOR_TEST); gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(.05, .06, .08, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  panes.forEach((p, i) => {
+    const r = R[i], vx = r.x * dpr, vw = r.w * dpr, vh = r.h * dpr;
+    gl.viewport(vx, 0, vw, vh); gl.uniform4f(uVp, vx, 0, vw, vh);
+    gl.enable(gl.SCISSOR_TEST);
+    if (view.mode === 'reveal') { const sx = cv.width * view.reveal; i === 0 ? gl.scissor(0, 0, sx, cv.height) : gl.scissor(sx, 0, cv.width - sx, cv.height); }
+    else gl.scissor(vx, 0, vw, vh);
+    const az = view.az + (i === 1 && !view.locked && view.mode === 'split' ? view.dazB : 0);
+    gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.uniform1f(uReady, p.ready && p.frame >= 0 ? 1 : 0);
+    gl.uniform1f(uYaw, wrap180(p.K - az) * D2R); gl.uniform1f(uPitch, view.pitch * D2R); gl.uniform1f(uTan, Math.tan(view.fov * D2R / 2));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  });
+  if (view.mode === 'reveal') $('revealBar').style.left = (cv.clientWidth * view.reveal) + 'px';
+}
+function loop() { if (view.dirty) { view.dirty = false; draw(); } requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+addEventListener('resize', () => { view.dirty = true; labels(); });
+
+// ---------------- interaction ----------------
+let drag = null;
+cv.addEventListener('pointerdown', ev => { drag = { x: ev.clientX, y: ev.clientY, pane: view.mode === 'split' && ev.offsetX > cv.clientWidth / 2 ? 1 : 0 }; cv.setPointerCapture(ev.pointerId); cv.classList.add('drag'); });
+cv.addEventListener('pointermove', ev => {
+  if (!drag) return;
+  const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY;
+  const k = view.fov / (view.mode === 'split' ? cv.clientWidth / 2 : cv.clientWidth);
+  if (!view.locked && view.mode === 'split' && drag.pane === 1) view.dazB = wrap180(view.dazB + dx * k);   // drag right = turn left = azimuth grows (CCW)
+  else view.az = wrap180(view.az + dx * k);
+  view.pitch = Math.max(-85, Math.min(85, view.pitch + dy * k)); view.dirty = true;
+});
+cv.addEventListener('pointerup', () => { drag = null; cv.classList.remove('drag'); updateUrl(); labels(); });
+cv.addEventListener('wheel', ev => { ev.preventDefault(); view.fov = Math.max(25, Math.min(120, view.fov * (ev.deltaY > 0 ? 1.08 : 1 / 1.08))); view.dirty = true; }, { passive: false });
+let rdrag = false;
+$('revealBar').addEventListener('pointerdown', ev => { rdrag = true; $('revealBar').setPointerCapture(ev.pointerId); });
+$('revealBar').addEventListener('pointermove', ev => { if (!rdrag) return; const r = cv.getBoundingClientRect(); view.reveal = Math.max(0.02, Math.min(0.98, (ev.clientX - r.left) / r.width)); view.dirty = true; labels(); });
+$('revealBar').addEventListener('pointerup', () => { rdrag = false; });
+function setMode(m) {
+  view.mode = m; $('mSplit').classList.toggle('on', m === 'split'); $('mReveal').classList.toggle('on', m === 'reveal');
+  $('revealBar').hidden = m !== 'reveal'; view.dirty = true; labels(); updateUrl();
+}
+function setLock(on) { view.locked = on; if (on) view.dazB = 0; $('lockBtn').classList.toggle('on', on); $('lockBtn').textContent = on ? '🔒' : '🔓';
+  $('lockBtn').title = on ? 'Locked: both views turn together and look the same way in the building (L)' : 'Unlocked: drag each side on its own (L)'; view.dirty = true; }
+$('mSplit').onclick = () => setMode('split'); $('mReveal').onclick = () => setMode('reveal');
+$('lockBtn').onclick = () => setLock(!view.locked);
+const lookAhead = () => { const at = runById(panes[1].run)._at || runById(panes[0].run)._at; if (at) { view.az = at.heading; view.pitch = -5; view.dazB = 0; view.dirty = true; updateUrl(); labels(); } };
+$('ahead').onclick = lookAhead;
+async function goStop(v) {
+  if (v === 'spot') return; spot = null; stop = +v; $('stopSel').value = stop;
+  runsHere = S.runs.filter(r => r.floor === floor && r.route === route);
+  await setTarget(false);
+}
+$('stopSel').onchange = () => goStop($('stopSel').value);
+const stepStop = d => { const o = [...$('stopSel').options].filter(o => o.value !== 'spot'), i = o.findIndex(x => +x.value === stop); const n = o[Math.max(0, Math.min(o.length - 1, (i < 0 ? 0 : i + d)))]; if (n) goStop(n.value); };
+$('prevStop').onclick = () => stepStop(-1); $('nextStop').onclick = () => stepStop(1);
+const help = on => $('help').hidden = !on; $('helpBtn').onclick = () => help($('help').hidden); $('helpClose').onclick = () => help(false);
+addEventListener('keydown', ev => {
+  if (ev.target.tagName === 'SELECT' || ev.target.tagName === 'INPUT') return;
+  const k = ev.key;
+  if (k === '[' || k === ']') stepStop(k === '[' ? -1 : 1);
+  else if (k === 'PageUp' || k === 'PageDown') { ev.preventDefault(); const i = runsHere.findIndex(r => r.id === panes[1].run), n = runsHere[i + (k === 'PageUp' ? -1 : 1)]; if (n) { assign(panes[1], n.id); renderSheet(); updateUrl(); } }
+  else if (k === 's' || k === 'S') setMode('split'); else if (k === 'v' || k === 'V') setMode('reveal');
+  else if (k === 'l' || k === 'L') setLock(!view.locked); else if (k === 'r' || k === 'R') lookAhead();
+  else if (k === 'h' || k === 'H' || k === '?') help($('help').hidden); else if (k === 'Escape') help(false);
+  else if (k === '+' || k === '=') { view.fov = Math.max(25, view.fov / 1.15); view.dirty = true; } else if (k === '-') { view.fov = Math.min(120, view.fov * 1.15); view.dirty = true; }
+});
+window.__compare = { view, panes, draw, get runsHere() { return runsHere; }, setMode, setLock, goStop, assign };
+init().catch(e => toast('Could not load: ' + e.message));
+</script>
+</body>
+</html>
