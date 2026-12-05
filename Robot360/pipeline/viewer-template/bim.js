@@ -632,6 +632,13 @@ window.__bim = { get model() { return M; }, get align() { return A; }, get view(
   A = a || guessAlign();
   uploadModel(); rebuildVisible(); await loadMeas();
   btn.classList.remove('hidden'); helpRows(); label();
+  // the left icon rail (layout.js), when there is one: the BIM button goes there, after the view buttons
+  const rail = $('lyRail');
+  if (rail) {
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg><span class="ly-lab">BIM</span>';
+    btn.classList.add('ly-btn'); const g = mk('div', 'ly-grp'); g.append(btn);
+    const first = rail.querySelector('.ly-grp'); if (first) first.after(g); else rail.append(g);
+  }
   const q = new URLSearchParams(location.hash.slice(1)); if (q.get('bim')) setMode(q.get('bim') === 'overlay' ? 'overlay' : 'split');
   window.__bim.ready = true;
 })().catch(e => console.warn('BIM model not loaded', e));

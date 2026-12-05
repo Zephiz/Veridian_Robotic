@@ -38,6 +38,11 @@ Where things are kept (Robot360_Data\sites\<site>\)
 Stops: where the robot held still for 2 s or more. With the pose logger, the task-point numbers it logs (1007/1)
 name the stops; otherwise stops are matched across runs by position (within 0.5 m).
 
+BIM compare (design model per floor): robot360 bim import <model.ifc> --site office --floor L3
+  writes sites\<site>\bim\<floor>\ (model.json, model.bin). In any run on that floor: BIM (J), then Align... once:
+  click 2-3 matching corners on the model and the robot map; align.json and the design measurements are kept there.
+  Needs "npm install" once in the Veridian_Robotic folder (web-ifc). Plan and tests: docs/BIM_COMPARE_PLAN.md.
+
 Test without new recordings (synthetic runs made from run 003, clearly labelled):
   node test/site-synthetic.mjs <Robot360_Data\fixtures\run003> <scratch folder> --cloud <run003 viewer\data\cloud.bin> --notes <annotations.json>
   set ROBOT360_DATA=<scratch folder>  then  node robot360.mjs view --site hallway-test

@@ -12,7 +12,7 @@ body.bim-split #mapPanel { right: 12px; }
 .bim-lock { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; padding: 0; border-radius: 50%; pointer-events: auto; background: rgba(16,18,24,.85); }
 .bim-lock.on { border-color: var(--acc); }
 .bim-lbl { position: fixed; left: calc(50% + 12px); bottom: calc(var(--barH, 76px) + 6px); z-index: 2; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 12px; max-width: calc(50% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-body.bim-overlay .bim-lbl { left: 12px; max-width: 60%; }
+body.bim-overlay .bim-lbl { left: 50%; transform: translateX(-50%); top: 98px; bottom: auto; max-width: 70%; }
 .bim-warn { color: var(--warm); }
 .bim-dim { color: var(--dim); }
 .bim-bar { left: 50%; transform: translateX(-50%); top: 52px; display: flex; gap: 6px; align-items: center; padding: 5px 7px; z-index: 3; }
@@ -21,7 +21,7 @@ body.bim-overlay .bim-lbl { left: 12px; max-width: 60%; }
 .bim-opac input { width: 90px; vertical-align: middle; }
 .bim-chk { display: flex; align-items: center; gap: 4px; color: var(--dim); white-space: nowrap; cursor: pointer; }
 #bimBtn.on { background: #5ff0d2; color: #00201a; border-color: #5ff0d2; }
-.bim-info { right: 12px; bottom: calc(var(--barH, 76px) + 6px); width: 300px; padding: 8px 10px; z-index: 3; }
+.bim-info { right: 70px; bottom: calc(var(--barH, 76px) + 6px); width: 300px; padding: 8px 10px; z-index: 3; }
 .bim-ih { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
 .bim-iname { margin: 2px 0 6px; color: var(--fg); word-break: break-word; }
 .bim-info table { border-collapse: collapse; font-size: 12px; width: 100%; }

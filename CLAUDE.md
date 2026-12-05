@@ -12,6 +12,7 @@ Read only the parts your task needs.
 - View: `node Robot360/pipeline/viewer-template/serve.mjs [--session <name>]`, then open the printed URL
 - Site (repeat runs, compare, issues across runs, run reports): `node Robot360/pipeline/robot360.mjs view --site <site>`;
   rebuild with `robot360 site build <site>` (sessions join a site via `site`/`floor`/`route` in session.json; see `Robot360/pipeline/site-viewer/README.txt`)
+- BIM compare: `node Robot360/pipeline/robot360.mjs bim import <model.ifc> --site <s> --floor <f>` (needs `npm install`; `docs/BIM_COMPARE_PLAN.md`)
 - Point-cloud check: `python tools/pcd-check/pcd_check.py <file.pcd> --report`
 - Smoke test on the run 003 fixtures: `npm test` (about 2 min; `npm run test:quick` about 10 s). Fixtures: `ROBOT360_FIXTURES`,
   else `<data folder>/fixtures/run003`. In the cloud, copy them from the gaming PC's `Robot360_Data\fixtures` first.
