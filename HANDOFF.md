@@ -27,12 +27,12 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 
 ## Log
 
-- 2026-12-05: Drive data folder renamed to `Robot360_Data` (the code also still finds the old name `Robot360`).
+- 2026-12-05: Drive data folder renamed to `Robot360_Data`.
   New sessions are copied from `sessions\_template`, which has a README in every folder. The viewer template
   (`pipeline\viewer-template\Open 360 Viewer.cmd`) now previews the first recorded session, run 003. READMEs added
   for the repo, `pipeline\` and the viewer template.
 
 - 2026-12-05: Code and data split. Code runs from the GitHub clone; `lib\paths.mjs` finds the
-  sessions in `My Drive\Sync_Workspace\Robot360` on whichever PC it runs on. `camera_mount.json`
+  sessions in `My Drive\Sync_Workspace\Robot360_Data` on whichever PC it runs on. `camera_mount.json`
   moved to the Drive folder. Sync test between laptop and gaming PC passed (files byte for byte,
   push and pull from both).

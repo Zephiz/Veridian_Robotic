@@ -2,7 +2,7 @@
 // usage: node process-session.mjs [session folder] [--redo all|transcode,front,body,calib,cloud] [--no-wait]
 //   Without a folder it lists the sessions in the data folder (see lib/paths.mjs) and asks which one.
 //   Slow steps are remembered in work\steps.json and skipped next time unless their inputs changed (or --redo).
-import { existsSync, readdirSync, statSync, mkdirSync, copyFileSync, writeFileSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join, dirname, basename, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
@@ -33,6 +33,10 @@ const positional = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const mb = b => `${(b / 1e6).toFixed(0)} MB`, gb = b => `${(b / 1e9).toFixed(2)} GB`;
 const fmtT = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+// Slow outputs are written as <name>.part.<ext> and renamed when ffmpeg finishes, so a run that stops halfway
+// (window closed, PC asleep) never leaves a broken video where a working one was.
+const part = f => f.replace(/(\.[^.\\/]+)$/, '.part$1');
+const commit = (...files) => { for (const f of files) { rmSync(f, { force: true }); renameSync(part(f), f); } };
 
 async function chooseSession() {
   if (positional[0]) { const p = resolve(positional[0]); if (!existsSync(p)) throw new Error(`No such folder: ${p}`); return p; }
@@ -175,9 +179,9 @@ async function main() {
     await ffmpeg(['-y', '-threads', String(os.cpus().length), '-i', inp.export, '-filter_complex',
       `[0:v]split=3[a][b][c];[a]scale=3840:1920:flags=bicubic:in_range=${range}:out_range=tv,format=yuv420p[v4k];[b]scale=192:96:flags=area,format=gray[m];[c]crop=iw:ih/4:0:ih*3/4,scale=960:120:flags=area,format=gray[band]`,
       '-map', '[v4k]', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'faster', '-crf', '20', '-profile:v', 'high', '-level', '5.1', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0',
-      '-c:a', 'copy', '-movflags', '+faststart', '-color_range', 'tv', pano,
-      '-map', '[m]', '-f', 'rawvideo', motRaw, '-map', '[band]', '-f', 'rawvideo', bandRaw], { total: pe.duration, label: 'converting 8K -> 4K' });
-    steps.mark('transcode', tcKey);
+      '-c:a', 'copy', '-movflags', '+faststart', '-color_range', 'tv', part(pano),
+      '-map', '[m]', '-f', 'rawvideo', part(motRaw), '-map', '[band]', '-f', 'rawvideo', part(bandRaw)], { total: pe.duration, label: 'converting 8K -> 4K' });
+    commit(pano, motRaw, bandRaw); steps.mark('transcode', tcKey);
   }
   const N = Math.floor(statSync(bandRaw).size / (960 * 120));
   log(`  ${N} frames (${(N / fps).toFixed(2)} s); 4K copy ${mb(statSync(pano).size)}`);
@@ -230,7 +234,7 @@ async function main() {
       hasFront = true;
       const ctrl = join(viewer, 'media', 'controller.mp4'), key = `${VERSION}|${fileSig(inp.frontcam)}`;
       if (done('front_video', key, [ctrl])) log('  front-camera copy already made');
-      else { await ffmpeg(['-y', '-i', inp.frontcam, '-map', '0:v:0', '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', ctrl], { total: pf.duration, label: 'front-camera copy' }); steps.mark('front_video', key); }
+      else { await ffmpeg(['-y', '-i', inp.frontcam, '-map', '0:v:0', '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', part(ctrl)], { total: pf.duration, label: 'front-camera copy' }); commit(ctrl); steps.mark('front_video', key); }
     }
   }
 

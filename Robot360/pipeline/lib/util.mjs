@@ -1,7 +1,7 @@
 // Shared helpers for the Robot360 pipeline: ffmpeg/ffprobe, logging, step cache, small maths.
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, statSync, appendFileSync, mkdirSync, unlinkSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, basename } from 'node:path';
 import os from 'node:os';
 
 export const D2R = Math.PI / 180;
@@ -27,12 +27,14 @@ export function progress(label, frac) { process.stdout.write(`\r  ${label} ${Mat
 // ---------- json / files ----------
 export const readJson = f => JSON.parse(readFileSync(f, 'utf8'));
 export const writeJson = (f, o) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, JSON.stringify(o, null, 1)); };
-export function fileSig(f) { const s = statSync(f); return `${f}|${s.size}|${Math.round(s.mtimeMs)}`; }
+// A file's identity for the step cache: name, size and time, not its folder, so moving a session or opening it
+// on another PC (Google Drive keeps the times) doesn't redo the slow steps.
+export function fileSig(f) { const s = statSync(f); return `${basename(f)}|${s.size}|${Math.round(s.mtimeMs)}`; }
 
 // Remembers which heavy steps are done, keyed by their inputs, so a re-run skips them.
 export class Steps {
   constructor(file) { this.file = file; this.s = existsSync(file) ? readJson(file) : {}; }
-  ok(name, key, outputs = []) { const e = this.s[name]; return !!e && e.key === key && outputs.every(o => existsSync(o)); }
+  ok(name, key, outputs = []) { const e = this.s[name]; return !!e && e.key === key && outputs.every(o => existsSync(o) && statSync(o).size > 0); }
   mark(name, key, info = {}) { this.s[name] = { key, at: new Date().toISOString(), ...info }; writeJson(this.file, this.s); }
   info(name) { return this.s[name] || {}; }
 }
