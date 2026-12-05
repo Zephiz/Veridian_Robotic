@@ -2,7 +2,9 @@
 
 Written 5 Dec 2026, updated the same day for floor levels, the user's capture order (Monday and Tuesday) and
 the user's priorities: point-cloud measuring first, then SDK stitching (wanted, to stop depending on Insta360 Studio, but
-the first thing to slip). Status: **agreed direction**, nothing built yet. Fits into the phase plan in
+the first thing to slip). Status: **agreed direction**; I1 (site model with floors), I2 (compare at stops), I3 (issues across runs) and I5 (run
+report) built 5 Dec on run 003 plus synthetic runs, waiting for the real level-3 repeat runs (see
+`Robot360/pipeline/site-viewer/README.txt`). I4 measuring landed separately (PR 5). Fits into the phase plan in
 [NEXT_SESSION_BRIEF.md](NEXT_SESSION_BRIEF.md) (phases A to D) and the 17 Dec JKR demo.
 
 **The idea in one line:** every scheduled autonomous run of the same route becomes a dated capture of one site, and

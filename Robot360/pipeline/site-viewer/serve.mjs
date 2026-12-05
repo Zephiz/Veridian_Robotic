@@ -20,7 +20,7 @@ import { buildSite, listSites, loadIssues, readTour, stillSource, notesForRun, a
   issueSummary, issueInRun, renderReport, writeJsonAtomic, nearestFrame, camAt, SAME_SPOT_M } from '../lib/site.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), TEMPLATE = join(HERE, '..', 'viewer-template');
-const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; };
+const arg = n => { const i = process.argv.indexOf(n), v = i > 0 ? process.argv[i + 1] : undefined; return v && !v.startsWith('--') ? v : undefined; };
 const sites = listSites(SESSIONS, SITES);
 const SITE = arg('--site') || process.env.ROBOT360_SITE || (sites.length === 1 ? sites[0] : null);
 if (!SITE) { console.log(sites.length ? `Which site? robot360 view --site <name>   (${sites.join(', ')})` : 'No sites yet. Add "site": "<name>" to the session.json of processed runs, then robot360 view --site <name>.'); process.exit(1); }
@@ -51,7 +51,7 @@ function saveSite() { writeJsonAtomic(join(SDIR, 'site.json'), site); }
 
 // ---------------------------------------------------------------- http helpers
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.bin': 'application/octet-stream' };
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.bin': 'application/octet-stream', '.las': 'application/vnd.las' };
 function sendFile(req, res, file, type) {
   let size; try { size = statSync(file).size; } catch { res.writeHead(404); return res.end('not found'); }
   const headers = { 'Content-Type': type || TYPES[extname(file).toLowerCase()] || 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' };
@@ -179,6 +179,14 @@ async function runRoute(req, res, url, id, rest) {
     const body = await bodyJson(req); if (!body || !Array.isArray(body.items)) return json(res, 400, { error: 'expected {items: [...]}' });
     const out = await withIssues(doc => applyNotesFromRun(site, doc, r.R, body));
     return json(res, 200, { ok: true, count: body.items.length, ...out });
+  }
+  if (rest === 'api/measurements') {   // measurements stay with their run (viewer/data/measurements.json), as in a single-run viewer
+    const F = join(r.viewer, 'data', 'measurements.json');
+    if (req.method === 'GET') return existsSync(F) ? sendFile(req, res, F, 'application/json') : json(res, 200, { version: 1, items: [] });
+    if (req.method === 'PUT') {
+      const data = await bodyJson(req); if (!data || !Array.isArray(data.items)) return json(res, 400, { error: 'expected {items: [...]}' });
+      writeJsonAtomic(F, data, { backup: true }); return json(res, 200, { ok: true, count: data.items.length });
+    }
   }
   let m = /^api\/snapshot\/([A-Za-z0-9_-]{1,64})\.jpg$/.exec(rest);
   if (m && req.method === 'PUT') { writeFileSync(join(SNAPS, m[1] + '.jpg'), await readBody(req, 8e6)); return json(res, 200, { ok: true }); }

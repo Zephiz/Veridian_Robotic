@@ -30,6 +30,11 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 
 ## Log
 
+- 2026-12-05 (cloud): Inspection layer I1-I3 and I5 built: `robot360 view --site <site>` (`Robot360\Open Site.cmd`). Site page with
+  floors and runs by start time, compare at stops (split view, reveal, contact sheet), issues that persist across runs
+  (still there / gone / not visible per run, close and reopen with a typed name), printable run report. Tested on run 003
+  plus synthetic runs (`test/site-synthetic.mjs`, `test/site-browser.mjs`: 25 of 25). Real check: Monday/Tuesday level-3 runs.
+
 - 2026-12-05 (cloud): Point-cloud view and measuring built (plan items B4, I4, I4b), not yet tried on the gaming PC.
   Viewer: P = point cloud (path, robot, notes; click the path to jump; K = ceiling / all / 1.0-1.5 m slice), D = measure
   two points in the 360 view or the cloud, ±cm shown, saved to `viewer\data\measurements.json` (own file, not notes, so
