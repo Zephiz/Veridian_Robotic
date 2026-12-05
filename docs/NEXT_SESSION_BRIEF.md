@@ -40,7 +40,16 @@ clone:
   - `sessions\_template\`
   - `sessions\2026-12-03_run003\` (the only real run; a mapping run)
   - `camera_mount.json`
-- **Insta360 SDK** (Windows; keep it out of git): `C:\Users\hafee\OneDrive\Desktop\Windows_CameraSDK-2.2.4_MediaSDK-3.2.0\`
+- **Insta360 SDK** (licensed; keep it out of git; the user has backed up the original zips):
+  - **Windows** (unzipped, ready): `C:\Users\hafee\OneDrive\Desktop\Windows_CameraSDK-2.2.4_MediaSDK-3.2.0\`
+  - **Linux** (still `.tar.gz`): `C:\Users\hafee\OneDrive\Desktop\Linux_CameraSDK-2.2.4_MediaSDK-3.2.0\`
+    - CameraSDK 2.2.4 for x86-64, and for **aarch64** in several toolchain builds (gcc-arm 11.2 / 9.2, linaro
+      5.4 / 7.5, and a **Jetson** build); pick the one matching the robot GOS's gcc and glibc
+    - MediaSDK 3.2.0 linux64 (about 2 GB)
+    - InsMetaDataSDK linux64
+  - **Android** demo project: `C:\Users\hafee\OneDrive\Desktop\AndroidSDKDemo\` (Gradle). The mobile SDK
+    connects to the camera over **Wi-Fi or Bluetooth**, not only USB. That's a possible way to control the X5
+    without using its single USB-C, which the power bank occupies.
 - **Laptop:** `laptop-ndv2kjcb` (user `User`), clone at `C:\Users\User\Desktop\Veridian_Robotic`. GTX 1660 Ti
   Max-Q; it crashes on 8K exports.
 
@@ -161,8 +170,14 @@ Venue: test and rehearse in **Veridian's office** (JKR's venue comes later).
   - one green or red screen: robot battery, localisation confidence, X5 battery and storage, streams alive,
     free disk
   - automatic map pull over SSH
-- **X5 control** via the CameraSDK. The X5 has a single USB-C, also used for its power bank, so power and data
-  must share it. The robot's rear USB-C, likely wired to the GOS, supplies only 5 V 1.4 A.
+- **X5 control.** Two routes:
+  - the Linux CameraSDK (aarch64) on the robot's GOS over USB. The X5 has a single USB-C, also used for its
+    power bank, so power and data must share it. The robot's rear USB-C, likely wired to the GOS, supplies
+    only 5 V 1.4 A.
+  - the **Android SDK over Wi-Fi or Bluetooth** from a phone or the controller, which leaves the USB-C to the
+    power bank.
+
+  Weigh both.
 - **Capture agent on the GOS:**
   - scheduled run
   - saved route of task points
