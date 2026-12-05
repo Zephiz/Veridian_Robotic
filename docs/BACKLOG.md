@@ -23,7 +23,7 @@ the user confirmed 5 Dec).
 | 7 | Notes: filter by category, severity, area, author; sort; printable filtered report; typed "assigned to" and "due date" | OpenSpace field notes | 0.75 d | Build on the site `issues.json`. Assignee and due date go in as they are; adjust after JKR comment (user, 5 Dec) |
 | 8 | Rooms (zones) drawn and named on the floor plan; notes get their room; filter by room | OpenSpace Zones | 0.75 d | Stored per floor in `site.json` |
 | 9 | Full screen, pinch zoom, tablet layout | both (mobile apps) | 0.5 d | In the Monday set: JKR use tablets on site |
-| 10 | Cap with the Veridian logo over the robot at the bottom of the view, with a toggle | OpenSpace hides the walker | 0.25 d | Undecided: the user asked why; don't build until they decide |
+| 10 | Toggle that hides the robot at the bottom of the view under a small Veridian logo cap; robot visible by default | OpenSpace hides the walker | 0.25 d | Agreed as a toggle, off by default (user, 5 Dec) |
 
 ## Backlog (after Monday)
 
