@@ -29,7 +29,7 @@ const HEADING_SHIFT = 0.19;   // s - the heading is read this much later than th
 const AAC_DELAY = 0;          // s - audio lag of an untrimmed Studio export against the .insv
 const AAC_FRAME = 1024 / 48000; // s - one AAC frame of the X5's 48 kHz audio (the encoder delay, see step 6)
 const DEFAULT_MOUNT = { cz: 0.6, dfwd: 0, dleft: 0 };
-const TEMPLATE_FILES = ['index.html', 'notes.js', 'notes.css', 'cloudview.js', 'measure.js', 'measure.css', 'tools.js', 'tools.css', 'rooms.js', 'layout.js', 'layout.css', 'serve.mjs', 'Open 360 Viewer.cmd'];
+const TEMPLATE_FILES = ['index.html', 'notes.js', 'notes.css', 'cloudview.js', 'measure.js', 'measure.css', 'tools.js', 'tools.css', 'rooms.js', 'layout.js', 'layout.css', 'bim.js', 'bim.css', 'serve.mjs', 'Open 360 Viewer.cmd'];
 
 const argv = process.argv.slice(2);
 const flag = n => argv.includes(n), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
