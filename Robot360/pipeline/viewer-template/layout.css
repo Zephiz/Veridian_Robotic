@@ -1,0 +1,50 @@
+/* layout.js: icon rail on the left, zoom / measure strip on the right, run pill bottom left, slim bottom bar */
+body.ly { --railW: 64px; }
+.ly-rail { left: 10px; top: 50%; transform: translateY(-50%); width: 56px; padding: 6px 4px; display: flex; flex-direction: column; gap: 4px; z-index: 6; max-height: calc(100vh - var(--barH, 76px) - 80px); }
+.ly-grp { display: flex; flex-direction: column; gap: 3px; }
+.ly-grp + .ly-grp { border-top: 1px solid var(--line); padding-top: 5px; margin-top: 2px; }
+.ly-btn { position: relative; width: 48px !important; height: auto !important; min-height: 46px; padding: 5px 0 3px !important; display: flex; flex-direction: column; align-items: center; gap: 1px; border: none !important; background: transparent; border-radius: 9px !important; color: var(--fg); }
+.ly-btn:hover { background: rgba(255,255,255,.12); }
+.ly-btn.on { background: var(--acc) !important; color: #001522 !important; }
+.ly-btn svg { display: block; }
+.ly-lab { font-size: 10px; line-height: 1.1; color: inherit; opacity: .85; white-space: nowrap; }
+.ly-rail .tl-wrap { position: relative; }
+.ly-rail .tl-menu { left: calc(100% + 12px); right: auto; top: -6px; bottom: auto; }
+.ly-strip .ly-btn, .ly-strip button { min-height: 40px; width: 40px !important; }
+.ly-strip { right: 10px; bottom: calc(var(--barH, 76px) + 0px); padding: 4px; display: flex; flex-direction: column; gap: 3px; z-index: 5; }
+.ly-strip .ly-lab:empty { display: none; }
+#measureBtn.ly-btn.on { background: #ffe14d !important; color: #1d1a00 !important; }
+.ly-pill { left: 10px; bottom: calc(var(--barH, 76px) + 0px); display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 24px; z-index: 5; max-width: min(520px, 60vw); }
+.ly-pill .ly-arrow { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: none; background: transparent; font-size: 18px; line-height: 1; }
+.ly-pill .ly-arrow:hover:not(:disabled) { background: rgba(255,255,255,.14); }
+.ly-pill .ly-arrow:disabled { opacity: .25; cursor: default; }
+.ly-pill.one .ly-arrow { display: none; }
+.ly-pill.one { padding: 4px 8px; }
+.ly-pt { padding: 1px 6px; min-width: 0; }
+.ly-pt1 { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ly-pt2 { color: var(--dim); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ly-hidden { display: none !important; }
+/* the bar: one slim row */
+body.ly #bar { padding: 4px 8px; gap: 0; }
+body.ly #barTop { gap: 6px; }
+body.ly #barTop button { height: 32px; }
+body.ly #time { min-width: 110px; font-size: 12.5px; }
+body.ly #timeline { height: 34px; }
+/* panels move clear of the rail */
+body.ly #hud { left: calc(var(--railW) + 16px); }
+body.ly #notesPanel { left: calc(var(--railW) + 16px) !important; }
+body.ly #camPanel { left: calc(var(--railW) + 16px); bottom: calc(var(--barH, 76px) + 50px); width: 260px; }
+body.ly #msPanel { right: 62px; bottom: var(--barH, 76px); }
+body.ly #rpPanel { right: 62px; }
+/* hide the controls: only a thin timeline (Tab) */
+body.ui-folded .ly-rail, body.ui-folded .ly-strip, body.ui-folded .ly-pill, body.ui-folded #hud, body.ui-folded #camPanel { display: none !important; }
+body.ui-folded #bar { left: 30%; right: 30%; padding: 2px 6px; opacity: .85; }
+body.ui-folded #time, body.ui-folded #speedWrap, body.ui-folded #mute { display: none; }
+body.ui-folded #barTop button { height: 26px; }
+body.ui-folded #timeline { height: 26px; }
+/* tablets */
+body.touch.ly #barTop button { height: 40px; }
+body.touch.ly .ly-btn { min-height: 52px; width: 50px !important; }
+body.touch.ly .ly-rail { width: 58px; }
+body.touch.ly .ly-strip button { min-height: 46px; width: 46px !important; }
+@media (max-height: 700px) { .ly-lab { display: none; } .ly-btn { min-height: 38px; } }
