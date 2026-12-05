@@ -654,7 +654,7 @@ function refreshList() {
   const sel = npList.querySelector('.sel'); if (sel) sel.scrollIntoView({ block: 'nearest' });
   const stEl = $('npStore');
   stEl.className = 'np-store' + (storage === 'browser' ? ' warn' : '');
-  stEl.textContent = storage === 'file' ? 'Saved on this computer: 360_viewer\\data\\annotations.json'
+  stEl.textContent = storage === 'file' ? 'Saved on this computer: viewer\\data\\annotations.json'
     : storage === 'browser' ? '⚠ Saved in this browser only. Close the viewer\'s black window and open "Open 360 Viewer.cmd" again to save notes to the notes file.' : 'Loading…';
 }
 

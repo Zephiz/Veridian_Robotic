@@ -281,7 +281,7 @@ Files, copied from `pipeline\viewer-template\` into each session's `viewer\`:
 
 ## 9. Open issues (most important first)
 
-**a. Run 003's front-camera copy is damaged.**
+**a. Run 003's front-camera copy is damaged.** *Done 5 Dec: the file had two `moov` boxes (ffmpeg's `+faststart` rewrite went wrong while writing inside the Google Drive folder, before outputs moved to `%TEMP%`). Every video step now decode-checks its output before moving it into place, and checks an older cached video once. Remade; 0 decode errors.*
 
 - `sessions\2026-12-03_run003\viewer\media\controller.mp4` (Dec 4, 18:14) gives 25,881 decode-error lines.
 - The hand-built copy in `extras\360_viewer\media\` decodes cleanly.
@@ -293,18 +293,18 @@ Files, copied from `pipeline\viewer-template\` into each session's `viewer\`:
 - Add this decode check to the pipeline after every encode.
 - The QA side-by-side front-camera pictures also fail because of this file.
 
-**b. Export start decision.**
+**b. Export start decision.** *Done 5 Dec: sound decides. On the gaming PC (ffmpeg 9.1) sound read −23.0 ms, one AAC frame (1024 samples) away from the laptop's −1.6 ms, so the pipeline now takes whichever of lag and lag ± 1024 samples lands on a whole frame (−1.7 ms = frame 0). Front camera −3.237 s.*
 
 - `process-session.mjs` now trusts the picture-motion match first. On run 003 it said −1 frame, while sound (−1.6 ms) and the earlier careful check both say frame 0.
 - **Change:** let **sound** decide (rounded to frames). Use picture motion only when there is no sound, and only for trims of 2 frames or more. The disagreement check can then allow ±1 frame.
 - That brings the front-camera offset to −3.237 s and removes a 1-frame shift in the track. After the change, re-run with `--redo calib`; the calib cache key includes the offset.
 
-**c. Sync turns are split in two.** Each "left and back" turn is detected as two turns (27.1 + 32.6 s, 154.8 + 160.2 s), so the "Sync turns found" check is unreliable.
+**c. Sync turns are split in two.** *Done 5 Dec: turns starting under 8 s apart are merged; run 003 now shows 2 of 2 sync turns.* Each "left and back" turn is detected as two turns (27.1 + 32.6 s, 154.8 + 160.2 s), so the "Sync turns found" check is unreliable.
 
 - **Fix in `lib\track.mjs` `findEvents`:** merge turns less than about 8 s apart before labelling.
 - The 88.6 s and 99.0 s turns (the U-turn area) can stay as "Turn on the spot".
 
-**d. Compare tracks frame by frame.** Compare the pipeline's `viewer\data\track.js` with the hand-built `extras\360_viewer\data\track.js`:
+**d. Compare tracks frame by frame.** *Done 5 Dec with `tools\track-compare\compare_tracks.mjs`: position within 1.4 cm, heading within 0.2°, view direction −0.8° ± 0.1° (all of it the mount yaw: pipeline −84.58° against the hand-built −83.8°). The mount yaw moves by about one pixel of the 1024-wide fit image (0.35°) when its inputs change: −84.73 (laptop), −84.38 (gaming PC, export start −1 frame), −84.58 (frame 0). The same inputs give the same yaw on the same PC.* Compare the pipeline's `viewer\data\track.js` with the hand-built `extras\360_viewer\data\track.js`:
 
 - position difference
 - heading difference
@@ -321,7 +321,7 @@ Expect a few cm and under about 1–2°. The comparison script was written in th
 
 Replace both with a pointer to this context.
 
-**g. Not yet checked in the browser for a pipeline-built viewer:**
+**g. Not yet checked in the browser for a pipeline-built viewer:** *Done 5 Dec, all pass: playback with the front camera in step, the 8K still when paused, a note saved and reloaded, a second viewer on 8361 and the same viewer reopened, no front-camera panel without a front camera, notes key per session. Fixed the notes panel's stale `360_viewer\data` label.*
 
 - playback
 - 8K stills found through `viewer.json`

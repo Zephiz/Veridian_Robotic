@@ -83,6 +83,22 @@ export function ffmpeg(args, { total = 0, label = '', stdout = null } = {}) {
   });
 }
 
+// Decodes every frame of a video and reports decoder errors. A damaged mp4 once passed silently (run 003's
+// controller.mp4 had two moov boxes after ffmpeg's +faststart rewrite inside the Google Drive folder), so every
+// encode is checked before it is used. The null muxer's "non monotonically increasing dts" lines come from some
+// cameras' timestamps, not from damage, so they don't count.
+export function decodeCheck(file) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(FFMPEG, ['-hide_banner', '-nostats', '-v', 'error', '-i', file, '-map', '0:v:0', '-f', 'null', '-'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = ''; p.stderr.on('data', d => { err += d; });
+    p.on('error', reject);
+    p.on('close', code => {
+      const lines = err.split(/\r?\n/).filter(l => l.trim() && !/non monotonically increasing dts/.test(l));
+      resolve({ ok: code === 0 && lines.length === 0, errors: lines.length, first: lines[0] || (code ? `ffmpeg exit code ${code}` : '') });
+    });
+  });
+}
+
 // Decodes a video to small gray frames and hands each frame (a Buffer, valid only during the call) to onFrame.
 export async function grayFrames(input, w, h, onFrame, { pre = [], vf = '', total = 0, label = '', fps = '30000/1001' } = {}) {
   const F = w * h; let pending = Buffer.alloc(0), n = 0;

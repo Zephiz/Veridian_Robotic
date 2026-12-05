@@ -229,7 +229,7 @@ Venue: test and rehearse in **Veridian's office** (JKR's venue comes later).
 
 **Run 003 reference:**
 - verdict warn
-- camera 1.21 m above the floor; yaw -84.7°
+- camera 1.21 m above the floor; yaw -84.6° (moves about 0.35° between runs, see context 9d)
 - `x5_t = robot_t + 0.696 s`
 - front camera `controller_t = x5_t − 3.237 s` (after fix 9b)
 
