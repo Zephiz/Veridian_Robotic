@@ -95,13 +95,13 @@ const cloudBuf = gl.createBuffer(), dynBuf = gl.createBuffer();
 const vao = gl.createVertexArray();
 function upload() { gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuf); gl.bufferData(gl.ARRAY_BUFFER, P, gl.STATIC_DRAW); }
 // path at floor height, sampled every 5 frames
-const pathPts = []; for (let i = 0; i < N; i += 5) pathPts.push(i);
+const pathStep = Math.max(1, Math.round(FPS / 6)), pathPts = []; for (let i = 0; i < N; i += pathStep) pathPts.push(i);   // about 6 per second (every 5th frame at 30 fps)
 const pathArr = new Float32Array(pathPts.length * 3); pathPts.forEach((f, k) => { pathArr[3 * k] = fx(f); pathArr[3 * k + 1] = fy(f); pathArr[3 * k + 2] = CAM.floorZ + 0.04; });
 
 // ---------------- camera (orbit around a target, z up) ----------------
 const cam = { tx: 0, ty: 0, tz: 0, yaw: 0, pitch: 45, dist: 12, fov: 55 };
 let cut = 'ceiling', dirty = true, on = false, mvp = null, eye = [0, 0, 0];
-const camPos = i => { const h = fh(i) * D2R, c = Math.cos(h), s = Math.sin(h); return [fx(i) + CAM.dfwd * c - CAM.dleft * s, fy(i) + CAM.dfwd * s + CAM.dleft * c, CAM.cz]; };
+const camPos = i => { const h = fh(i) * D2R, c = Math.cos(h), s = Math.sin(h); return [fx(i) + CAM.dfwd * c - CAM.dleft * s, fy(i) + CAM.dfwd * s + CAM.dleft * c, T.camZ ? T.camZ[i] / 100 : CAM.cz]; };
 function goRobot(keepAngle) {
   const p = camPos(st.frame); cam.tx = p[0]; cam.ty = p[1]; cam.tz = CAM.floorZ + 1;
   if (!keepAngle) { cam.yaw = V.viewMapHeading() + 180; cam.pitch = 50; cam.dist = 14; }

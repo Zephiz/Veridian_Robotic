@@ -262,9 +262,9 @@ function draw() {
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (hooks.afterDraw) hooks.afterDraw();
   const b = $('badge');
-  if (useStill) { b.textContent = '8K still'; b.className = 'hi'; }
-  else if (pv.paused && stillAvail && st.stillWanted === st.frame) { b.textContent = 'loading 8K still…'; b.className = ''; }
-  else { b.textContent = pv.paused ? '4K video (paused)' : '4K video'; b.className = ''; }
+  if (useStill) { b.textContent = `${kLabel(stillW)} still`; b.className = 'hi'; }
+  else if (pv.paused && stillAvail && st.stillWanted === st.frame) { b.textContent = `loading ${kLabel(stillW)} still…`; b.className = ''; }
+  else { b.textContent = `${kLabel(pv.videoWidth)} video${pv.paused ? ' (paused)' : ''}`; b.className = ''; }
 }
 
 // ---------------- video ----------------
@@ -279,13 +279,15 @@ function uploadVideo() {
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, pv);
   vidReady = true; msg.classList.add('hidden');
 }
-function onFrame(mediaTime) {
-  const f = clampF(Math.round(mediaTime * FPS));
+function onFrame(t, isPts) {
+  // isPts: t is the shown frame's own timestamp (requestVideoFrameCallback). Otherwise t is the playhead, which a seek
+  // puts mid-frame ((f + 0.5) / FPS): round() there gave the next frame, a third of a second late at 3 fps
+  const f = clampF(isPts ? Math.round(t * FPS) : Math.floor(t * FPS + 1e-3));
   if (f !== st.frame) { st.frame = f; }
   uploadVideo(); st.dirty = true; syncCtrl(); updateHud();
 }
 if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
-  const cb = (now, meta) => { lastVFC = performance.now(); onFrame(meta.mediaTime); pv.requestVideoFrameCallback(cb); };
+  const cb = (now, meta) => { lastVFC = performance.now(); onFrame(meta.mediaTime, true); pv.requestVideoFrameCallback(cb); };
   pv.requestVideoFrameCallback(cb);
 } else useRAFUpload = true;
 pv.addEventListener('loadeddata', () => onFrame(pv.currentTime));
@@ -316,9 +318,10 @@ function syncCtrl() {
   }
 }
 
-// 8K stills while paused
-let stillAvail = false, stillTimer = 0, stillAbort = null;
-fetch('still/info').then(r => r.json()).then(j => { stillAvail = j.available && maxTex >= j.width; if (stillAvail) stillTex = makeTex(j.width, j.height); schedStill(); }).catch(() => { });
+// full-size stills while paused (8K on our runs)
+let stillAvail = false, stillTimer = 0, stillAbort = null, stillW = 7680;
+const kLabel = w => w ? `${Math.round(w / 960)}K` : '360';   // 7680 -> 8K, 3840 -> 4K, 2880 -> 3K
+fetch('still/info').then(r => r.json()).then(j => { stillW = j.width; stillAvail = j.available && maxTex >= j.width; if (stillAvail) stillTex = makeTex(j.width, j.height); schedStill(); }).catch(() => { });
 function schedStill() {
   clearTimeout(stillTimer);
   if (!stillAvail || !pv.paused) return;
