@@ -1,6 +1,8 @@
 # Robot360 as an inspection tool: design plan
 
-Written 5 Dec 2026. Status: **proposal**, nothing built yet. Fits into the phase plan in
+Written 5 Dec 2026, updated the same day for floor levels, the user's capture order (Monday and Tuesday) and
+the user's priorities: point-cloud measuring first, then SDK stitching (wanted, to stop depending on Insta360 Studio, but
+the first thing to slip). Status: **agreed direction**, nothing built yet. Fits into the phase plan in
 [NEXT_SESSION_BRIEF.md](NEXT_SESSION_BRIEF.md) (phases A to D) and the 17 Dec JKR demo.
 
 **The idea in one line:** every scheduled autonomous run of the same route becomes a dated capture of one site, and
@@ -40,6 +42,23 @@ date. This is why the pose logger matters beyond the demo.
 - Construction sites change, so the map will go stale and localisation will degrade. Plan for re-mapping, with the
   new map aligned to the old one (ICP), so the site frame never changes. Re-map when the logged localisation
   confidence drops, not on a fixed schedule.
+
+**2.1b A site has floors; each floor has its own map and routes.** The office is on level 3 and a level-2 route
+is planned, so a site is a building with floors, not one map.
+- Each run belongs to one floor, known from the map it ran on. A floor can have more than one route.
+- The robot maps up to about 50 × 50 m per map, and the vendor guide mentions map packages with several grid maps
+  (`occ_grid_<n>.pgm`) without saying whether those are floors. **Assume one map per floor** until a real
+  multi-floor map package shows otherwise.
+- A new floor needs its own mapping run (`drmap mapping`) before its route run, unless it's already mapped.
+- Floors are shown one at a time with a level picker; their clouds are not stacked in 3D. Stacking needs the floors
+  aligned vertically (for example through a stair run that sees both), which is after the demo.
+- Captures are compared **within a floor and route**. An "inspection" on the site page is a group of runs
+  recorded close together (one visit), across floors.
+
+**2.1c Runs are told apart by start time, not by date.** Captures may all happen on one day, and scheduled runs may
+run twice a day, so every place this plan says "date" means a run, identified by its start time (from the X5
+recording and the pose log). Two runs on the same day compare exactly like runs a week apart; the viewer labels
+them "7 Dec 10:15" and "7 Dec 14:40".
 
 **2.2 Stops (task points) are the unit of comparison.** *Better idea than comparing arbitrary positions.*
 The robot holds still at task points (`PointInfo` 1) "with high precision". The same task point on two dates is the
@@ -101,13 +120,14 @@ to change shape.
 Robot360_Data/
   sessions/
     2026-12-07_office_r01/            one run, as today
-      session.json                    + "site": "office", "route": "office-loop", "map": "<map folder name>"
+      session.json                    + "site": "office", "floor": "L3", "route": "l3-loop", "map": "<map folder name>"
       robot/pose_log.jsonl            from the pose logger
       viewer/data/stops.json          from phase B item 3 (stop stills), + task-point number per stop
       viewer/data/scans/stop_<n>.bin  later: per-stop lidar scan (2.6 option 1)
   sites/
     office/
-      site.json                       name, map (id, floor plan, resolution, origin), stop names, run list (derived)
+      site.json                       name; floors [{id "L3", name "Level 3", map id, floor plan, resolution,
+                                      origin, routes [{id, stop names}]}]; run list (derived)
       issues.json                     site-wide issues with per-run observations (4.3)
       changes/<run>.json              later: change flags against the previous run (4.4)
       reports/<run>.html              one printable page per run (4.5)
@@ -118,7 +138,9 @@ Robot360_Data/
   `"site": "office"`. It is idempotent, so a scheduled run can call it after processing.
 - `robot360 view --site office` serves the site; each run's video and stills are served from its own session
   folder, so nothing large is copied. A single-run viewer keeps working as now.
-- Run names: `YYYY-MM-DD_<site>_r<NN>`, with the time in `session.json`, since scheduled runs can happen twice a day.
+- Run names: `YYYY-MM-DD_HHMM_<site>_<floor>` (e.g. `2026-12-07_1015_office_L3`), with the exact start time in
+  `session.json`. Runs sort by start time; nothing assumes one run per day.
+- Issues, stops and changes carry their floor; a run on one floor never shows another floor's issues.
 - Existing notes: the first site build imports each run's `annotations.json` into `issues.json` (keeping `id`,
   `num`, times and authors), and that run's viewer then reads the site file. The `.bak.json` and atomic-write
   behaviour of `serve.mjs` carries over.
@@ -143,8 +165,11 @@ any note.
 
 ### 4.1 Site page and timeline
 
-- Site page: runs by date with duration, stops reached, open issues, changes found, and a link to the report.
-- In the viewer, a date bar along the bottom (one chip per run). Choosing a date jumps to the same spot (same stop,
+- Site page: inspections by date, each split by floor (e.g. "8 Dec: Level 3, Level 2"), with duration, stops
+  reached, open issues, changes found, and a link to the report. Open issues are also counted per floor.
+- In the viewer, a level picker next to the floor plan switches floor: plan, path, cloud, issues and dates all
+  follow. On a floor with one run so far, the date bar says so instead of offering a comparison.
+- In the viewer, a date bar along the bottom (one chip per run, labelled with date and time). Choosing a date jumps to the same spot (same stop,
   or the nearest frame within 0.5 m) and keeps the world view direction. If that date never passed within 0.5 m,
   say so instead of jumping somewhere else.
 - Keyboard: `,`/`.` already step frames, so dates get `PageUp`/`PageDown`.
@@ -212,7 +237,7 @@ vertical parts (useful for ceiling heights and door widths). If a click hits no 
   about ±3 cm plus the map's own error
 - the LAS export keeps every point; CloudCompare gives full detail
 - the map's real accuracy hasn't been measured yet (the user believes about 1.5 cm; the RoboSense Airy is rated
-  ±1 cm per point). **Measure it on Monday** with a tape or laser meter (section 7) and print the result in the
+  ±1 cm per point). **Measure it at the first capture** with a tape or laser meter (section 7) and print the result in the
   report and the viewer's help.
 
 After the demo: load full-detail cloud tiles around the two clicked points, so web measurements snap to real points
@@ -239,43 +264,61 @@ measuring without shipping the whole cloud.
 ## 5. What's realistic before 17 Dec
 
 The demo-critical phase B work comes first; this layer sits on top of it. The order below assumes the pose logger
-lands this weekend and the user records on Monday 7 Dec.
+lands this weekend and the user records the office captures early in the week.
 
 | Item | Needs | Effort | Before 17 Dec? |
 |---|---|---|---|
-| I1 Site model: `site`/`map`/`route` in `session.json`, `robot360 site build`, site page | B1 (pose log) | 0.5 day | **Yes** |
+| I1 Site model with floors: `site`/`floor`/`map`/`route` in `session.json`, `robot360 site build`, site page, level picker | B1 (pose log) | 0.5 to 1 day | **Yes** |
 | I2 Compare at stops: date bar, Split view, Reveal, stops strip | B3 (stop stills), two runs | 1 to 1.5 days | **Yes** |
 | I3 Issues across dates: site `issues.json`, observations, close flow, migration | I1 | 1 day | **Yes** |
 | I4 Measure in the 360 view, with precision label | nothing new | 0.5 day | **Yes** |
 | I4b Measure in the cloud view | B4 (cloud view) | 0.5 day | **Yes** |
 | I5 Run report | I1, I3 | 0.5 day | **Yes** |
-| Accuracy check against tape (5 distances) | Monday measurements | 1 hour | **Yes** |
-| Lidar topic check (read-only) | Monday, robot on | 15 min | **Yes** |
+| Accuracy check against tape (5 distances) | tape measurements at the first capture | 1 hour | **Yes** |
+| Lidar topic check (read-only) | first capture, robot on | 15 min | **Yes** |
 | I6 Stop scans + change flags | lidar check passes, user OK to record on the robot | 2 to 3 days | Stretch only |
 | Same spot anywhere on the path (not only stops) | I1 | 0.5 day | Stretch |
 | Full-detail tiles for measuring, plan overlay, as-built deviation, static/hosted package, re-mapping alignment | | | After |
 
-**Suggested order** (working days, with at most 2 threads at once):
+**Order of work** (not tied to days; at most 2 threads at once):
 
-| Day | Work |
-|---|---|
-| Mon 7 | User records run r01 in the office (pose log on). Read-only lidar topic check. Tape measurements. |
-| Tue 8 to Wed 9 | B1 finished on r01; B3 stop stills; I1 site model; I4 measure in 360. |
-| Wed 9 to Thu 10 | B4 cloud view and LAS; I4b measure in cloud. |
-| Thu 10 | User records run r02 on the same route, **with a few real changes staged** (move a box, add a tagged "defect", open a door). |
-| Fri 11 to Sat 12 | I2 compare at stops; I3 issues across dates (now testable on two runs). |
-| Mon 14 | I5 run report; B5 `WORKFLOW.md` and demo script with this section in it. |
-| Tue 15 | **Code freeze.** |
-| Wed 16 | Rehearsal run r03 (day-before run), processed; it becomes the demo's "latest inspection". |
+1. **B4 cloud view, I4 and I4b measuring, LAS export.** Needs no new data (run 003 and the fixtures are enough), so
+   it starts now. Checked against the tape distances once they exist.
+2. **B1 finished** on the first level-3 route run, as soon as it's recorded.
+3. **Phase C: SDK stitching viability** on the gaming PC (`MediaSDKTest.exe` on run 003 and the new runs, checked
+   against the Studio export), time-boxed to about half a day.
+4. **B3 stop stills**, then **I1 site model with floors** and **I2 compare at stops** (testable once the level-3
+   route has two runs).
+5. **I3 issues across runs**, **I5 run report**, **B5 `WORKFLOW.md`** with the demo script.
+6. **Code freeze two days before the demo** (15 Dec), then the rehearsal capture the day before, processed; it becomes
+   the demo's "latest inspection".
 
-**Phase C (SDK stitching) competes for the same days.** I'd move it after the demo: Studio works and is proven on run
-003, and stitching isn't something JKR sees, whereas the inspection layer is the story of the north star. That's
-the user's call.
+**Capture order (agreed):**
+
+- **Monday 7 Dec:**
+  1. Level 3 route run (X5 + pose logger), plus the read-only lidar check and tape measurements.
+  2. Level 2: a mapping run with the X5 recording.
+  3. Level 2 route run, if time allows.
+  4. Switch the active map back to level 3.
+- **Tuesday 8 Dec:** **the same level-3 route again**, with a few real changes staged (move a box, add a tagged
+  "defect", open a door). This gives two real dates to compare on level 3.
+- **The day before the demo:** the rehearsal run on level 3.
+
+Runs are still identified by start time (2.1c), so extra same-day runs compare too.
+
+**Priorities (the user's, 5 Dec):** point-cloud measuring comes first, in both the 360 view and the cloud view,
+since it's why JKR want the PCD. **SDK stitching (phase C) comes next**: it's wanted so we stop depending on Insta360
+Studio, so it gets a real viability check right after measuring. If it works, `process` stitches by itself when `export\` is
+empty; if it fights back, Studio stays for the demo and C continues after. If the schedule slips, cut in this
+order: **SDK stitching first** (Studio still works), then Reveal (keep Split view), then the run report becomes a
+printed issue list. Measuring is not cut.
 
 **What the demo shows** (added to the demo's part 3, "360 capture and walkthrough playback"):
-1. The site page: three inspections (7, 10 and 16 Dec) with reports.
-2. Stand at a stop; step 7 → 10 → 16 Dec; Split view and Reveal on the staged change.
-3. An issue raised on 7 Dec, seen again on 10 Dec, closed on 16 Dec by a typed name; the run report as a PDF.
+1. The site page: the inspections by floor (level 3, and level 2), with reports.
+2. On level 3, stand at a stop; step through the runs; Split view and Reveal on the staged change. Switch to level 2
+   with the level picker.
+3. An issue raised in the first run, seen again in the second, closed in the rehearsal run by a typed name; the run
+   report as a PDF.
 4. Measure a door width in the 360 view and in the cloud, against the tape-measured value; then the same in the
    LAS export in CloudCompare.
 5. Say plainly what's next: automatic change flags from per-stop lidar scans, and scheduled runs. Staged changes
@@ -299,16 +342,22 @@ the user's call.
 
 ## 7. What's needed from the user
 
-1. **Monday 7 Dec, read-only checks on the robot** (reading is always allowed; nothing is changed): on the GOS,
+1. **At the first capture, read-only checks on the robot** (reading is always allowed; nothing is changed): on the GOS,
    as root, `ros2 topic list`, `ros2 topic info /LIDAR/POINTS`, `ros2 topic hz /LIDAR/POINTS`, and one message's
    header (frame id, point count), plus free disk space. This decides whether stop scans are feasible.
 2. **Permission (later, not yet asked):** recording `/LIDAR/POINTS` on the robot during a run writes files on the
    robot and runs a process as root. That needs the user's OK before anything is tried.
 3. **Tape or laser measurements** of about five distances in the office (a door width, corridor width, a room length,
    a ceiling height, one long diagonal), written in the session folder. Used for the accuracy check and the demo.
-4. **A second (and third) route run on the same map**, ideally Thu 10 Dec and Wed 16 Dec, with a few real changes
-   between them.
-5. **Question:** is the office map that's active now the same map as run 003's (3 Dec)? If yes, run 003 can join the
+4. **Captures (agreed):** in the capture order in section 5 (Monday: level 3 route, then level 2; Tuesday: the
+   level-3 route again). For level 2:
+   - map it with the X5 recording, `sudo drmap mapping -n office-L2` (a mapping run writes its own `poses.txt`
+     and cloud, so it's a complete level-2 capture even without a route run, and that's all the level picker needs)
+   - if time allows, set a level-2 route on the controller and record one route run with the pose logger
+   - switch the active map back to level 3 before the next level-3 run, since mapping activates the new map
+5. **Question:** does one map cover one floor (or can a map package hold several)? Until we know, level 2 gets
+   its own map.
+6. **Question:** is the office map that's active now the same map as run 003's (3 Dec)? If yes, run 003 can join the
    office site as its baseline; if not, it stays a separate site.
-6. **Question:** which terms JKR use for issue states. The plan keeps today's Open / In progress / Closed and adds
+7. **Question:** which terms JKR use for issue states. The plan keeps today's Open / In progress / Closed and adds
    per-run "still there / gone / not visible"; OpenSpace uses raised, assigned, rectified, verified.
