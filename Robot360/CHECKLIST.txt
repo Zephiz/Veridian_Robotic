@@ -22,6 +22,17 @@ END
   9. Stop the X5, then stop the front-camera recording.
      (Every recording must cover the whole mapping run: start them before mapping and stop them after.)
 
+ROUTE RUN ON AN EXISTING MAP (the robot walks a saved route) - details in docs\POSE_LOGGER.md
+  Before (still on internet): git pull. On the robot Wi-Fi: double-click "Robot Check.cmd" - it must say PASS.
+  1. "New Session.cmd" with a short name.
+  2. "Pose Logger.cmd" - leave it open; it should show about 10 poses/s and "localised".
+  3. Front-camera recording on, X5 record on. Stand 10 s, SYNC TURN, then start the route on the controller.
+  4. Route done: SYNC TURN, stand 5 s. Stop the X5 and the front camera, then Ctrl+C in the logger window.
+  5. robot\  copy the ACTIVE map. Its real name:  ssh user@10.21.31.106 "readlink -f /var/opt/robot/data/maps/active"
+     then:  scp -r user@10.21.31.106:/var/opt/robot/data/maps/<that map-... name> "<session folder>\robot\"
+     (the logger already put robot\pose_log.jsonl there - keep it; it is the robot's path for this run)
+  6. Then steps 12-16 below as usual.
+
 AFTER
  10. Double-click "New Session.cmd" (Desktop\Veridian_Robotic\Robot360) and give the run a short name (e.g. hallway run 004).
      A folder opens in Google Drive with robot\  x5\  frontcam\  export\  extras\ (each has a README saying what goes in)

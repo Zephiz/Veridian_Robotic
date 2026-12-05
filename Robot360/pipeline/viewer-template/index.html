@@ -65,7 +65,7 @@
 <div id="hud" class="panel">
   <div class="title" id="title"></div>
   <div class="row">Video <b id="hT"></b> &nbsp;·&nbsp; frame <b id="hF"></b></div>
-  <div class="row">Mapping <b id="hM"></b> &nbsp;·&nbsp; keyframe <b id="hK"></b></div>
+  <div class="row"><span id="hMk">Mapping</span> <b id="hM"></b> &nbsp;·&nbsp; keyframe <b id="hK"></b></div>
   <div class="row">Robot <b id="hP"></b> &nbsp;·&nbsp; heading <b id="hH"></b></div>
   <div class="row">View <b id="hV"></b> &nbsp;·&nbsp; FOV <b id="hFov"></b></div>
 </div>
@@ -288,6 +288,7 @@ function nearestKf(t) { let b = 0; for (let k = 0; k < kfs.length; k++) if (Math
 function updateHud() {
   const i = st.frame, t = i / FPS, mt = t + T.robotOffset;
   $('hT').textContent = fmt(t); $('hF').textContent = i;
+  if (T.kind) $('hMk').textContent = T.kind;
   $('hM').textContent = mt < 0 ? 'not started' : mt > kfs[kfs.length - 1].t + T.robotOffset + 0.5 ? 'finished' : mt.toFixed(1) + ' s';
   $('hK').textContent = `${kfs[nearestKf(t)].k} / ${kfs.length - 1}`;
   $('hP').textContent = `x ${fx(i).toFixed(2)} m, y ${fy(i).toFixed(2)} m`;
@@ -392,7 +393,7 @@ function drawTimeline() {
   const w = tl.clientWidth, h = tl.clientHeight, y = h / 2 + 4;
   tctx.clearRect(0, 0, w, h);
   tctx.fillStyle = 'rgba(255,255,255,.12)'; tctx.fillRect(6, y - 3, w - 12, 6);
-  tctx.fillStyle = 'rgba(255,179,71,.18)'; tctx.fillRect(tlX(kfs[0].t), y - 3, tlX(T.events[T.events.length - 1].t) - tlX(kfs[0].t), 6);
+  tctx.fillStyle = 'rgba(255,179,71,.18)'; tctx.fillRect(tlX(kfs[0].t), y - 3, tlX(kfs[kfs.length - 1].t) - tlX(kfs[0].t), 6);
   tctx.fillStyle = '#4fb3ff'; tctx.fillRect(6, y - 3, tlX(st.frame / FPS) - 6, 6);
   tctx.fillStyle = 'rgba(255,255,255,.45)'; for (const k of kfs) tctx.fillRect(Math.round(tlX(k.t)), y + 5, 1, 4);
   tctx.fillStyle = '#ffb347';

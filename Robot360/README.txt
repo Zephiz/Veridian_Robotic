@@ -7,6 +7,9 @@ floor plan, front camera and notes, plus a QA report that says whether everythin
   New Session.cmd ...... makes sessions\<date>_<name>\ from the template, with a folder for each recording
   Process Session.cmd .. processes a session (pick from the list, or drag a session folder onto it)
   CHECKLIST.txt ........ what to do in the field and afterwards, Studio export settings, what the QA colours mean
+  Robot Check.cmd ...... checks the robot answers pose requests (laptop on the robot Wi-Fi; read-only)
+  Pose Logger.cmd ...... logs the robot path during a route run into the newest session (docs\POSE_LOGGER.md)
+  robot360.cmd ......... robot360 log | new | process | view  (in PowerShell: .\robot360 log)
 
 Folders
   Code and data live in two places:
