@@ -45,3 +45,5 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   push and pull from both).
 
 - 2026-12-05: Moved to a Claude Code project. Added root `CLAUDE.md` (loaded by every thread) and `docs/PROJECT_SETUP.md` (setup steps, project instructions, first message).
+
+- 2026-12-05 18:10 (gaming PC): Phase A done. Run 003 processes (1.2 min, cached steps reused; calib re-ran: yaw -84.38 deg vs -84.73 on the laptop; verdict warn; front-camera QA pictures still skipped, controller.mp4 fails decode = issue 9a). Test fixtures made in Drive `Robot360_Data\fixtures\` (125 MB, README inside): 20 s 4K pano cut, full 2K pano, matching front-camera clip, the .insv metadata trailer (IMU), map folder with poses.txt and full_cloud.pcd, and reference outputs.
