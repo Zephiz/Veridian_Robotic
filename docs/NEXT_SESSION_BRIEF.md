@@ -142,9 +142,24 @@ processing input"). It also happened on 4 Dec.
   - `/MOTION_INFO` (20 Hz), `/NAV_CMD`, `/CHARGE_STATUS`
 - **RTSP:** front `rtsp://10.21.31.103:8554/video1`, rear `rtsp://10.21.31.103:8554/video2`.
 
+### LiDAR and accuracy
+
+- DEEP Robotics publishes **no mapping-accuracy figure** for the M20 Pro. Its LiDAR is listed as 2 × 96-line,
+  360° × 90°, about 860,000 points/s. That matches the RoboSense Airy 96-beam, whose spec is ±1 cm ranging
+  accuracy per point. The match is an inference: DEEP doesn't name the sensor.
+- The user's working belief is **about 1.5 cm**. Treat that as a hypothesis to measure. Per-point sensor
+  accuracy is not map accuracy: SLAM drift over a 30–70 m floor adds error, which needs measuring.
+- The JKR deck promises an accuracy validation against site measurements. A useful tool for that:
+  `robot360 accuracy`, which takes pairs of points picked in the cloud and the tape or laser-distance-meter
+  measurements between the same features, and reports the error statistics.
+
 ### Insta360 X5
 
-Mounted on a rigid mast above the robot body. Records `.insv` with both lenses in one file, plus gyro data.
+- Mounted on a rigid mast above the robot body. Records `.insv` with both lenses in one file, plus gyro data.
+- **Long runs:** the team will fix a battery or power bank on the robot, wired to the X5's USB-C.
+- **Note for later:** the X5 has one USB-C port. If the CameraSDK later controls the X5 over USB from the
+  robot, power and data must share that port. That needs a USB-C hub with power pass-through, or the robot's
+  own port, which supplies only 5 V 1.4 A.
 
 ### Insta360 SDK package (on the gaming PC; Windows x64)
 
@@ -238,6 +253,7 @@ usage runs low. **Phases A–D are aimed at the 17 Dec demo.**
 - Rewrite `CHECKLIST.txt` as the short operator routine, with the real `drmap` commands.
 - Add `docs/WORKFLOW.md`, one page: what to run, where, what comes out.
 - Fix the front-camera QA picture bug.
+- Wire in `tools/pcd-check`: run it on the map in Process Session, and add `robot360 check <session|pcd>`.
 
 ### Phase C: stitching without Studio (biggest manual step removed)
 
@@ -262,7 +278,8 @@ usage runs low. **Phases A–D are aimed at the 17 Dec demo.**
   - route with stops
   - record, process, play back
   - backup videos ready
-  - Q&A on outputs: point cloud (PCD is in the map folder; offer LAS/E57 if the in-house tool exists)
+  - Q&A on outputs: point cloud (PCD, checked by `tools/pcd-check`, plus the LAS/E57 export from phase B or D)
+  - Rehearse in Veridian's office.
 
 ### Phase E: field capture automation (only what's safe before the demo; the rest after)
 
@@ -297,12 +314,19 @@ usage runs low. **Phases A–D are aimed at the 17 Dec demo.**
 - **SSH key:** the user didn't know the term. Explain it simply ("lets the script pull the map from the robot
   without typing the password each time") and set it up with them: `ssh-keygen`, then append the public key
   to `~/.ssh/authorized_keys` on the NOS, using the vendor's default password once.
-- **Demo venue:** not known yet; JKR will say later. When it can be mapped is also unknown. So the demo plan
-  must include "map the venue" as an early step on the day or the day before, with run 003 as the backup
-  dataset.
-- **Point-cloud checker** (the "in-house checker tool" in the deck): it exists as a quick tool. **Ask the user
-  for it** and bring it into the repo (for example `tools/pointcloud-check/`), so `robot360` can offer the PCD
-  check and LAS/E57 export for the demo's "data outputs" part.
+- **Demo venue:** JKR will say later. Don't plan around it: **test in Veridian's office**, which can be mapped
+  at any time. Run 003 stays as the backup dataset.
+- **Point-cloud checker:** now in the repo at `tools/pcd-check/pcd_check.py` (see its README).
+  - Standard-library Python with a window and a command line.
+  - Checks a `.pcd` and draws a top-down picture coloured by height. The packaged `.exe` stays outside git.
+  - **It does not export LAS or E57**, although the deck says the data "exports to LAS and E57". Add an export
+    (`robot360 export <session> --las/--e57`). LAS 1.2/1.4 can be written with the standard library or
+    `laspy`; E57 needs `pye57` or `libE57Format`. Check which the user wants.
+  - Also run the checker in Process Session on the map's `full_cloud.pcd`, and put its verdict and picture in
+    the QA report.
+- **Insta360 SDK:** the team hasn't used it yet; it's **exploration they want**. Phase C is the place for it,
+  starting with the ready-made `MediaSDKTest.exe`.
+- **Accuracy:** see section 3, "LiDAR and accuracy".
 - SDK location: section 1. GPU: RTX 4070 SUPER. Video is the main capture; stop stills come from the video
   (section 5).
 
