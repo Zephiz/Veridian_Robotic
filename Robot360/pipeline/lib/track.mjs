@@ -44,7 +44,11 @@ export function findEvents(rows, heading, keyframes, fps, kind = 'Mapping') {
     const dh = Math.abs(heading[i + w] - heading[i]), dp = Math.hypot(rows[i + w][0] - rows[i][0], rows[i + w][1] - rows[i][1]);
     if (dh >= 45 && dp < 0.6) hits.push(i);
   }
-  const turns = []; for (const i of hits) { const last = turns.at(-1); if (last && i <= last.b + w) last.b = i; else turns.push({ a: i, b: i }); }
+  const raw = []; for (const i of hits) { const last = raw.at(-1); if (last && i <= last.b + w) last.b = i; else raw.push({ a: i, b: i }); }
+  // A sync turn is "turn left, then back", which shows up as two turns about 5.5 s apart (run 003: 27.1 + 32.6 s,
+  // 154.8 + 160.2 s). Turns that start less than MERGE_S apart are one event; the U-turn area (88.6, 99.0 s) stays two.
+  const MERGE_S = 8, turns = [];
+  for (let j = 0; j < raw.length; j++) { if (j && raw[j].a - raw[j - 1].a < MERGE_S * fps) turns.at(-1).b = raw[j].b; else turns.push({ ...raw[j] }); }
   const t0 = Math.max(0, keyframes[0].t), t1 = Math.min((N - 1) / fps, keyframes.at(-1).t), span = t1 - t0;   // a pose log can start before the video
   const ev = [{ t: +t0.toFixed(2), label: `${kind} starts` }];
   turns.forEach((s, j) => {

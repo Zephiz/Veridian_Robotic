@@ -41,6 +41,11 @@ Cloud threads need small test data to check their own work. A gaming-PC thread s
 5. **Project settings > Environment, setup script** (cloud threads):
    `apt-get update && apt-get install -y ffmpeg && pip install laspy numpy`
 6. Make sure memory is on at claude.ai Settings > Capabilities.
+7. **Phone notifications:** install the Claude app on your phone, sign in to the same account, allow
+   notifications (on Android, exempt it from battery optimisation) and open it once. On the gaming PC, add
+   these two lines to `%USERPROFILE%\.claude\settings.json` (or turn on *Push when actions required* and
+   *Push when Claude decides* in `/config`):
+   `"inputNeededNotifEnabled": true, "agentPushNotifEnabled": true`
 
 ## Project instructions (paste this)
 
@@ -61,6 +66,8 @@ Routing:
   Everything else runs in the cloud and tests against Robot360_Data/fixtures once that exists.
 - At most 2 threads at once. Usage is limited: propose threads and wait for my go-ahead, keep updates short,
   and answer quick questions here instead of starting a thread.
+- I'm often on my phone: send me a push notification whenever you need my answer or approval, and when a
+  thread finishes or fails. Put the question in the notification.
 
 How to work:
 - Plan before large changes; show me the plan when a task changes how the workflow is operated.

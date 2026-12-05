@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline/promises';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
-import { FFMPEG, FFPROBE, log, warn, setLog, readJson, writeJson, fileSig, Steps, probe, ffmpeg, ffBuffer, ffSync, motionSignal, audioClip, saveImage, progress, wrap180 } from './lib/util.mjs';
+import { FFMPEG, FFPROBE, log, warn, setLog, readJson, writeJson, fileSig, Steps, probe, ffmpeg, decodeCheck, ffBuffer, ffSync, motionSignal, audioClip, saveImage, progress, wrap180 } from './lib/util.mjs';
 import { findMapDir, readMap, pathOnMap, drawPath } from './lib/map.mjs';
 import { findPoseLogs, readPoseLogs, poseLogStats, keyframesFromLog, navEvents, videoWindow } from './lib/poselog.mjs';
 import { readImu, activity, gyroBias, yawRate } from './lib/insv.mjs';
@@ -26,6 +26,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE = join(HERE, 'viewer-template');
 const HEADING_SHIFT = 0.19;   // s - the heading is read this much later than the frame (fitted on run 003 with a red door seen in turns)
 const AAC_DELAY = 0;          // s - audio lag of an untrimmed Studio export against the .insv
+const AAC_FRAME = 1024 / 48000; // s - one AAC frame of the X5's 48 kHz audio (the encoder delay, see step 6)
 const DEFAULT_MOUNT = { cz: 0.6, dfwd: 0, dleft: 0 };
 const TEMPLATE_FILES = ['index.html', 'notes.js', 'notes.css', 'serve.mjs', 'Open 360 Viewer.cmd'];
 
@@ -116,11 +117,29 @@ async function main() {
   for (const d of [work, join(viewer, 'data'), join(viewer, 'media'), qa]) mkdirSync(d, { recursive: true });
   setLog(join(work, 'log.txt'));
   const steps = new Steps(join(work, 'steps.json')), redo = new Set((opt('--redo') || '').split(',').filter(Boolean));
-  const done = (name, key, outs = []) => !redo.has(name) && !redo.has('all') && steps.ok(name, key, outs);
+  // --redo front matches the steps front_video and motion_front (a redo word matches any part of a step name).
+  const done = (name, key, outs = []) => !redo.has('all') && !name.split('_').some(p => redo.has(p)) && !redo.has(name) && steps.ok(name, key, outs);
   const checks = [], check = (name, status, value, note) => { checks.push({ name, status, value, note }); if (status === 'warn' || status === 'fail') warn(`${name}: ${value}${note ? ' - ' + note : ''}`); };
   const sections = [], images = [];
   const t00 = Date.now(), STEPS = 11; let stepNo = 0;
   const head = s => log(`\n[${++stepNo}/${STEPS}] ${s}`);
+  // A video step: encode into the temp folder, decode-check every frame, then move into place. A cached video made
+  // before this check existed is checked once, and made again if it is damaged. outs[0] is the video.
+  const videoStep = async (name, key, outs, encode) => {
+    const vid = outs[0];
+    if (done(name, key, outs)) {
+      if (steps.info(name).decoded) { log('  already done'); return; }
+      const c = await decodeCheck(vid);
+      if (c.ok) { steps.mark(name, key, { decoded: true }); log(`  already done (${basename(vid)} decodes cleanly)`); return; }
+      warn(`${basename(vid)} is damaged (${c.errors} decode errors, first: ${c.first}) - making it again`);
+    }
+    mkdirSync(PART_DIR, { recursive: true });
+    await encode();
+    const c = await decodeCheck(part(vid));
+    if (!c.ok) throw new Error(`The new ${basename(vid)} does not decode cleanly (${c.errors} errors, first: ${c.first}). Left for inspection: ${part(vid)}`);
+    log(`  decode check: ${basename(vid)} decodes cleanly`);
+    commit(...outs); steps.mark(name, key, { decoded: true });
+  };
   log(`Robot360 pipeline - session ${id}`);
 
   // ---------------------------------------------------------------- 1. inputs
@@ -218,19 +237,16 @@ async function main() {
 
   // ---------------------------------------------------------------- 5. 4K copy + motion + robot-body band (one pass)
   head('Making the 4K playback copy');
-  mkdirSync(PART_DIR, { recursive: true });
   const pano = join(viewer, 'media', 'pano_4k.mp4'), motRaw = join(work, 'motion_192x96.gray'), bandRaw = join(work, 'band_960x120.gray');
   const tcKey = `${VERSION}|${fileSig(inp.export)}`;
-  if (done('transcode', tcKey, [pano, motRaw, bandRaw])) log('  already done');
-  else {
+  await videoStep('transcode', tcKey, [pano, motRaw, bandRaw], async () => {
     const range = pe.video.range === 'tv' ? 'tv' : 'full';
     await ffmpeg(['-y', '-threads', String(os.cpus().length), '-i', inp.export, '-filter_complex',
       `[0:v]split=3[a][b][c];[a]scale=3840:1920:flags=bicubic:in_range=${range}:out_range=tv,format=yuv420p[v4k];[b]scale=192:96:flags=area,format=gray[m];[c]crop=iw:ih/4:0:ih*3/4,scale=960:120:flags=area,format=gray[band]`,
       '-map', '[v4k]', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'faster', '-crf', '20', '-profile:v', 'high', '-level', '5.1', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0',
       '-c:a', 'copy', '-movflags', '+faststart', '-color_range', 'tv', part(pano),
       '-map', '[m]', '-f', 'rawvideo', part(motRaw), '-map', '[band]', '-f', 'rawvideo', part(bandRaw)], { total: pe.duration, label: 'converting 8K -> 4K' });
-    commit(pano, motRaw, bandRaw); steps.mark('transcode', tcKey);
-  }
+  });
   const N = Math.floor(statSync(bandRaw).size / (960 * 120));
   log(`  ${N} frames (${(N / fps).toFixed(2)} s); 4K copy ${mb(statSync(pano).size)}`);
 
@@ -252,12 +268,25 @@ async function main() {
     try { aE = audioLag(await audioClip(inp.insv, 0, 90), await audioClip(inp.export, 0, 40), 45); log(`  sound vs. X5 original: ${(aE.lag * 1000).toFixed(1)} ms (match ${aE.r.toFixed(2)})`); }
     catch (e) { warn('sound check skipped: ' + e.message.split('\n')[0]); }
   }
-  const aFrames = aE && aE.r > 0.3 ? Math.round((aE.lag - AAC_DELAY) * fps) : null;
-  if (mE && mE.r > 0.5) Ef = mE.L; else if (aFrames !== null) Ef = aFrames; else check('Export start', 'warn', 'could not be checked', 'No X5 preview (LRV) and no usable sound - assuming the start was not trimmed.');
-  if (mE && mE.r > 0.5 || aFrames !== null) {
-    const agree = !(mE && mE.r > 0.5 && aFrames !== null) || Math.abs(mE.L - aFrames) <= 1;
+  // Sound decides (it is sample-accurate; on run 003 the picture match said -1 frame where sound and a careful
+  // hand check both said 0). Picture motion is used only without sound, and only for trims of 2 frames or more.
+  // The sound reading is uncertain by one AAC frame (1024 samples, 21.3 ms = 0.64 video frames): the camera's AAC
+  // encoder delay is not marked in the .insv while Studio's is marked in the export, and ffmpeg builds differ in what
+  // they skip (run 003: -1.6 ms on the laptop, -23.0 ms with ffmpeg 9.1 on the gaming PC). An export can only start on
+  // a whole frame, so of lag and lag +/- 1024 samples the reading that lands closest to a whole frame is used.
+  let aFrames = null, aLag = null; const mOk = !!(mE && mE.r > 0.5);
+  if (aE && aE.r > 0.3) {
+    const c = [0, AAC_FRAME, -AAC_FRAME].map(d => { const l = aE.lag + d, x = (l - AAC_DELAY) * fps; return { l, f: Math.round(x), off: Math.abs(x - Math.round(x)) }; })
+      .reduce((p, q) => q.off < p.off - 0.05 ? q : p);   // ties keep the reading as measured
+    aFrames = c.f; aLag = c.l;
+    if (c.l !== aE.lag) log(`  sound, allowing for the 1024-sample AAC delay: ${(c.l * 1000).toFixed(1)} ms = ${c.f} frames`);
+  }
+  if (aFrames !== null) Ef = aFrames; else if (mOk) Ef = Math.abs(mE.L) >= 2 ? mE.L : 0;
+  else check('Export start', 'warn', 'could not be checked', 'No X5 preview (LRV) and no usable sound - assuming the start was not trimmed.');
+  if (mOk || aFrames !== null) {
+    const agree = !(mOk && aFrames !== null) || Math.abs(mE.L - aFrames) <= 1;
     check('Export start', Ef === 0 && agree ? 'ok' : 'warn', Ef === 0 ? 'starts at frame 0 of the recording' : `starts ${Ef} frames (${(Ef / fps).toFixed(2)} s) into the recording - corrected`,
-      `${mE ? `picture: ${mE.L} frames` : ''}${mE && aE ? ', ' : ''}${aE ? `sound: ${(aE.lag * 1000).toFixed(0)} ms` : ''}${agree ? '' : ' - the two disagree; check the export settings'}`);
+      `${mE ? `picture: ${mE.L} frames` : ''}${mE && aE ? ', ' : ''}${aLag !== null ? `sound: ${(aLag * 1000).toFixed(0)} ms` : ''}${agree ? '' : ' - the two disagree; check the export settings'}`);
   }
   const E = Ef / fps; // x5_t = export_t + E
 
@@ -281,9 +310,7 @@ async function main() {
     if (fr.r >= 0.4) {
       hasFront = true;
       const ctrl = join(viewer, 'media', 'controller.mp4'), key = `${VERSION}|${fileSig(inp.frontcam)}`;
-      mkdirSync(PART_DIR, { recursive: true });
-      if (done('front_video', key, [ctrl])) log('  front-camera copy already made');
-      else { await ffmpeg(['-y', '-i', inp.frontcam, '-map', '0:v:0', '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', part(ctrl)], { total: pf.duration, label: 'front-camera copy' }); commit(ctrl); steps.mark('front_video', key); }
+      await videoStep('front_video', key, [ctrl], () => ffmpeg(['-y', '-i', inp.frontcam, '-map', '0:v:0', '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', part(ctrl)], { total: pf.duration, label: 'front-camera copy' }));
     }
   }
 

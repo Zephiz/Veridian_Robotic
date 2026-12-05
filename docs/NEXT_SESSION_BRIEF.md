@@ -157,6 +157,12 @@ Venue: test and rehearse in **Veridian's office** (JKR's venue comes later).
   results.
 - **Time-box: about half a day.** If it fights back, Studio stays for the demo and this continues afterwards.
 
+### Inspection layer (proposal, 5 Dec)
+
+Repeat runs as dated inspections of one site: timeline and Split view at stops, issues that persist until closed,
+run reports, measuring, and later lidar change flags. Plan, with what fits before 17 Dec:
+[INSPECTION_VIEWER_PLAN.md](INSPECTION_VIEWER_PLAN.md). Not agreed yet.
+
 ### D. Rehearse (before 17 Dec)
 
 - Full office rehearsal following `docs/WORKFLOW.md`, using the user's test runs.
@@ -229,7 +235,7 @@ Venue: test and rehearse in **Veridian's office** (JKR's venue comes later).
 
 **Run 003 reference:**
 - verdict warn
-- camera 1.21 m above the floor; yaw -84.7°
+- camera 1.21 m above the floor; yaw -84.6° (moves about 0.35° between runs, see context 9d)
 - `x5_t = robot_t + 0.696 s`
 - front camera `controller_t = x5_t − 3.237 s` (after fix 9b)
 
