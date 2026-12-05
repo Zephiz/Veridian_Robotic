@@ -60,11 +60,15 @@ won't need to clone anything:
    - **Never command robot motion without the user's explicit go-ahead,** and only with a trained operator and
      a spotter on the emergency stop. Navigation tasks (type 1003) are robot motion. Reading pose, maps and
      camera streams is fine.
-   - **The user's standing rules** (context, section 11): never type or handle passwords (the user types the
-     robot password); keep original footage untouched; **don't change the robot's time settings**
+   - **The user's standing rules** (context, section 11), with one change from 5 Dec: **the robot password may be
+     used** (see the next point). Keep original footage untouched; **don't change the robot's time settings**
      (NTP/chrony, or the protocol's time-sync messages 1101/15 and GPS sync); note authors are typed by the
      user. The Insta360 Studio export settings are listed there too.
-   - Don't store robot passwords in git. For SSH key setup, the user types the password once.
+   - **Robot login:** user `user`, password `'` (a single apostrophe; the vendor default, unchanged) on the NOS
+     (`10.21.31.106`) and the GOS (`10.21.31.104`), for SSH and VNC. The user said on 5 Dec to use it and to
+     automate as much as possible.
+     - Prefer setting up an SSH key once with it, so scripts don't depend on the password.
+     - Before deploying on a JKR site, suggest changing the default passwords.
    - If you can't run commands on the user's PC (no shell), give exact commands for the user to run, and
      check results through the files.
 
@@ -234,7 +238,35 @@ won't need to clone anything:
 - **DroneDeploy Ground Robotics video** (Spot): scheduled autonomous run, 360 plus LiDAR, **automatic upload
   and processing**, issue reporting, remote validation, next run.
 
-## 5. The goal: a streamlined workflow
+## 5. North star, and the goal for now
+
+**North star (the user's words):** make it autonomous. The robot runs a **scheduled capture**, comes back, and
+**outputs are ready for JKR to check and use**, with no one copying files or pressing buttons. Simpler
+processes are the way there. **Be creative:** the user wants creative solutions, not only the steps written
+below. Propose better ones when you see them.
+
+Ideas worth weighing (not commitments; the demo comes first):
+
+- **A capture agent on the robot's GOS** (`10.21.31.104`, the host for user apps) does the whole run. It reads
+  pose (1007/2), runs a saved route of task points (1003/1), holds still at each stop, records the RTSP
+  cameras, controls the X5 over the rear USB-C (Linux CameraSDK), returns to the dock (the robot supports
+  autonomous charging), then hands the session over when a network is available. Robot motion runs only with
+  the user's explicit go-ahead and an operator present until they say otherwise.
+- **Routes without coding:** drive the route once while the pose log records. Stops are found automatically
+  (stand-stills) and saved as a reusable route file. Or click stops on the floor plan in the viewer, which
+  becomes a route editor.
+- **Processing with no one at the PC:** the gaming PC watches the sessions folder. When a session arrives
+  complete (a marker file), it stitches with the MediaSDK, processes and publishes. A notification says it's
+  ready.
+- **Outputs JKR can open without our tools:** a static version of the viewer (no Node server), with stop
+  stills pre-made. An index page per site and map listing runs by date. Compare-by-stop between dates, and
+  change highlights between runs at the same stop.
+- **Preflight check before every run:** robot battery and localisation confidence, X5 battery and storage,
+  RTSP streams alive, free disk. One green/red screen.
+- **Time sync from data, not clocks:** pose log plus X5 gyro plus RTSP timestamps, so sync turns can
+  eventually become optional (keep them until proven).
+
+## 5b. The goal for this session: a streamlined workflow
 
 The user wants the process **simpler: fewer manual steps, fewer tools, obvious commands.** Target:
 
