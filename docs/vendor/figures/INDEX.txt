@@ -1,0 +1,49 @@
+Figures extracted from the saved Lynx M20 vendor pages (5 Dec 2026). Section = nearest heading before the figure.
+
+
+hardware/
+  01.jpg  1.1 Key Dimensions
+  02.jpg  1.2 Installation Platform
+  03.jpg  1.3 Mechanical Interfaces
+  04.jpg  1.4 Installation Range
+  05.jpg  1.4 Installation Range
+  06.jpg  1.5 Motion Interference Range
+  07.jpg  1.5 Motion Interference Range
+  08.jpg  1.5 Motion Interference Range
+  09.jpg  1.6 Body and Joint Coordinate System
+  10.jpg  1.6 Body and Joint Coordinate System
+  11.jpg  1.6 Body and Joint Coordinate System
+  12.jpg  1.7 Link Lengths of Body
+  13.jpg  1.8 Link Lengths of Leg
+  14.jpg  2.1 Interface Size
+  15.jpg  2.3 Interface Definition
+  16.jpg  2.3 Interface Definition
+  17.jpg  2.5 Installation Steps for Cables
+
+development_guide/
+  01.jpg  1.1.3 Interaction Mechanism
+  02.jpg  1.1.4 Application Protocol Data Unit
+  03.jpg  1.2.5 Motion Control (Axis Command)
+  04.jpg  1.4.1 Location Initialization and Reset
+  05.jpg  1.4.1 Location Initialization and Reset
+  06.jpg  1.4.4 Issue Navigation Task
+  07.jpg  2.2.1 Motion State Switching
+
+user_guide/
+  01.jpg  2.1 SSH Connection
+  02.jpg  2.1 SSH Connection
+  03.jpg  2.2 VNC Connection
+  04.jpg  3.1 Mapping Steps
+  05.jpg  3.1 Mapping Steps
+  06.jpg  3.2 Mapping
+  07.jpg  3.2 Mapping
+  08.jpg  3.4 View Point Cloud Map
+  09.jpg  3.5 Modification of Grid Map
+  10.jpg  3.5 Modification of Grid Map
+  11.jpg  3.5 Modification of Grid Map
+  12.jpg  3.5 Modification of Grid Map
+  13.jpg  3.7 Localization Initialization
+  14.jpg  3.7 Localization Initialization
+  15.jpg  3.7 Localization Initialization
+  16.jpg  3.9 Conversion Between Map Coordinate System and Pixel Coordinate System
+  17.jpg  3.9 Conversion Between Map Coordinate System and Pixel Coordinate System

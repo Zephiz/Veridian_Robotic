@@ -31,7 +31,9 @@ clone:
   2. this brief
   3. `HANDOFF.md`
   4. `docs/2026-12-05_reorganisation.md`
-- **Robot vendor guides:** `docs/vendor/` (user guide, development guide, hardware, update history).
+- **Robot vendor guides:** `docs/vendor/` (user guide, development guide, hardware, update history), with every
+  figure in `docs/vendor/figures/` (`INDEX.txt` maps each figure to its section). The originals, with figures in
+  place, are in Drive `Reference\Lynx M20 Docs\`.
 - **Reference files:** `C:\Users\hafee\My Drive\Sync_Workspace\Reference\`. That's the JKR proposal deck,
   OpenSpace PDFs, the DroneDeploy video, robot photos, the SDK email and the RTSP table.
 - **Data** (Google Drive, Mirror mode, same on the laptop): `C:\Users\<user>\My Drive\Sync_Workspace\Robot360_Data\`
