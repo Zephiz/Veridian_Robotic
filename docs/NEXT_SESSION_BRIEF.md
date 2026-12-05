@@ -161,7 +161,7 @@ Venue: test and rehearse in **Veridian's office** (JKR's venue comes later).
 
 Repeat runs as dated inspections of one site: timeline and Split view at stops, issues that persist until closed,
 run reports, measuring, and later lidar change flags. Plan, with what fits before 17 Dec:
-[INSPECTION_VIEWER_PLAN.md](INSPECTION_VIEWER_PLAN.md). Agreed 5 Dec; SDK stitching (C) stays before the demo.
+[INSPECTION_VIEWER_PLAN.md](INSPECTION_VIEWER_PLAN.md). Agreed 5 Dec: point-cloud measuring first, then SDK stitching (C), which slips first if time runs short.
 
 ### D. Rehearse (before 17 Dec)
 

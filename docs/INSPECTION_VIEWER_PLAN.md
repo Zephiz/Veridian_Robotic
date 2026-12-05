@@ -1,7 +1,8 @@
 # Robot360 as an inspection tool: design plan
 
-Written 5 Dec 2026, updated the same day for floor levels and the user's run dates (Mon 7 and Tue 8 Dec) and to
-keep SDK stitching before the demo. Status: **agreed direction**, nothing built yet. Fits into the phase plan in
+Written 5 Dec 2026, updated the same day for floor levels, the user's run dates (Mon 7 and Tue 8 Dec) and the
+user's priorities: point-cloud measuring first, then SDK stitching (wanted, to stop depending on Insta360 Studio, but
+the first thing to slip). Status: **agreed direction**, nothing built yet. Fits into the phase plan in
 [NEXT_SESSION_BRIEF.md](NEXT_SESSION_BRIEF.md) (phases A to D) and the 17 Dec JKR demo.
 
 **The idea in one line:** every scheduled autonomous run of the same route becomes a dated capture of one site, and
@@ -278,10 +279,10 @@ lands this weekend and the user records on Monday 7 Dec.
 
 | Day | Work |
 |---|---|
-| Mon 7 | User records run r01 on **level 3** (pose log on). Read-only lidar topic check. Tape measurements. **Phase C: SDK stitching viability** on the gaming PC (`MediaSDKTest.exe` on run 003 and r01, checked against the Studio export), time-boxed to about half a day. |
-| Tue 8 | User records run r02: **the same level-3 route again, with a few real changes staged** (move a box, add a tagged "defect", open a door). Then, if there's time, map level 2 and record its route (r01 for L2). B1 finished on r01. |
-| Wed 9 to Thu 10 | B3 stop stills; I1 site model with floors; I4 measure in 360. Phase C carries on only if Monday showed it works. |
-| Fri 11 to Sat 12 | B4 cloud view and LAS; I4b measure in cloud; I2 compare at stops (testable on L3 r01/r02). |
+| Mon 7 | User records run r01 on **level 3** (pose log on). Read-only lidar topic check. Tape measurements. Start **B4 cloud view and I4 measuring** (they need no new data: run 003 and the fixtures are enough). |
+| Tue 8 | User records run r02: **the same level-3 route again, with a few real changes staged** (move a box, add a tagged "defect", open a door). Then, if there's time, map level 2 and record its route (r01 for L2). B1 finished on r01. **B4, I4 and I4b measuring finished and checked against Monday's tape distances**, plus the LAS export. |
+| Wed 9 | **Phase C: SDK stitching viability** on the gaming PC (`MediaSDKTest.exe` on run 003 and r01, checked against the Studio export), time-boxed to about half a day. B3 stop stills. |
+| Thu 10 to Sat 12 | I1 site model with floors; I2 compare at stops (testable on L3 r01/r02). Phase C carries on only if Wednesday showed it works and there's room. |
 | Mon 14 | I3 issues across dates; I5 run report; B5 `WORKFLOW.md` and demo script with this section in it. |
 | Tue 15 | **Code freeze.** |
 | Wed 16 | Rehearsal run on level 3 (and level 2 if mapped), processed; it becomes the demo's "latest inspection". |
@@ -291,11 +292,12 @@ there is nothing to compare until Wednesday 16 Dec, which is after the freeze an
 compare and issue features against real data. So Tuesday should repeat the level-3 route first; level 2 is a
 bonus that shows floor levels on the site page.
 
-**SDK stitching (phase C) stays before the demo**, as the user wants: viability check on Monday. If it works, `process`
-stitches by itself when `export\` is empty; if it fights back, Studio stays for the demo and C continues after.
-With C, phase B and this layer all before 15 Dec, the schedule is tight. If it slips, cut in this order: Reveal
-(keep Split view), measuring in the cloud view (keep it in the 360 view), then the run report becomes a printed
-issue list.
+**Priorities (the user's, 5 Dec):** point-cloud measuring comes first, in both the 360 view and the cloud view,
+since it's why JKR want the PCD. **SDK stitching (phase C) comes next**: it's wanted so we stop depending on Insta360
+Studio, so it gets a real viability check on Wednesday. If it works, `process` stitches by itself when `export\` is
+empty; if it fights back, Studio stays for the demo and C continues after. If the schedule slips, cut in this
+order: **SDK stitching first** (Studio still works), then Reveal (keep Split view), then the run report becomes a
+printed issue list. Measuring is not cut.
 
 **What the demo shows** (added to the demo's part 3, "360 capture and walkthrough playback"):
 1. The site page: inspections on 7, 8 and 16 Dec, by floor (level 3, and level 2 if recorded), with reports.
