@@ -4,6 +4,8 @@
 //   robot360 process [session] [...] process a session into viewer\ and qa\report.html
 //   robot360 view [--session <name>] serve a session's viewer
 //   robot360 las <pcd|map|session> [out] full-detail LAS export of a map's point cloud
+//   robot360 view --site <site>      serve a site: every run of it, compare at stops, issues across runs, run reports
+//   robot360 site build|list [site]  (re)build a site from the sessions whose session.json names it
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -14,7 +16,9 @@ const COMMANDS = {
   process: 'process-session.mjs',
   view: join('viewer-template', 'serve.mjs'),
   las: 'pcd-to-las.mjs',
+  site: 'site.mjs',
 };
+if (process.argv[2] === 'view' && process.argv.includes('--site')) COMMANDS.view = join('site-viewer', 'serve.mjs');
 const [cmd, ...rest] = process.argv.slice(2);
 if (!cmd || !COMMANDS[cmd]) {
   console.log(`robot360 <command>
@@ -22,7 +26,9 @@ if (!cmd || !COMMANDS[cmd]) {
   new <name>           make a new session folder
   process [session]    process a session (--redo all|transcode,front,body,calib,cloud, --no-wait)
   view [--session x]   open a session's viewer
-  las <pcd|map|session> [out.las]   point cloud at full detail as LAS (CloudCompare)`);
+  las <pcd|map|session> [out.las]   point cloud at full detail as LAS (CloudCompare)
+  view --site <site>   open a site: runs by start time, floors, compare, issues, reports
+  site build [site]    rebuild a site from its sessions (site list: show sites)`);
   process.exitCode = cmd ? 1 : 0;
 } else {
   const script = join(HERE, COMMANDS[cmd]);

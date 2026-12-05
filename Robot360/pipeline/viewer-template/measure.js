@@ -272,19 +272,19 @@ bCsv.onclick = () => {
 function save() { try { localStorage.setItem(LS, JSON.stringify(doc)); } catch { } clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
 async function flush() {
   if (storage !== 'file') return;
-  try { const r = await fetch('/api/measurements', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc) }); if (!r.ok) throw new Error('HTTP ' + r.status); }
+  try { const r = await fetch('api/measurements', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc) }); if (!r.ok) throw new Error('HTTP ' + r.status); }
   catch (e) { toast('Could not save measurements to the session folder (' + e.message + '): kept in this browser'); }
 }
 async function load() {
   let local = null; try { local = JSON.parse(localStorage.getItem(LS) || 'null'); } catch { }
   try {
-    const r = await fetch('/api/measurements', { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const r = await fetch('api/measurements', { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json(); if (!Array.isArray(j.items)) throw new Error('bad file');
     doc = { version: 1, ...j }; storage = 'file';
   } catch { storage = 'browser'; if (local && Array.isArray(local.items)) doc = local; }
   refreshList(); if (doc.items.length) openPanel(); redraw();
 }
-addEventListener('pagehide', () => { if (storage === 'file' && saveTimer) { clearTimeout(saveTimer); fetch('/api/measurements', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc), keepalive: true }).catch(() => { }); } });
+addEventListener('pagehide', () => { if (storage === 'file' && saveTimer) { clearTimeout(saveTimer); fetch('api/measurements', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc), keepalive: true }).catch(() => { }); } });
 
 window.__measure = { get doc() { return doc; }, get mode() { return mode; }, get storage() { return storage; }, start, stop, clickAt, jump, hit360, hitCloud, parts };
 load();
