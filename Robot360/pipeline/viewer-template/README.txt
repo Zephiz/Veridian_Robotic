@@ -18,6 +18,8 @@ data\ and media\ are written for that run).
                  ☀ menu: brightness (slider, auto), robot cover (small Veridian disc over the robot, off by
                  default), plan / front camera / info panel on and off. ⛶ full screen.
                  Double-click (double-tap) the floor or a thing: go to the nearest moment there, same direction.
+                 W (or ☀ menu): the robot's path drawn on the floor of the 360 view, walked part deeper blue,
+                 the part ahead light blue, hidden behind walls; on by default.
                  Hover the timeline or the plan's path: a picture of that moment (data\thumbs, 1 per second,
                  written by the pipeline; older sessions get them from the server on demand).
   rooms.js       "Rooms" on the plan: click corners, double-click, type the name (data\rooms.json; in the site

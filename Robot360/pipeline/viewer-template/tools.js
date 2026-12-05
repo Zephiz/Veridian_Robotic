@@ -19,6 +19,8 @@ const $ = id => document.getElementById(id);
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LS_BRIGHT = 'robot360.brightness', LS_COVER = 'robot360.robotCover';
+const LS_PATH = 'robot360.floorPath', MP = T.map;
+let pathOn = localStorage.getItem(LS_PATH) !== '0', pathCache = { frame: -1, pts: [] };   // path on the floor (section 5)
 const COVER_DEG = T.coverDeg || 38;   // robot cover radius from straight down (run 003: the legs reach 35 deg)
 const roomAt = (x, y) => window.__rooms ? window.__rooms.at(x, y) : null;
 const stampName = () => (T.id || 'robot360').replace(/[^\w.-]+/g, '_');
@@ -93,8 +95,9 @@ function download(blob, name) {
 }
 const cloudOn = () => !!(C && document.body.classList.contains('cloud-on'));
 function viewCanvas() {   // what is on screen now: the 360 view with the notes and measurements drawn on it
-  const layers = ['pano', 'ov', 'msOv'];
-  V.draw();   // the WebGL picture is only readable in the same task that drew it
+  const layers = ['pano', 'tlOv', 'ov', 'msOv'], r = ring; ring = null;
+  V.draw();   // the WebGL picture is only readable in the same task that drew it (also redraws the path, without the ring)
+  ring = r;
   const base = $(layers[0]), W = base.width, H = base.height, out = mk('canvas'); out.width = W; out.height = H;
   const c = out.getContext('2d'); c.drawImage(base, 0, 0);
   for (const id of layers.slice(1)) { const e = $(id); if (e && e.width && !e.classList.contains('hidden') && getComputedStyle(e).display !== 'none') c.drawImage(e, 0, 0, e.width, e.height, 0, 0, W, H); }
@@ -261,6 +264,7 @@ const autoChk = chk('Auto brightness', 'Brighten dark places automatically', bri
 const bReset = mk('button', 'tl-small', 'Normal'); bReset.type = 'button'; bReset.onclick = () => { bright.auto = false; autoChk.checked = false; applyBright(1); }; bRow.append(bReset);
 dm.append(mk('div', 'tl-sep'));
 const coverChk = chk('Cover the robot (logo)', 'Hide the robot under the camera with a small Veridian disc', coverOn, setCover);
+const pathChk = chk('Path on the floor (W)', 'The route drawn on the floor: walked part blue, the part ahead lighter', pathOn, setPath);
 dm.append(mk('div', 'tl-sep'));
 const planChk = chk('Floor plan (M)', 'Show or hide the floor plan', st.mapOn, v => { if (v !== st.mapOn) V.toggleMap(); });
 const camChk = chk('Front camera (C)', 'Show or hide the robot front camera', st.camOn, v => { if (v !== st.camOn) V.toggleCam(); });
@@ -287,7 +291,7 @@ $('title').onclick = () => { $('hud').classList.toggle('compact'); if (hooks.res
 if (innerWidth < 900) $('hud').classList.add('compact');
 
 // ---------------- 5. double-click the floor: go there ----------------
-const tov = mk('canvas'); tov.id = 'tlOv'; ($('msOv') || $('ov')).after(tov);
+const tov = mk('canvas'); tov.id = 'tlOv'; $('pano').after(tov);   // under the notes and measurements
 const dirToC = ([lon, lat]) => { const a = lon * D2R, b = lat * D2R; return [Math.cos(b) * Math.sin(a), Math.sin(b), Math.cos(b) * Math.cos(a)]; };
 const c2w = (cam, d) => { const s = Math.sin(cam.K), c = Math.cos(cam.K); return [s * d[0] + c * d[2], -c * d[0] + s * d[2], d[1]]; };
 function floorPoint(x, y, lidar) {   // screen point -> {x, y} on the plan: lidar surface (if asked) or the floor plane
@@ -321,12 +325,56 @@ hooks.panoDoubleTap = (ev, first) => {
   if (!goTo(p, first) && first && first.playing === pv.paused) V.togglePlay();   // the first click toggled play: undo it
   return true;
 };
-// the ring on the floor under the mouse
+// ---------------- the robot's path on the floor of the 360 view ----------------
+// The route drawn on the floor (at the lidar floor height) within 14 m: the part already walked in deeper blue, the
+// part still ahead in light blue. Hidden behind walls (the lidar wall grid along the line of sight on the plan). W or the ☀ menu.
+function lineOfSight(x0, y0, x1, y1) {
+  const walls = NT && NT.wallGrid, occ = V.occRaw; if (!walls && !occ) return true;
+  const g = (x, y) => [Math.floor((x - MP.origin[0]) / MP.res), Math.floor(MP.h - (y - MP.origin[1]) / MP.res)];
+  const L = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(L / (MP.res / 2));
+  for (let k = 1; k < n; k++) {
+    const t = k / n; if (t * L < 0.5 || (1 - t) * L < 0.15) continue;   // not the robot itself, not the floor cell of the point
+    const [X, Y] = g(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t); if (X < 0 || Y < 0 || X >= MP.w || Y >= MP.h) continue;
+    if (walls ? walls[Y * MP.w + X] : occ[Y * MP.w + X] <= 100) return false;
+  }
+  return true;
+}
+function pathPoints() {   // per frame: points of the route near the camera, each with walked / ahead and seen / hidden
+  if (pathCache.frame === st.frame && pathCache.walls === !!(NT && NT.wallGrid)) return pathCache.pts;
+  const i0 = st.frame, cx = fx(i0), cy = fy(i0), pts = [];
+  for (let i = 0; i < N; i += 3) {
+    let x = 0, y = 0, m = 0; for (let j = Math.max(0, i - 9); j <= Math.min(N - 1, i + 9); j++) { x += fx(j); y += fy(j); m++; }   // smoothed: the track wobbles by a few cm
+    x /= m; y /= m; const d = Math.hypot(x - cx, y - cy);
+    pts.push(d < 0.9 || d > 14 ? null : { x, y, d, walked: i <= i0, seen: lineOfSight(cx, cy, x, y) });
+  }
+  pathCache = { frame: i0, walls: !!(NT && NT.wallGrid), pts }; return pts;
+}
+function drawFloorPath(c) {
+  if (!pathOn || !NT || cloudOn()) return;
+  const pts = pathPoints(), z = CAM.floorZ + 0.02, segs = [];
+  for (let k = 1; k < pts.length; k++) {
+    const a = pts[k - 1], b = pts[k]; if (!a || !b || !a.seen || !b.seen) continue;
+    const pa = NT.project([a.x, a.y, z]), pb = NT.project([b.x, b.y, z]); if (!pa || !pb) continue;
+    segs.push({ pa, pb, w: Math.max(2, Math.min(14, 20 / ((a.d + b.d) / 2))), walked: b.walked });
+  }
+  // joined into runs of up to 8 segments of the same kind (one stroke each: no seams), width by distance
+  const runs = [];
+  for (const q of segs) { const r = runs[runs.length - 1]; if (r && r.walked === q.walked && r.n < 8 && r.end[0] === q.pa[0] && r.end[1] === q.pa[1]) { r.pts.push(q.pb); r.w += q.w; r.n++; r.end = q.pb; } else runs.push({ walked: q.walked, pts: [q.pa, q.pb], w: q.w, n: 1, end: q.pb }); }
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  for (const pass of [0, 1]) for (const r of runs) {   // a dark edge first, so the line reads on light floors
+    c.beginPath(); r.pts.forEach((p, k) => k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]));
+    const w = r.w / r.n; c.lineWidth = pass ? w : w + 3; c.strokeStyle = pass ? (r.walked ? '#2f8fe0' : '#9ad6ff') : 'rgba(0,20,40,.3)'; c.stroke();
+  }
+}
+function setPath(on) { pathOn = on; pathChk.checked = on; try { localStorage.setItem(LS_PATH, on ? '1' : '0'); } catch { } drawRing(); }
+
+// the ring on the floor under the mouse (drawn on the same overlay as the path)
 let ring = null, mouse = null;
 function drawRing() {
   const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
   if (tov.width !== Math.round(W * dpr) || tov.height !== Math.round(H * dpr)) { tov.width = Math.round(W * dpr); tov.height = Math.round(H * dpr); }
   const c = tov.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  drawFloorPath(c);
   if (!ring || !NT || busy()) return;
   const pts = []; for (let k = 0; k <= 32; k++) { const a = k / 32 * 2 * Math.PI, q = NT.project([ring.x + 0.28 * Math.cos(a), ring.y + 0.28 * Math.sin(a), CAM.floorZ + 0.01]); if (!q) return; pts.push(q); }
   c.beginPath(); pts.forEach((q, k) => k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath();
@@ -334,7 +382,7 @@ function drawRing() {
   c.lineWidth = 2.5; c.strokeStyle = ring.ok ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.35)'; c.stroke();
 }
 function updateRing() {
-  if (!mouse || busy() || drawingDrag) { if (ring) { ring = null; drawRing(); } return; }
+  if (!mouse || busy() || drawingDrag) { ring = null; drawRing(); return; }
   const p = floorPoint(mouse.x, mouse.y, false);
   ring = p && Math.hypot(p.x - fx(st.frame), p.y - fy(st.frame)) > 1 ? { ...p, ok: nearestFrame(p.x, p.y).frame >= 0 } : null;
   cv.title = ring && ring.ok ? 'Double-click to go here' : '';
@@ -343,7 +391,7 @@ function updateRing() {
 let drawingDrag = false;
 cv.addEventListener('pointermove', ev => { if (ev.pointerType !== 'mouse') return; drawingDrag = !!ev.buttons; mouse = { x: ev.clientX, y: ev.clientY }; updateRing(); });
 cv.addEventListener('pointerleave', () => { mouse = null; updateRing(); });
-const prevDraw = hooks.afterDraw; hooks.afterDraw = () => { if (prevDraw) prevDraw(); if (mouse) updateRing(); else if (ring) { ring = null; drawRing(); } };
+const prevDraw = hooks.afterDraw; hooks.afterDraw = () => { if (prevDraw) prevDraw(); if (mouse) updateRing(); else { ring = null; drawRing(); } };
 addEventListener('resize', drawRing);
 
 // ---------------- 2. floor-plan hover preview ----------------
@@ -392,6 +440,7 @@ hooks.keydown = ev => {
   if (prevKey && prevKey(ev)) return true;
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return false;
   if ((ev.key === 's' || ev.key === 'S') && !busy()) { savePicture(); return true; }
+  if ((ev.key === 'w' || ev.key === 'W') && !busy()) { setPath(!pathOn); toast(pathOn ? 'Path on the floor shown' : 'Path on the floor hidden', 1500); return true; }
   if (ev.key === 'Escape') closeMenus();
   return false;
 };
@@ -400,8 +449,9 @@ const helpRow = (k, t) => { const tr = mk('tr'); tr.append(mk('td', '', k), mk('
 helpRow('double-click', 'go to that spot (floor or a thing in the view): the nearest moment the robot was there, looking the same way');
 helpRow('S', 'save a picture of the view (Share menu: link to this view, full 360 frame, one-page PDF)');
 helpRow('plan', 'wheel or pinch zooms, drag pans, ⤢ enlarges; hover the path for a picture of that spot');
+helpRow('W', 'show / hide the robot\'s path on the floor (walked part blue, the part ahead lighter)');
 helpRow('☀ / ⛶', 'brightness, robot cover, panels on/off / full screen');
 if (touch) { helpRow('tablet', 'one finger turns, two fingers zoom, tap plays / pauses, double-tap goes there'); }
 
-window.__tools = { toast, copyLink, viewHash, viewLink, applyHash, savePicture, save360, printView, printSheet, viewCanvas, planCrop, applyBright, autoBright, meanLuma, setCover, toggleFs, floorPoint, nearestFrame, goTo, hooksPreview: () => hooks.pathPreview, renderPreview, get bright() { return bright; }, get ring() { return ring; } };
+window.__tools = { toast, copyLink, viewHash, viewLink, applyHash, savePicture, save360, printView, printSheet, viewCanvas, planCrop, applyBright, autoBright, meanLuma, setCover, setPath, get pathOn() { return pathOn; }, pathPoints, toggleFs, floorPoint, nearestFrame, goTo, hooksPreview: () => hooks.pathPreview, renderPreview, get bright() { return bright; }, get ring() { return ring; } };
 })();
