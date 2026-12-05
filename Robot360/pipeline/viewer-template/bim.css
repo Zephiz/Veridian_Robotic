@@ -5,7 +5,7 @@
 #bimPov { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 body.bim-split #pano, body.bim-split #ov, body.bim-split #msOv, body.bim-split #bimPov { width: 50%; }
 body.bim-overlay #bimCv, body.bim-overlay #bimOv { left: 0; width: 100%; background: transparent; pointer-events: none; }
-body.bim-cloud #bimCv, body.bim-cloud #bimOv, body.bim-cloud .bim-div, body.bim-cloud .bim-lbl, body.bim-cloud #bimPov { display: none; }
+body.bim-cloud #bimCv, body.bim-cloud #bimOv, body.bim-cloud .bim-div, body.bim-cloud .bim-lbl, body.bim-cloud #bimPov, body.bim-cloud .bim-bar, body.bim-cloud .bim-info { display: none !important; }
 body.bim-split #mapPanel { right: 12px; }
 #bimCloudCv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .bim-div { position: fixed; top: 0; bottom: var(--barH, 76px); left: 50%; width: 2px; margin-left: -1px; background: rgba(255,255,255,.55); z-index: 2; pointer-events: none; }
