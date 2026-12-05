@@ -280,7 +280,9 @@ lands this weekend and the user records on Monday 7 Dec.
 | Day | Work |
 |---|---|
 | Mon 7 | User records run r01 on **level 3** (pose log on). Read-only lidar topic check. Tape measurements. Start **B4 cloud view and I4 measuring** (they need no new data: run 003 and the fixtures are enough). |
-| Tue 8 | User records run r02: **the same level-3 route again, with a few real changes staged** (move a box, add a tagged "defect", open a door). Then, if there's time, map level 2 and record its route (r01 for L2). B1 finished on r01. **B4, I4 and I4b measuring finished and checked against Monday's tape distances**, plus the LAS export. |
+| Tue 8 | User records run r02: **the same level-3 route again, with a few real changes staged** (move a box, add a tagged "defect", open a door). Then level 2: a mapping run with the X5 recording (`sudo drmap mapping -n office-L2`), which is already a full
+capture the pipeline can process, then a route run on level 2 if there's time. Afterwards, switch the active map
+back to level 3 (mapping activates the new map by default). B1 finished on r01. **B4, I4 and I4b measuring finished and checked against Monday's tape distances**, plus the LAS export. |
 | Wed 9 | **Phase C: SDK stitching viability** on the gaming PC (`MediaSDKTest.exe` on run 003 and r01, checked against the Studio export), time-boxed to about half a day. B3 stop stills. |
 | Thu 10 to Sat 12 | I1 site model with floors; I2 compare at stops (testable on L3 r01/r02). Phase C carries on only if Wednesday showed it works and there's room. |
 | Mon 14 | I3 issues across dates; I5 run report; B5 `WORKFLOW.md` and demo script with this section in it. |
@@ -334,9 +336,15 @@ printed issue list. Measuring is not cut.
    robot and runs a process as root. That needs the user's OK before anything is tried.
 3. **Tape or laser measurements** of about five distances in the office (a door width, corridor width, a room length,
    a ceiling height, one long diagonal), written in the session folder. Used for the accuracy check and the demo.
-4. **Runs:** Mon 7 Dec level 3; Tue 8 Dec the **same level-3 route again** with a few real changes staged, then
-   level 2 if time allows (it needs mapping first if it isn't mapped yet); Wed 16 Dec the rehearsal run.
-5. **Question:** is level 2 already mapped, and does one map cover one floor (or is there a multi-floor map)?
+4. **Runs (agreed):** Mon 7 Dec level 3 route; Tue 8 Dec the **same level-3 route again** with a few real changes
+   staged. Then level 2:
+   - map it with the X5 recording, `sudo drmap mapping -n office-L2` (a mapping run writes its own `poses.txt`
+     and cloud, so it's a complete level-2 capture even without a route run, and that's all the level picker needs)
+   - if time allows, set a level-2 route on the controller and record one route run with the pose logger
+   - switch the active map back to level 3 before the next level-3 run, since mapping activates the new map
+   - Wed 16 Dec: the rehearsal run on level 3.
+5. **Question:** does one map cover one floor (or can a map package hold several)? Until we know, level 2 gets
+   its own map.
 6. **Question:** is the office map that's active now the same map as run 003's (3 Dec)? If yes, run 003 can join the
    office site as its baseline; if not, it stays a separate site.
 7. **Question:** which terms JKR use for issue states. The plan keeps today's Open / In progress / Closed and adds
