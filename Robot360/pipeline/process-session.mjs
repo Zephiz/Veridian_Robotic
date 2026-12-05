@@ -34,7 +34,7 @@ const flag = n => argv.includes(n), opt = n => { const i = argv.indexOf(n); retu
 const positional = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--redo');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const mb = b => `${(b / 1e6).toFixed(0)} MB`, gb = b => `${(b / 1e9).toFixed(2)} GB`;
-const fmtT = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+const fmtT = s => s < 0 ? `-${fmtT(-s)}` : `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 // Slow outputs are made in a temp folder on this PC and moved into place when ffmpeg finishes. So a run that stops
 // halfway never leaves a broken video where a working one was, and Google Drive never uploads a half-written file.
 const PART_DIR = join(os.tmpdir(), 'robot360_part');

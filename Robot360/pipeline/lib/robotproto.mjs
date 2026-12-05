@@ -86,6 +86,7 @@ export class RobotClient {
       this.sock.on('error', e => { this.error = e; });
       await new Promise((res, rej) => { this.sock.once('error', rej); this.sock.bind(0, () => { this.sock.off('error', rej); res(); }); });
     } else {
+      this.closed = false;
       this.sock = net.createConnection({ host: this.host, port: this.port });
       this.sock.setNoDelay(true);
       this.sock.on('data', onData);

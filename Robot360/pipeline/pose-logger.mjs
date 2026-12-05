@@ -156,6 +156,7 @@ async function main() {
   };
   while (!stopping && nowS() < until) {
     const due = tStart + k / RATE, wait = (due - nowS()) * 1000;
+    if (wait < -2000 / RATE) { k = Math.ceil((nowS() - tStart) * RATE); continue; }   // fell behind (reconnecting): skip, don't burst
     if (wait > 0) await sleep(wait);
     poll();                                    // not awaited: a slow reply never delays the next request
     if (!flag('--no-nav') && k % RATE === Math.floor(RATE / 2)) pollNav();

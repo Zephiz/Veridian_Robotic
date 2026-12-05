@@ -45,7 +45,7 @@ export function findEvents(rows, heading, keyframes, fps, kind = 'Mapping') {
     if (dh >= 45 && dp < 0.6) hits.push(i);
   }
   const turns = []; for (const i of hits) { const last = turns.at(-1); if (last && i <= last.b + w) last.b = i; else turns.push({ a: i, b: i }); }
-  const t0 = keyframes[0].t, t1 = keyframes.at(-1).t, span = t1 - t0;
+  const t0 = Math.max(0, keyframes[0].t), t1 = Math.min((N - 1) / fps, keyframes.at(-1).t), span = t1 - t0;   // a pose log can start before the video
   const ev = [{ t: +t0.toFixed(2), label: `${kind} starts` }];
   turns.forEach((s, j) => {
     const t = (s.a + w / 2) / fps; let label = 'Turn on the spot';
