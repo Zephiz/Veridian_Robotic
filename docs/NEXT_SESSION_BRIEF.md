@@ -23,9 +23,15 @@ The robot's two vendor guides are already in the repo as Markdown (section 3).
    - `Robot360/README.txt`, `Robot360/CHECKLIST.txt` (field routine), `Robot360/PROGRESS.txt`,
      `Robot360/pipeline/README.txt`
    - The code: `Robot360/pipeline/process-session.mjs` (11 steps), `lib/*.mjs`, `viewer-template/`.
-   - `docs/vendor/LYNX_M20_Pro_Software_User_Guide_V1.0.2.md` and
-     `docs/vendor/LYNX_M20_Software_Development_Guide_V1.3.1.md` (converted from the vendor's DingTalk pages
-     on 5 Dec; figures were not kept).
+   - `docs/vendor/`: the robot's vendor guides, converted on 5 Dec from the vendor's DingTalk pages (most
+     figures were not kept):
+     - `LYNX_M20_Pro_Software_User_Guide_V1.0.2.md`
+     - `LYNX_M20_Software_Development_Guide_V1.3.1.md`
+     - `LYNX_M20_Hardware_Parameters.md`
+     - `LYNX_M20_Software_Update_History.md`
+     - `figures/m20pro_rear_interfaces.jpg`
+
+     The original saved pages, with figures, are on the gaming PC in `Desktop\Lynx M20 Docs\`.
 2. Machines (Windows 11, both have Node and ffmpeg via winget):
    - Laptop `laptop-ndv2kjcb`, user `User`: clone at `C:\Users\User\Desktop\Veridian_Robotic`.
      Its GPU crashes on 8K exports.
@@ -102,7 +108,18 @@ processing input"). It also happened on 4 Dec.
   - **NOS** navigation host: `10.21.31.106`; mapping, localisation, navigation; ROS 2 Foxy
   - **GOS** general host: `10.21.31.104`; *for user applications*
   - Robot services also answer at `10.21.31.103`
-- Wi-Fi: `CA9B_NO.xxx_5G`. SSH `user@10.21.31.106` (NOS) and `user@10.21.31.104` (GOS).
+- Wi-Fi: `CA9B_NO.xxx_5G`; the Wi-Fi subnet is `10.21.41.0/24`. SSH `user@10.21.31.106` (NOS) and
+  `user@10.21.31.104` (GOS).
+- **Rear interface panel (M20 Pro):**
+  - Port ① **USB 3.0 Type-C**: a usable USB host for the X5. Its output is limited to 5 V 1.4 A, so the X5
+    still runs on its own battery.
+  - 4 × 24 V 3 A + Ethernet, 1 × Ethernet, 1 × 72 V 5 A (360 W total external power).
+  - The user guide's network diagram appears to wire the USB 3.0 port to the **GOS**; confirm with `lsusb`
+    on the GOS when the X5 is plugged in.
+  - The panel is an aviation-plug panel at the back. Official cables are needed, and there's an external-power
+    switch under the cover.
+- **Sleep mode** (firmware ≥1.1.2): the robot lies down after a period with no messages. Keep this in mind
+  for long idle periods; the protocol has a heartbeat (1.2.1) and sleep settings (1.2.9).
 - **Mapping** on NOS:
   - `sudo drmap mapping [-n name] [-s no RViz] [-b don't activate]`, then `sudo drmap stop_mapping`
   - Maps are in `/var/opt/robot/data/maps/<name>-<date>-<time>/`, with an `active` symlink
@@ -267,24 +284,29 @@ usage runs low. **Phases A–D are aimed at the 17 Dec demo.**
 - Group sessions by site and map. Show the same stop from two runs side by side, with a linked view direction.
 - Report the pose difference per stop.
 
-## 7. Questions still open (ask in phase A)
+## 7. Answers so far, and what's still open
 
-1. **Where would the X5 plug in over USB during a run?**
-   - Is there a free USB port on the GOS (`10.21.31.104`) that reaches the mast?
-   - What OS and CPU does the GOS run (`uname -a`, `lsb_release -a`)?
-   - Until that's settled, the X5 is started by hand and the card is copied afterwards.
-2. Does the field laptop join the robot Wi-Fi during runs? Is an SSH key to the NOS (`10.21.31.106`) OK to
-   set up?
-3. Demo venue for 17 Dec, and when it can be mapped.
-4. Does the in-house point-cloud checker or exporter (PCD → LAS/E57) mentioned in the deck exist in code
-   somewhere?
+**Answered by the user (5 Dec):**
 
-Already answered:
+- **X5 over USB:** the robot has a rear USB-C port (section 3), which can come later. For now the X5 is
+  started by hand and its card is copied afterwards. To do it later: check the GOS OS and CPU
+  (`uname -a`, `lsb_release -a`); the CameraSDK needs the Linux aarch64 or x86-64 build, a separate download.
+- **Field laptop:** on the robot's Wi-Fi during runs, switching between the robot Wi-Fi and a hotspot or
+  internet. So `start`/`stop` must work **with no internet**. Google Drive uploads catch up by themselves when
+  the laptop is back online. Don't need internet and the robot at the same time.
+- **SSH key:** the user didn't know the term. Explain it simply ("lets the script pull the map from the robot
+  without typing the password each time") and set it up with them: `ssh-keygen`, then append the public key
+  to `~/.ssh/authorized_keys` on the NOS, using the vendor's default password once.
+- **Demo venue:** not known yet; JKR will say later. When it can be mapped is also unknown. So the demo plan
+  must include "map the venue" as an early step on the day or the day before, with run 003 as the backup
+  dataset.
+- **Point-cloud checker** (the "in-house checker tool" in the deck): it exists as a quick tool. **Ask the user
+  for it** and bring it into the repo (for example `tools/pointcloud-check/`), so `robot360` can offer the PCD
+  check and LAS/E57 export for the demo's "data outputs" part.
+- SDK location: section 1. GPU: RTX 4070 SUPER. Video is the main capture; stop stills come from the video
+  (section 5).
 
-- SDK location: section 1.
-- GPU: RTX 4070 SUPER.
-- Video is the main capture; the brief decides on stills from the video (section 5).
-- The robot guides are in `docs/vendor/`.
+**Still open:** none blocking phases A–D.
 
 ## 8. Working style the user expects
 
