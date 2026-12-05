@@ -30,6 +30,14 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 
 ## Log
 
+- 2026-12-05 (cloud): Point-cloud view and measuring built (plan items B4, I4, I4b), not yet tried on the gaming PC.
+  Viewer: P = point cloud (path, robot, notes; click the path to jump; K = ceiling / all / 1.0-1.5 m slice), D = measure
+  two points in the 360 view or the cloud, ±cm shown, saved to `viewer\data\measurements.json` (own file, not notes, so
+  it stays clear of the site-issues work). Pipeline writes `viewer\data\cloud_full.las` (every map point, read back);
+  `robot360 las <pcd|map|session>` does the same for any map. Run 003 fixtures: LAS matches the PCD to 0.05 mm (laspy);
+  browser check `test\measure-check.cjs` passes (corridor 7.17 m ±3 cm, floor-ceiling 2.72 m vs map 2.71 m). Next:
+  `--redo cloud` on run 003 on the gaming PC, then tape-check five distances on Monday.
+
 - 2026-12-05 (cloud): Phase B item 1 built, not yet tried on the robot: pose logger `robot360 log` (`Robot360\Pose Logger.cmd`,
   `Robot Check.cmd`), read-only 1007/2 at 10 Hz into `<session>\robot\pose_log.jsonl`; `process` uses it instead of
   the map's poses.txt. Tested on run 003 fixtures with a stand-in log (sync within 1 ms, camera 1.21 m / -84.38 deg as

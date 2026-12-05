@@ -3,6 +3,7 @@
 // - /still?f=<frame> returns that frame of the full-size export as a JPEG (used when the viewer is paused);
 //   which export is named in data/viewer.json (written by the Robot360 pipeline)
 // - /api/notes, /api/snapshot/<id>.jpg store the viewer's notes in data/annotations.json and data/snapshots/
+// - /api/measurements stores the viewer's measurements in data/measurements.json
 // - in the template folder (pipeline\viewer-template, which has no data of its own) it previews a recorded session:
 //   the page, script and styles come from the template, data\ and media\ from the session's viewer. So a change to the
 //   template can be tried on real data before the next "Process Session". The session is the first recording in the
@@ -43,7 +44,7 @@ const CACHE = join(os.tmpdir(), 'robot360_stills', createHash('sha1').update(`${
 mkdirSync(CACHE, { recursive: true });
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.las': 'application/vnd.las' };
 
 function sendFile(req, res, file, type) {
   let size; try { size = statSync(file).size; } catch { res.writeHead(404); return res.end('not found'); }
@@ -112,6 +113,17 @@ async function notesApi(req, res, url) {
       if (existsSync(NOTES)) writeFileSync(NOTES.replace(/\.json$/, '.bak.json'), readFileSync(NOTES));   // keep the previous version
       const tmp = NOTES + '.tmp'; writeFileSync(tmp, JSON.stringify(data, null, 1)); renameSync(tmp, NOTES);
       return json(res, 200, { ok: true, count: data.items.length });
+    }
+    if (url.pathname === '/api/measurements') {   // same file handling as the notes: previous version kept as .bak.json
+      const F = join(NOTES_DIR, 'measurements.json');
+      if (req.method === 'GET') return existsSync(F) ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }), createReadStream(F).pipe(res)) : json(res, 200, { version: 1, items: [] });
+      if (req.method === 'PUT') {
+        const data = JSON.parse((await readBody(req, 5e6)).toString('utf8'));
+        if (!data || !Array.isArray(data.items)) return json(res, 400, { error: 'expected {items: [...]}' });
+        if (existsSync(F)) writeFileSync(F.replace(/\.json$/, '.bak.json'), readFileSync(F));
+        const tmp = F + '.tmp'; writeFileSync(tmp, JSON.stringify(data, null, 1)); renameSync(tmp, F);
+        return json(res, 200, { ok: true, count: data.items.length });
+      }
     }
     const m = /^\/api\/snapshot\/([A-Za-z0-9_-]{1,64})\.jpg$/.exec(url.pathname);
     if (m && req.method === 'PUT') { const body = await readBody(req, 8e6); writeFileSync(join(SNAPS, m[1] + '.jpg'), body); return json(res, 200, { ok: true }); }
