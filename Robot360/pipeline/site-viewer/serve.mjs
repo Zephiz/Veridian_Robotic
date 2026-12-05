@@ -1,6 +1,6 @@
 // Site viewer: every run of a site, by floor and start time, compared at its stops, with issues that persist
 // across runs and a printable report per run (docs/INSPECTION_VIEWER_PLAN.md).
-//   robot360 view --site <site> [--port N] [--open] [--no-build]
+//   robot360 view --site <site> [--port N] [--open] [--no-build] [--lan (tablets on this network can open it too)]
 // Serves on http://127.0.0.1:8370 (or the next free port):
 //   /                       site page (site.html)            /compare.html  split view / reveal at a stop
 //   /run/<run>/             that run's 360 viewer (the viewer template, with the session's data and media; its notes
@@ -25,6 +25,7 @@ const sites = listSites(SESSIONS, SITES);
 const SITE = arg('--site') || process.env.ROBOT360_SITE || (sites.length === 1 ? sites[0] : null);
 if (!SITE) { console.log(sites.length ? `Which site? robot360 view --site <name>   (${sites.join(', ')})` : 'No sites yet. Add "site": "<name>" to the session.json of processed runs, then robot360 view --site <name>.'); process.exit(1); }
 const SDIR = join(SITES, SITE), PORT = Number(arg('--port') || process.env.PORT || 8370);
+const HOST = process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1';
 
 // ---------------------------------------------------------------- state
 let site = null, runs = new Map();   // run id -> { R, dir, viewer, T, src }
@@ -188,6 +189,19 @@ async function runRoute(req, res, url, id, rest) {
       writeJsonAtomic(F, data, { backup: true }); return json(res, 200, { ok: true, count: data.items.length });
     }
   }
+  if (rest === 'api/rooms') {   // named rooms are per floor, shared by every run on it (site.json)
+    const F = site.floors.find(f => f.id === r.R.floor); if (!F) return json(res, 404, { error: 'no floor' });
+    if (req.method === 'GET') return json(res, 200, { version: 1, floor: F.id, items: F.rooms || [] });
+    if (req.method === 'PUT') {
+      const data = await bodyJson(req); if (!data || !Array.isArray(data.items)) return json(res, 400, { error: 'expected {items: [...]}' });
+      F.rooms = data.items.filter(q => q && q.id && Array.isArray(q.pts) && q.pts.length >= 3).map(q => ({ id: String(q.id).slice(0, 32), name: String(q.name || '').trim().slice(0, 60), pts: q.pts.map(p => [+p[0], +p[1]]) }));
+      saveSite(); return json(res, 200, { ok: true, count: F.rooms.length });
+    }
+  }
+  if (rest === 'thumb') {   // floor-plan hover preview for runs processed before data/thumbs existed: one frame per second
+    const s = Math.max(0, Math.floor(+url.searchParams.get('s') || 0)), f = Math.min(r.T.frames - 1, Math.round(s * r.T.fps));
+    try { return sendFile(req, res, await extract(id, f, 768), 'image/jpeg'); } catch (e) { res.writeHead(500); return res.end(String(e.message)); }
+  }
   let m = /^api\/snapshot\/([A-Za-z0-9_-]{1,64})\.jpg$/.exec(rest);
   if (m && req.method === 'PUT') { writeFileSync(join(SNAPS, m[1] + '.jpg'), await readBody(req, 8e6)); return json(res, 200, { ok: true }); }
   if (m && req.method === 'DELETE') { try { unlinkSync(join(SNAPS, m[1] + '.jpg')); } catch { } return json(res, 200, { ok: true }); }
@@ -231,13 +245,14 @@ server.on('error', async err => {
   let same = false; try { const r = await fetch(u + 'viewer/id'); same = r.ok && (await r.json()).root === SDIR; } catch { }
   if (same) { console.log(`This site is already open at ${u}`); openUrl(u); setTimeout(() => process.exit(0), 1500); return; }
   if (port >= PORT + 9) { console.log(`Ports ${PORT}-${port} are all in use.`); process.exit(1); }
-  port++; server.listen(port, '127.0.0.1');
+  port++; server.listen(port, HOST);
 });
 server.on('listening', () => {
   const u = `http://127.0.0.1:${port}/`;
   console.log(`${site.name}: ${u}`);
+  if (HOST !== '127.0.0.1') console.log(`  on a tablet on the same network: ${Object.values(os.networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => `http://${a.address}:${port}/`).join('  or  ') || '(no network address found)'}`);
   console.log(`  ${site.runs.length} runs on ${site.floors.length} floor(s); data ${SDIR}`);
   console.log('Close this window to stop the viewer.');
   openUrl(u);
 });
-server.listen(port, '127.0.0.1');
+server.listen(port, HOST);

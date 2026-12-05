@@ -9,6 +9,10 @@ issues across runs, run report, measuring) are not repeated here.
 
 ## Quality-of-life shortlist (no new recordings needed)
 
+Status 5 Dec 2026: items 1 to 10 are built (viewer-template tools.js, rooms.js, notes.js; browser check
+`test/viewer-browser.mjs`), plus a two-row control bar that folds to the timeline and a seek preview on timeline
+hover. Left for later: floor chevrons (item 5), drawing an existing room's corners again (delete and redraw for now).
+
 Ranked; effort in the inspection plan's units. Monday set if time is short: 1 to 5 plus 9 (JKR will use tablets on site,
 the user confirmed 5 Dec).
 

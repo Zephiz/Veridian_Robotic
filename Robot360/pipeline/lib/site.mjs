@@ -117,7 +117,7 @@ export function buildSite(siteId, { sessionsDir, sitesDir, log = console.log } =
     let F = site.floors.find(f => f.id === r.floor);
     if (!F) {
       const o = oldFloor(r.floor) || {};
-      F = { id: r.floor, name: o.name || floorName(r.floor), map: r.map, planRun: r.id, plan: { ...r.T.map, png: `run/${r.id}/${r.T.map.png}` }, routes: [] };
+      F = { id: r.floor, name: o.name || floorName(r.floor), map: r.map, planRun: r.id, plan: { ...r.T.map, png: `run/${r.id}/${r.T.map.png}` }, routes: [], rooms: o.rooms || [] };   // rooms: named areas drawn in the viewer
       F._old = o; site.floors.push(F);
     }
     if (F.map && r.map && F.map !== r.map) { site.skipped.push({ id: r.id, reason: `ran on map ${r.map}, but floor ${F.id} uses ${F.map}; runs on different maps need aligning first` }); r.skip = true; continue; }

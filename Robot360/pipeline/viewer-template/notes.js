@@ -40,7 +40,12 @@ let drawing = null;                          // { frame, dirs: [[lon, lat]...], 
 let card = null;                             // { note, edit, isNew, confirmDelete }
 let hoverId = null, selectedId = null, highlightId = null;
 let shown = [], mapPins = [], tlMarks = [];
-const filter = { q: '', status: '' };
+const filter = { q: '', status: '', category: '', sev: 0, room: '', sort: 'time' };
+const roomOf = n => { const R = window.__rooms; if (!R) return null; const p = n.anchor === 'world' && n.world ? { x: n.world.c[0], y: n.world.c[1] } : n.robot; return p ? R.at(p.x, p.y) : null; };
+const roomName = n => { const r = roomOf(n); return r ? r.name || '(no name)' : ''; };
+const today = () => { const d = new Date(), p = v => String(v).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+const overdue = n => n.due && n.status !== 'Closed' && n.due < today();
+const fmtDue = iso => { const d = new Date(iso + 'T00:00:00'); return isNaN(d) ? iso : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
 const catOf = name => doc.categories.find(c => c.name === name) || { name, color: '#cfd6e2' };
 
 // ---------------- lidar cloud (Int16 centimetres x, y, z in the map frame) ----------------
@@ -426,7 +431,7 @@ async function finishDrawing() {
     id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     num: doc.items.reduce((m, x) => Math.max(m, x.num || 0), 0) + 1,
     category: (doc.categories.some(c => c.name === localStorage.getItem(LS_CAT)) && localStorage.getItem(LS_CAT)) || 'Observation',
-    status: 'Open', severity: 2, notes: '', author: '',   // typed by the person every time, never filled in
+    status: 'Open', severity: 2, notes: '', author: '', assignee: '', due: '',   // names typed by the person every time, never filled in
     created: nowIso(), updated: nowIso(),
     frame, t: r3(frame / FPS),
     view: { lon: vlon, pitch: clamp(vlat, -60, 60), fov: r3(st.fov) },
@@ -538,14 +543,19 @@ function buildCard() {
   const ta = mk('textarea'); ta.rows = 2; ta.placeholder = 'What is it? What should be done?'; ta.value = n.notes || ''; ta.oninput = () => { n.notes = ta.value; };
   cardEl.append(ta);
   lab('Noted by');
-  const au = mk('input'); au.type = 'text'; au.placeholder = 'Name (optional)'; au.value = n.author || ''; au.oninput = () => { n.author = au.value.trim(); };
+  const au = mk('input', 'nc-author'); au.type = 'text'; au.placeholder = 'Name (optional)'; au.value = n.author || ''; au.oninput = () => { n.author = au.value.trim(); };
   cardEl.append(au);
+  // who should act on it and by when: typed, never filled in (fields as they are until JKR comment)
+  const row2 = mk('div', 'nc-two'), c1 = mk('div'), c2 = mk('div');
+  const as = mk('input', 'nc-assignee'); as.type = 'text'; as.placeholder = 'Name (optional)'; as.value = n.assignee || ''; as.oninput = () => { n.assignee = as.value.trim(); };
+  const du = mk('input'); du.type = 'date'; du.value = n.due || ''; du.oninput = () => { n.due = du.value; };
+  c1.append(mk('div', 'nc-lab', 'Assigned to'), as); c2.append(mk('div', 'nc-lab', 'Due date'), du); row2.append(c1, c2); cardEl.append(row2);
   const meta = mk('div', 'nc-meta');
   const where = n.anchor === 'world' && n.world
     ? `📍 Pinned to the building: ${surfaceText(n)}, ${n.world.dist.toFixed(1)} m away. Stays on it as the robot moves; hidden behind walls.`
     : `🕑 Pinned to this moment only (no lidar surface in that direction), so it shows around ${fmt(n.t)}.`;
   meta.append(mk('div', '', where));
-  meta.append(mk('div', '', `Robot at x ${n.robot.x.toFixed(2)}, y ${n.robot.y.toFixed(2)} m · mapping ${(n.t + T.robotOffset).toFixed(1)} s`));
+  meta.append(mk('div', '', `Robot at x ${n.robot.x.toFixed(2)}, y ${n.robot.y.toFixed(2)} m · mapping ${(n.t + T.robotOffset).toFixed(1)} s${roomName(n) ? ' · room: ' + roomName(n) : ''}`));
   meta.append(mk('div', '', isNew ? 'New note - not saved yet' : `Created ${fmtDate(n.created)}${n.updated && n.updated !== n.created ? ' · edited ' + fmtDate(n.updated) : ''}`));
   cardEl.append(meta);
   const btns = mk('div', 'nc-btns');
@@ -573,7 +583,7 @@ function placeCard() {
   let x, y;
   if (s) { const b = { ...s.g.box }, L = s.g.label; if (L) { b.x0 = Math.min(b.x0, L.x); b.x1 = Math.max(b.x1, L.x + L.w); b.y0 = Math.min(b.y0, L.y); } x = b.x1 + 22; if (x + cw > W - 12) x = b.x0 - 22 - cw; if (x < minX) x = W - cw - 330; y = (b.y0 + b.y1) / 2 - ch / 2; }
   else { x = W / 2 + 60; y = 90; }
-  cardEl.style.left = clamp(x, minX, W - cw - 12) + 'px'; cardEl.style.top = clamp(y, 12, H - 76 - ch - 8) + 'px';
+  cardEl.style.left = clamp(x, minX, W - cw - 12) + 'px'; cardEl.style.top = clamp(y, 12, H - V.barH() - ch + 2) + 'px';
 }
 
 // ---------------- jump to a note ----------------
@@ -590,8 +600,9 @@ const panel = mk('div', 'panel hidden'); panel.id = 'notesPanel';
 panel.innerHTML = `<div class="hdr"><span>Notes <span class="hint" id="npCount"></span></span><button class="np-x" id="npClose" title="Hide (L)">×</button></div>
 <div class="np-row"><input id="npSearch" type="text" placeholder="Search notes"></div>
 <div class="np-row np-filters" id="npFilters"></div>
+<div class="np-row np-sel"><select id="npCat" title="Category"></select><select id="npSev" title="Severity"></select><select id="npRoom" title="Room"></select><select id="npSort" title="Order"></select></div>
 <div id="npList"></div>
-<div class="np-foot"><label class="np-chk"><input type="checkbox" id="npShow"> Show notes on the view</label><button id="npCsv" title="Download all notes as a spreadsheet (CSV)">Export CSV</button></div>
+<div class="np-foot"><label class="np-chk"><input type="checkbox" id="npShow"> Show on view</label><button id="npPrint" title="Printable report of the notes listed (with the filters above): print or save as PDF">Print</button><button id="npCsv" title="Download all notes as a spreadsheet (CSV)">CSV</button></div>
 <div class="np-store" id="npStore"></div>`;
 document.body.insertBefore(panel, cardEl);
 panel.addEventListener('keydown', ev => ev.stopPropagation());
@@ -601,12 +612,37 @@ $('npSearch').oninput = e => { filter.q = e.target.value.trim(); refreshList(); 
 $('npShow').checked = showOnView;
 $('npShow').onchange = e => { showOnView = e.target.checked; localStorage.setItem(LS_SHOW, showOnView ? '1' : '0'); refreshAll(); };
 $('npCsv').onclick = exportCsv;
+$('npPrint').onclick = printReport;
+const opt = (sel, v, t) => { const o = mk('option', '', t); o.value = v; sel.append(o); };
+for (const [v, t] of [['time', 'By time'], ['num', 'By number'], ['sev', 'Most severe'], ['due', 'By due date'], ['updated', 'Last changed']]) opt($('npSort'), v, t);
+$('npCat').onchange = e => { filter.category = e.target.value; refreshList(); };
+$('npSev').onchange = e => { filter.sev = +e.target.value; refreshList(); };
+$('npRoom').onchange = e => { filter.room = e.target.value; refreshList(); };
+$('npSort').onchange = e => { filter.sort = e.target.value; refreshList(); };
+function fillSelects() {   // category and room lists follow the notes and rooms there are
+  const keep = (sel, items, all, cur) => { sel.innerHTML = ''; opt(sel, '', all); for (const [v, t] of items) opt(sel, v, t); sel.value = items.some(([v]) => v === cur) ? cur : ''; return sel.value; };
+  const cats = [...new Set(doc.items.map(n => n.category))].sort();
+  filter.category = keep($('npCat'), cats.map(c => [c, `${c} (${doc.items.filter(n => n.category === c).length})`]), 'All categories', filter.category);
+  keep($('npSev'), SEV.map((s, k) => [String(k + 1), `${k + 1} ${s}${k < 4 ? ' or worse' : ''}`]), 'Any severity', String(filter.sev || '')); filter.sev = +$('npSev').value || 0;
+  const rooms = window.__rooms ? window.__rooms.doc.items.map(r => r.name || '(no name)') : [];
+  $('npRoom').classList.toggle('hidden', !rooms.length);
+  filter.room = keep($('npRoom'), [...new Set(rooms)].sort().map(r => [r, r]).concat(rooms.length ? [['-', 'No room']] : []), 'All rooms', filter.room);
+}
+function listedItems() {   // the list with its filters, in its order (also what Print prints)
+  const q = filter.q.toLowerCase(), SORT = {
+    time: (a, b) => a.t - b.t || a.num - b.num, num: (a, b) => a.num - b.num, sev: (a, b) => b.severity - a.severity || a.num - b.num,
+    due: (a, b) => (a.due || '9999') .localeCompare(b.due || '9999') || a.num - b.num, updated: (a, b) => String(b.updated).localeCompare(String(a.updated)),
+  };
+  return doc.items.filter(n => (!filter.status || n.status === filter.status) && (!filter.category || n.category === filter.category) && (!filter.sev || n.severity >= filter.sev)
+    && (!filter.room || (filter.room === '-' ? !roomOf(n) : roomName(n) === filter.room))
+    && (!q || `#${n.num} ${n.category} ${n.notes} ${n.author} ${n.assignee || ''} ${n.status} ${roomName(n)}`.toLowerCase().includes(q))).sort(SORT[filter.sort] || SORT.time);
+}
 const chips = ['', ...STATUSES].map(s => { const b = mk('button', 'np-chip'); b.type = 'button'; b.onclick = () => { filter.status = s; refreshList(); }; $('npFilters').append(b); return { s, b }; });
 function placeList() {
   const top = $('hud').getBoundingClientRect().bottom + 10, cam = $('camPanel');
-  let bottom = 76;
+  let bottom = V.barH();
   if (!cam.classList.contains('hidden')) bottom = innerHeight - cam.getBoundingClientRect().top + 10;
-  if (innerHeight - top - bottom < 200) bottom = 76;   // not enough room: cover the front-camera panel
+  if (innerHeight - top - bottom < 200) bottom = V.barH();   // not enough room: cover the front-camera panel
   panel.style.top = top + 'px'; panel.style.bottom = bottom + 'px';
 }
 function toggleList(on) {
@@ -634,6 +670,9 @@ function itemEl(n) {
   l3.append(time, stc);
   if (n.anchor !== 'world') l3.append(mk('span', 'np-moment', 'this moment only'));
   if (n.author) l3.append(mk('span', 'np-by', n.author));
+  if (n.assignee) l3.append(mk('span', 'np-by', '→ ' + n.assignee));
+  if (n.due) { const d = mk('span', 'np-due' + (overdue(n) ? ' late' : ''), (overdue(n) ? 'overdue ' : 'due ') + fmtDue(n.due)); l3.append(d); }
+  const rn = roomName(n); if (rn) l3.append(mk('span', 'np-room', rn));
   body.append(l1, l2, l3); it.append(th, body);
   it.onclick = () => jumpTo(n, true);
   return it;
@@ -645,9 +684,8 @@ function refreshList() {
   const open = doc.items.filter(n => n.status !== 'Closed').length;
   $('npCount').textContent = cnt ? `· ${cnt}, ${open} not closed` : '';
   for (const { s, b } of chips) { const k = s ? doc.items.filter(n => n.status === s).length : cnt; b.textContent = `${s || 'All'} ${k}`; b.classList.toggle('on', filter.status === s); }
-  const q = filter.q.toLowerCase();
-  const items = doc.items.filter(n => (!filter.status || n.status === filter.status) && (!q || `#${n.num} ${n.category} ${n.notes} ${n.author} ${n.status}`.toLowerCase().includes(q)))
-    .sort((a, b) => a.t - b.t || a.num - b.num);
+  fillSelects();
+  const items = listedItems();
   npList.innerHTML = '';
   if (!items.length) npList.append(mk('div', 'np-empty', cnt ? 'No notes match.' : 'No notes yet. Press N (or ＋ Note), then click around something on the view.'));
   for (const n of items) npList.append(itemEl(n));
@@ -682,7 +720,7 @@ function pinAt(ev) {
   return best;
 }
 const tipText = n => `#${n.num} ${n.category} · ${n.status} · ${fmt(n.t)}${n.notes ? ' · ' + n.notes.split('\n')[0].slice(0, 50) : ''}`;
-hooks.mapTip = ev => { const p = pinAt(ev); return p ? tipText(p.n) + ' (click to jump)' : null; };
+hooks.mapTip = ev => { const p = pinAt(ev); return p ? { text: tipText(p.n) + ' (click to jump)', img: thumbSrc(p.n) } : null; };
 hooks.mapClick = ev => {
   if (drawing && drawing.dirs.length) { toast('Finish the note first (Enter or double-click), or press Esc to cancel'); return true; }
   const p = pinAt(ev); if (!p) { if (drawing) endDrawing(); return false; }
@@ -704,7 +742,7 @@ function markAt(ev) {
   let best = null, bd = 6; for (const m of tlMarks) { const d = Math.abs(m.X - ev.offsetX); if (d < bd) { bd = d; best = m; } }
   return best;
 }
-hooks.timelineTip = ev => { const m = markAt(ev); return m ? tipText(m.n) : null; };
+hooks.timelineTip = ev => { const m = markAt(ev); return m ? { time: `#${m.n.num} ${m.n.category} · ${fmt(m.n.t)}`, sub: `${m.n.status}${m.n.notes ? ' · ' + m.n.notes.split('\n')[0].slice(0, 50) : ''}`, img: thumbSrc(m.n) } : null; };
 hooks.timelineDown = ev => {
   if (drawing && drawing.dirs.length) { toast('Finish the note first (Enter or double-click), or press Esc to cancel'); return true; }
   if (drawing) endDrawing();
@@ -787,16 +825,40 @@ async function takeSnapshot(n) {
   } catch (e) { highlightId = null; console.warn('snapshot failed', e); }
 }
 
+// ---------------- printable report (the list as filtered) ----------------
+async function printReport() {
+  const TL = window.__tools; if (!TL) return;
+  const items = listedItems(), parts = [];
+  if (filter.status) parts.push(filter.status); if (filter.category) parts.push(filter.category); if (filter.sev) parts.push(`severity ${filter.sev}+`);
+  if (filter.room) parts.push(filter.room === '-' ? 'no room' : filter.room); if (filter.q) parts.push(`"${filter.q}"`);
+  const head = mk('div', 'ps-head'); head.append(mk('div', 'ps-title', `Notes · ${T.title}`), mk('div', 'ps-sub', `${items.length} of ${doc.items.length} notes${parts.length ? ' · ' + parts.join(', ') : ''} · printed ${fmtDate(nowIso())}`));
+  const t = mk('table'), tr = mk('tr'); for (const h of ['Picture', '#', 'Note', 'Status', 'People', 'Where']) tr.append(mk('th', '', h)); t.append(tr);
+  for (const n of items) {
+    const r = mk('tr'), pic = mk('td');
+    if (thumbSrc(n)) { const im = mk('img', 'ps-thumb'); im.src = thumbSrc(n); pic.append(im); }
+    const note = mk('td'); note.append(mk('b', '', `${n.category} · ${n.severity} ${SEV[n.severity - 1]}`), mk('div', '', n.notes || '(no description)'));
+    const stc = mk('td'); stc.append(mk('div', '', n.status));
+    if (n.due) stc.append(mk('div', overdue(n) ? 'ps-late' : '', `${overdue(n) ? 'Overdue' : 'Due'} ${fmtDue(n.due)}`));
+    const ppl = mk('td'); if (n.author) ppl.append(mk('div', '', 'Noted by ' + n.author)); if (n.assignee) ppl.append(mk('div', '', 'Assigned to ' + n.assignee));
+    ppl.append(mk('div', 'ps-dim', fmtDate(n.created)));
+    const wh = mk('td'); if (roomName(n)) wh.append(mk('div', '', roomName(n)));
+    wh.append(mk('div', '', `Video ${fmt(n.t)}`), mk('div', 'ps-dim', n.anchor === 'world' && n.world ? `${surfaceText(n)}, x ${n.world.c[0].toFixed(1)} y ${n.world.c[1].toFixed(1)} m` : 'this moment only'));
+    const a = mk('a', 'ps-dim', 'open'); a.href = `${location.origin}${location.pathname}#note=${n.num}`; wh.append(a);
+    r.append(pic, mk('td', '', '#' + n.num), note, stc, ppl, wh); t.append(r);
+  }
+  await TL.printSheet([head, items.length ? t : mk('div', 'ps-dim', 'No notes match the filters.'), mk('div', 'ps-foot', 'Veridian Robotics · Robot360 · names are as typed by the people who made or changed each note')]);
+}
+
 // ---------------- CSV export ----------------
 const localTime = iso => { const d = new Date(iso); if (isNaN(d)) return iso || ''; const p = v => String(v).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 function exportCsv() {
   const cell = (v, text) => { let s = v === null || v === undefined ? '' : String(v); if (text && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const head = ['number', 'category', 'status', 'severity', 'severity_label', 'notes', 'noted_by', 'created', 'updated', 'video_time', 'video_seconds', 'frame',
+  const head = ['number', 'category', 'status', 'severity', 'severity_label', 'notes', 'noted_by', 'assigned_to', 'due', 'room', 'created', 'updated', 'video_time', 'video_seconds', 'frame',
     'mapping_seconds', 'pinned_to', 'surface', 'x_m', 'y_m', 'z_m', 'robot_x_m', 'robot_y_m', 'robot_heading_deg', 'picture', 'open_link'];
   const rows = [head.join(',')];
   for (const n of [...doc.items].sort((a, b) => a.num - b.num)) {
     const w = n.anchor === 'world' && n.world ? n.world : null;
-    rows.push([cell(n.num), cell(n.category, 1), cell(n.status), cell(n.severity), cell(SEV[n.severity - 1]), cell(n.notes, 1), cell(n.author, 1), cell(localTime(n.created)), cell(localTime(n.updated)),
+    rows.push([cell(n.num), cell(n.category, 1), cell(n.status), cell(n.severity), cell(SEV[n.severity - 1]), cell(n.notes, 1), cell(n.author, 1), cell(n.assignee, 1), cell(n.due), cell(roomName(n), 1), cell(localTime(n.created)), cell(localTime(n.updated)),
       cell(fmt(n.t)), cell(n.t.toFixed(2)), cell(n.frame), cell((n.t + T.robotOffset).toFixed(2)), cell(w ? 'building' : 'moment only'), cell(w ? surfaceText(n) : ''),
       cell(w ? w.c[0] : ''), cell(w ? w.c[1] : ''), cell(w ? w.c[2] : ''), cell(n.robot.x), cell(n.robot.y), cell(n.robot.heading),
       cell(n.snapshot && !n.snapshot.startsWith('data:') ? n.snapshot.replace(/\//g, '\\') : ''), cell(`${location.origin}/#note=${n.num}`)].join(','));
@@ -814,7 +876,7 @@ function normalize(j) {
   for (const c of j.categories || []) if (c && c.name && !d.categories.some(x => x.name === c.name)) d.categories.push({ name: String(c.name), color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#cfd6e2' });
   for (const n of j.items || []) {
     if (!n || !n.id || !Array.isArray(n.dirs) || !n.dirs.length) continue;
-    d.items.push({ status: 'Open', severity: 2, notes: '', author: '', category: 'Observation', anchor: 'moment', snapshot: null, ...n,
+    d.items.push({ status: 'Open', severity: 2, notes: '', author: '', assignee: '', due: '', category: 'Observation', anchor: 'moment', snapshot: null, ...n,
       frame: clampF(n.frame | 0), t: +n.t || (n.frame | 0) / FPS, robot: n.robot || { x: r3(fx(clampF(n.frame | 0))), y: r3(fy(clampF(n.frame | 0))), heading: 0 } });
   }
   if (j.updated) d.updated = j.updated;
@@ -870,6 +932,7 @@ function openFromHash() {   // ...index.html#note=3 opens note 3
 addEventListener('hashchange', openFromHash);
 
 window.__notes = { get doc() { return doc; }, get wallGrid() { return wallGrid; }, occluded, get storage() { return storage; }, get shown() { return shown; }, get card() { return card; }, get drawing() { return drawing; },
+  refresh: refreshAll, listedItems, printReport, get filter() { return filter; }, roomName,
   cloudReady, camAt, raycast, anchor, startDrawing, finishDrawing, addVertex, jumpTo, openCard, commitCard, toggleList, exportCsv, render, flush,
   project(p, i = st.frame) { const P = viewParams(), cam = camAt(i), v = c2v(P, w2c(cam, p[0] - cam.x, p[1] - cam.y, p[2] - cam.z)); return v[2] > ZN ? v2s(P, v) : null; },
   screenToDir(x, y) { return cToDir(s2c(viewParams(), x, y)); } };

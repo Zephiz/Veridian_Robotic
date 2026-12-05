@@ -84,7 +84,8 @@ let pfilter = 'todo';
 panel.querySelectorAll('#rpFilt button').forEach(b => b.onclick = () => { pfilter = b.dataset.f; panel.querySelectorAll('#rpFilt button').forEach(x => x.classList.toggle('on', x === b)); renderPanel(); });
 function placePanel() {
   const mp = $('mapPanel'), top = mp && !mp.classList.contains('hidden') ? mp.getBoundingClientRect().bottom + 10 : 12;
-  panel.style.top = (innerHeight - top - 76 < 240 ? 12 : top) + 'px'; panel.style.bottom = '76px';
+  const bh = V.barH ? V.barH() : 76;
+  panel.style.top = (innerHeight - top - bh < 240 ? 12 : top) + 'px'; panel.style.bottom = bh + 'px';
 }
 function togglePanel(on) { const show = on ?? panel.classList.contains('hidden'); panel.classList.toggle('hidden', !show); $('rpInsBtn') && $('rpInsBtn').classList.toggle('on', show); if (show) { placePanel(); loadIssues(); } }
 async function loadIssues() { const j = await fetch(`/api/issues?floor=${encodeURIComponent(R.floor)}`).then(r => r.json()); issues = j.items; renderPanel(); }
