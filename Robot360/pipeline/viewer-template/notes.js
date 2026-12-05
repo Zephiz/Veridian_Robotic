@@ -28,7 +28,7 @@ const STATUS_COL = { 'Open': '#ffb347', 'In progress': '#4fb3ff', 'Closed': '#7b
 const SEV = ['Low', 'Minor', 'Moderate', 'High', 'Critical'];
 const SEV_COL = ['#7bd88f', '#c6e26b', '#ffd24f', '#ff9f43', '#ff4d5e'];
 const LS_NOTES = 'hallway360.notes.v1' + (T.id ? ':' + T.id : ''),   // browser-only copy, kept per session
-      LS_AUTHOR = 'hallway360.author', LS_SHOW = 'hallway360.showNotes', LS_CAT = 'hallway360.lastCategory';
+      LS_SHOW = 'hallway360.showNotes', LS_CAT = 'hallway360.lastCategory';
 const MOMENT_FRAMES = 3;   // a note always shows within this many frames of the moment it was made
 const MAX_DIST = 40;       // m: notes farther than this from the camera are not drawn
 const ZN = 0.05;           // near clipping plane (view space)
@@ -426,7 +426,7 @@ async function finishDrawing() {
     id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     num: doc.items.reduce((m, x) => Math.max(m, x.num || 0), 0) + 1,
     category: (doc.categories.some(c => c.name === localStorage.getItem(LS_CAT)) && localStorage.getItem(LS_CAT)) || 'Observation',
-    status: 'Open', severity: 2, notes: '', author: localStorage.getItem(LS_AUTHOR) || '',
+    status: 'Open', severity: 2, notes: '', author: '',   // typed by the person every time, never filled in
     created: nowIso(), updated: nowIso(),
     frame, t: r3(frame / FPS),
     view: { lon: vlon, pitch: clamp(vlat, -60, 60), fov: r3(st.fov) },
@@ -457,7 +457,7 @@ function commitCard() {
   if (!card) return;
   const { note, edit, isNew } = card, strip = o => JSON.stringify({ ...o, updated: 0 });
   const changed = isNew || strip(note) !== strip(edit);
-  if (edit.author) localStorage.setItem(LS_AUTHOR, edit.author);
+  localStorage.removeItem('hallway360.author');   // older viewers remembered the name; authors are typed every time now
   localStorage.setItem(LS_CAT, edit.category);
   let target = note;
   if (changed) { edit.updated = nowIso(); if (isNew) { doc.items.push(edit); target = edit; } else Object.assign(note, edit); }
