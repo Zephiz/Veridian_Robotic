@@ -16,6 +16,30 @@ they serve the goal. Propose them with your reasons, then build what's agreed.
 - Each phase ends in a working, committed, pushed state, with a `HANDOFF.md` log entry. Usage is limited, so
   the work may stop after any phase.
 
+## 0. Status (5 Dec 2026, evening)
+
+Built on 5 Dec (pull requests 1-17; details and evidence in `HANDOFF.md`). "Not tried on real data" means it passed
+its checks on the run 003 fixtures, a stand-in robot or synthetic runs, and waits for Monday's office captures.
+
+| Phase item | Status |
+|---|---|
+| A. Get oriented | **Done** (gaming PC): run 003 processes, fixtures in `Robot360_Data\fixtures\run003` |
+| B1. Pose logger + route-run support | **Built** (`robot360 log`, `Robot Check.cmd`, `Pose Logger.cmd`; [POSE_LOGGER.md](POSE_LOGGER.md)). Not tried on the robot yet: Monday 7 Dec |
+| B2. Issues 9a-9d, 9g | **Done** (gaming PC): run 003 verdict ok |
+| B3. Stop stills | **Partly:** stops are found when a site is built (holds of 2 s or more, or task-point events from the pose log) and shown on the plan and in Compare, with the 8K frame from the export on demand. No `stops.json` per session yet |
+| B4. Point cloud: PCD check in the QA report | Not done |
+| B4. Point cloud: LAS export, cloud view in the viewer | **Done** (`viewer\data\cloud_full.las`, `robot360 las`; P in the viewer) |
+| B5. `robot360` command | **Done**: `log`, `new`, `process`, `view`, `las`, `site`, `bim` (`log --check` is the check; no `export`) |
+| B5. `docs/WORKFLOW.md` (demo script), `CHECKLIST.txt` rewrite | Not done. `CHECKLIST.txt` has a route-run section; the capture days are in [MONDAY_RUNBOOK.md](MONDAY_RUNBOOK.md) |
+| C. SDK stitching | Not started; checklist for the gaming PC at the end of [MONDAY_RUNBOOK.md](MONDAY_RUNBOOK.md) |
+| Inspection layer I1-I5 | **Built** (site viewer, compare at stops, issues across runs, run reports, measuring); [INSPECTION_VIEWER_PLAN.md](INSPECTION_VIEWER_PLAN.md) section 5 |
+| D. Rehearse | Not started |
+
+Also built 5 Dec, outside the phases: the viewer quick wins and layout ([BACKLOG.md](BACKLOG.md) items 1-10), the
+robot's path drawn on the floor of the 360 view, a stand-in Veridian logo (`Robot360/brand/`), BIM compare
+([BIM_COMPARE_PLAN.md](BIM_COMPARE_PLAN.md)), the pipeline on Linux and macOS with `npm test`, and the viewer tried on
+a public 360 dataset (`tools/public-datasets/`).
+
 ---
 
 ## 1. Read first
@@ -161,7 +185,8 @@ Venue: test and rehearse in **Veridian's office** (JKR's venue comes later).
 
 Repeat runs as dated inspections of one site: timeline and Split view at stops, issues that persist until closed,
 run reports, measuring, and later lidar change flags. Plan, with what fits before 17 Dec:
-[INSPECTION_VIEWER_PLAN.md](INSPECTION_VIEWER_PLAN.md). Agreed 5 Dec: point-cloud measuring first, then SDK stitching (C), which slips first if time runs short.
+[INSPECTION_VIEWER_PLAN.md](INSPECTION_VIEWER_PLAN.md). Agreed 5 Dec: point-cloud measuring first, then SDK stitching (C), which slips first if time runs short. I1-I5 and
+measuring were built 5 Dec; see section 0.
 
 ### D. Rehearse (before 17 Dec)
 

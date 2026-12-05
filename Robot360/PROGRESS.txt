@@ -1,9 +1,18 @@
 ROBOT360 - progress
 ===================
 
-The Phase 1 pipeline is built and runs end to end on run 003 (verdict: warn).
+State on 5 Dec 2026 (evening):
+  - Pipeline: runs end to end on run 003 (QA verdict ok after fixes 9a-9g), on Windows, Linux and macOS.
+    npm test checks it against the run 003 fixtures.
+  - Route runs: the pose logger (robot360 log, Pose Logger.cmd, Robot Check.cmd) is built and tested against a
+    stand-in robot; first real use on the robot is Monday 7 Dec (docs\MONDAY_RUNBOOK.md).
+  - Viewer: point cloud view, measuring, LAS export, quick wins (view links, plan zoom and hover pictures, pictures
+    and PDF, brightness, rooms, note filters, tablets), the path on the floor, the icon-rail layout, BIM compare.
+  - Site viewer: repeat runs by start time, floors, compare at stops, issues across runs, run reports. Tested on
+    synthetic runs; the real check is Monday's and Tuesday's level-3 runs.
+  - Not done yet: SDK stitching (phase C), the PCD check in the QA report, docs\WORKFLOW.md (demo script).
 
 For the full picture read, in this order:
+  docs\NEXT_SESSION_BRIEF.md      goal, plan, phases and what of them is done
+  HANDOFF.md                      where things are and the dated log of every change
   docs\ROBOT360_CONTEXT.md        what was built 2-5 Dec, how it works, open issues (section 9)
-  docs\NEXT_SESSION_BRIEF.md      goal, plan and phases for the next work session
-  HANDOFF.md                      where things are and the machine-switching log

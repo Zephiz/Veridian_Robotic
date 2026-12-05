@@ -52,6 +52,9 @@ Run 003's `session.json` "inputs" and `viewer\data\viewer.json` "master" now use
   "ffmpeg failed: Invalid data found when processing input".
 - `PROGRESS.txt` still describes the state as of 4 Dec. Update it as you go.
 
+*Later on 5 Dec: the skipped front-camera pictures were issue 9a (a damaged `controller.mp4`), fixed on the gaming PC;
+run 003's verdict is now ok. `PROGRESS.txt` was updated. See `HANDOFF.md`.*
+
 ## Working rules
 
 - Edit code only in `Desktop\Veridian_Robotic` and commit and push it. Don't put a git repo inside My Drive.

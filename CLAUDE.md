@@ -1,27 +1,35 @@
 # Veridian_Robotic: Robot360
 
 The LYNX M20 Pro robot dog carries an Insta360 X5. Robot360 turns one run (360 video plus the robot's map and path) into a
-browser walkthrough: 360 view, floor plan, stop stills and the point cloud. Client: JKR. Live demo: 17 Dec 2026.
-Background: `docs/ROBOT360_CONTEXT.md` (history, numbers), `docs/NEXT_SESSION_BRIEF.md` (plan, phases, robot facts).
+browser walkthrough: 360 view, floor plan, stop stills and the point cloud. Repeat runs of a route become a site (compare
+at stops, issues across runs, run reports). Client: JKR. Live demo: 17 Dec 2026.
+Background: `docs/NEXT_SESSION_BRIEF.md` (plan, phases and their status, robot facts), `docs/ROBOT360_CONTEXT.md`
+(history 2-5 Dec, numbers), `HANDOFF.md` (log). Feature plans: `docs/INSPECTION_VIEWER_PLAN.md` (site layer),
+`docs/BACKLOG.md` (viewer items), `docs/BIM_COMPARE_PLAN.md`, `docs/POSE_LOGGER.md`. Capture days: `docs/MONDAY_RUNBOOK.md`.
 Read only the parts your task needs.
 
 # Commands (Node 18+, ffmpeg on PATH)
 - New session folder: `node Robot360/pipeline/new-session.mjs <name> [--no-open]`
 - Process a session: `node Robot360/pipeline/process-session.mjs [session folder] [--redo all|transcode,front,body,calib,cloud] [--no-wait]`
   (steps are cached in `<session>/work/steps.json`; outputs land in `<session>/viewer/`)
-- View: `node Robot360/pipeline/viewer-template/serve.mjs [--session <name>]`, then open the printed URL
+- One entry point for all of these: `node Robot360/pipeline/robot360.mjs <log|new|process|view|las|site|bim>` (`Robot360\robot360.cmd`)
+- Pose logger for route runs (read-only): `robot360 log` (`--check` = robot check); writes `<session>/robot/pose_log.jsonl`
+- View: `node Robot360/pipeline/viewer-template/serve.mjs [--session <name>] [--lan]`, then open the printed URL (`--lan` for tablets)
 - Site (repeat runs, compare, issues across runs, run reports): `node Robot360/pipeline/robot360.mjs view --site <site>`;
   rebuild with `robot360 site build <site>` (sessions join a site via `site`/`floor`/`route` in session.json; see `Robot360/pipeline/site-viewer/README.txt`)
 - BIM compare: `node Robot360/pipeline/robot360.mjs bim import <model.ifc> --site <s> --floor <f>` (needs `npm install`; `docs/BIM_COMPARE_PLAN.md`)
-- Point-cloud check: `python tools/pcd-check/pcd_check.py <file.pcd> --report`
+- Point-cloud check: `python tools/pcd-check/pcd_check.py <file.pcd> --report`; LAS of any map: `robot360 las <pcd|map|session>`
+- Public 360 dataset (Holo360D, internal testing only) as a session: `tools/public-datasets/README.txt`
 - Smoke test on the run 003 fixtures: `npm test` (about 2 min; `npm run test:quick` about 10 s). Fixtures: `ROBOT360_FIXTURES`,
   else `<data folder>/fixtures/run003`. In the cloud, copy them from the gaming PC's `Robot360_Data\fixtures` first.
+  Browser checks (Playwright): `test/viewer-browser.mjs`, `test/site-browser.mjs`, `test/bim-browser.mjs`, `test/measure-check.cjs`
+  (how to run each: `Robot360/pipeline/README.txt`).
 
 # Where things live
 - Code: this repo only. Data: `ROBOT360_DATA` env var, else `~/My Drive/Sync_Workspace/Robot360_Data`
-  (sessions/, camera_mount.json). Paths are resolved in `Robot360/pipeline/lib/paths.mjs`.
+  (sessions/, sites/, fixtures/, camera_mount.json). Paths are resolved in `Robot360/pipeline/lib/paths.mjs`.
 - `sessions/_template/` is copied by new-session; names starting with `_` aren't sessions.
-- Vendor manuals (markdown + figures): `docs/vendor/`. Reference decks/PDFs: Drive `Sync_Workspace/Reference/`.
+- Logo (stand-in): `Robot360/brand/`, made by `tools/brand/make_logo.py`. Vendor manuals (markdown + figures): `docs/vendor/`. Reference decks/PDFs: Drive `Sync_Workspace/Reference/`.
 - Insta360 SDKs (licensed, never commit): `C:\Users\hafee\OneDrive\Desktop\Insta360_SDK\` on the gaming PC.
 
 # Rules

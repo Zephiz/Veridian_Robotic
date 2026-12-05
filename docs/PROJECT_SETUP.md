@@ -49,6 +49,8 @@ Cloud threads need small test data to check their own work. A gaming-PC thread s
 
 ## Project instructions (paste this)
 
+As set in the project on 5 Dec 2026 (cloud threads now merge their own pull request; questions are numbered).
+
 ```
 Robot360 for Veridian Robotics: a LYNX M20 Pro robot dog with an Insta360 X5 captures a route, and the pipeline
 turns it into a browser walkthrough (360 view, floor plan, stop stills, point cloud with PCD view + LAS export).
@@ -66,20 +68,20 @@ Routing:
   Everything else runs in the cloud and tests against Robot360_Data/fixtures once that exists.
 - At most 2 threads at once. Usage is limited: propose threads and wait for my go-ahead, keep updates short,
   and answer quick questions here instead of starting a thread.
-- I'm often on my phone: send me a push notification whenever you need my answer or approval, and when a
-  thread finishes or fails. Put the question in the notification.
 
 How to work:
 - Plan before large changes; show me the plan when a task changes how the workflow is operated.
-- Cloud threads: branch from main, one pull request per thread, don't merge until I say so.
+- Cloud threads: branch from main, one pull request per thread, then merge it yourself without asking and tell me
+  what changed or what problem you hit.
   Gaming-PC threads: git pull first; commit and push to main when the check passes.
+- Number every question to me (Q1, Q2...) so I can answer each one by number.
 - Done means evidence: the command run and its output, or a viewer screenshot. Decode-check every encode.
 - Commit and push work in progress on long tasks. End each phase with a dated line in HANDOFF.md.
 - If something is missing (data, access, the robot), say exactly what in your first message and stop. Don't
   mock or guess robot behaviour.
 
 Needs my go-ahead first: any robot motion (nav tasks, velocity), changing robot config or maps, deleting
-recordings or Drive data, merging to main from a cloud thread.
+recordings or Drive data.
 Never: change original footage, change the robot clock (no NTP, no time-sync messages), commit the SDK or large
 media. Robot SSH is user `user`, password ' (approved by me).
 

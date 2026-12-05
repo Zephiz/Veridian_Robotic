@@ -15,10 +15,10 @@ data\ and media\ are written for that run).
   tools.js       Share menu: link to this exact view (#view=time,direction,pitch,zoom,mode), S = picture of the
                  view stamped with run, time, position, direction; full 360 frame (8K when the export is there);
                  one-page PDF of the view (picture, plan, notes and measurements in view).
-                 ☀ menu: brightness (slider, auto), robot cover (the Veridian logo over the robot, from veridian-logo.js;
+                 Display menu (☀): brightness (slider, auto), robot cover (the Veridian logo over the robot, from veridian-logo.js;
                  off by default), plan / front camera / info panel on and off. ⛶ full screen.
                  Double-click (double-tap) the floor or a thing: go to the nearest moment there, same direction.
-                 W (or ☀ menu): the robot's path drawn on the floor of the 360 view, walked part deeper blue,
+                 W (or the Display menu): the robot's path drawn on the floor of the 360 view, walked part deeper blue,
                  the part ahead light blue, hidden behind walls; on by default.
                  Hover the timeline or the plan's path: a picture of that moment (data\thumbs, 1 per second,
                  written by the pipeline; older sessions get them from the server on demand).
@@ -35,7 +35,8 @@ data\ and media\ are written for that run).
                  full screen, help), mini plan top-right, run pill bottom-left (date, time into the run; ‹ › step
                  to the previous/next run on this floor in the site viewer), zoom and measure strip on the right,
                  one slim timeline bar (play, time, timeline, speed, mute, ▾). ▾ or Tab hides everything but the
-                 timeline; the bar fades while playing. The info panel is off by default (☀ menu turns it on).
+                 timeline; the bar fades while playing. The info panel is off by default (the Display menu turns it on).
+  Help (? or H) lists every key; tools.js, bim.js and the site viewer's run-panel.js add their own rows to it.
 
 Tablets on site (same Wi-Fi as the PC running the viewer):  node serve.mjs --lan   (or robot360 view --site <s> --lan)
   prints the address to open on the tablet. Without --lan the viewer is only reachable from this PC.
@@ -50,8 +51,10 @@ Test without recordings (run 003 fixtures):
   node ..\test\viewer-run003.mjs <Robot360_Data\fixtures\run003> <out folder>
   node serve.mjs --session <out folder>
   node ..\test\measure-check.cjs        (browser check: needs Playwright + Chromium)
-  node ..\test\viewer-browser.mjs --shots <folder>   (30 checks of the tools above, desktop and tablet; adds a test
+  node ..\test\viewer-browser.mjs --shots <folder>   (35 checks of the tools above, desktop and tablet; adds a test
                                                       note and room to that scratch viewer)
+  BIM compare: node ..\test\bim-run003.mjs, then ..\test\bim-browser.mjs (see docs/BIM_COMPARE_PLAN.md)
+  Any converted session (public dataset): tools/public-datasets/viewer-check.mjs (17 checks)
 
 Notes made in the preview are saved into that session's viewer\data, the same as in its own viewer.
 Sessions processed before a template change keep their old copy; run "Process Session" again to update them.

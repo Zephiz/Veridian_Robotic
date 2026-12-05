@@ -4,7 +4,8 @@ Written 5 Dec 2026, updated the same day for floor levels, the user's capture or
 the user's priorities: point-cloud measuring first, then SDK stitching (wanted, to stop depending on Insta360 Studio, but
 the first thing to slip). Status: **agreed direction**; I1 (site model with floors), I2 (compare at stops), I3 (issues across runs) and I5 (run
 report) built 5 Dec on run 003 plus synthetic runs, waiting for the real level-3 repeat runs (see
-`Robot360/pipeline/site-viewer/README.txt`). I4 measuring landed separately (PR 5). Fits into the phase plan in
+`Robot360/pipeline/site-viewer/README.txt`). I4 measuring landed separately (PR 5). Status per item: the table in section 5. Still open before the demo: B3
+stop stills as files (`stops.json`), phase C (SDK stitching) and B5 `WORKFLOW.md`. Fits into the phase plan in
 [NEXT_SESSION_BRIEF.md](NEXT_SESSION_BRIEF.md) (phases A to D) and the 17 Dec JKR demo.
 
 **The idea in one line:** every scheduled autonomous run of the same route becomes a dated capture of one site, and
@@ -159,7 +160,8 @@ Robot360_Data/
 ```
 
 Measurements are notes with `category: "Measurement"` and two world points, so they persist, list and export like
-any note.
+any note. *As built (PR 5): measurements went into their own file per run, `viewer/data/measurements.json`, with a
+list, labels and a CSV export, so they stay with their run and clear of `issues.json`.*
 
 ---
 
@@ -253,7 +255,9 @@ measuring without shipping the whole cloud.
 - Deviation: slice the cloud between 1.0 and 1.5 m, measure each wall point's distance to the nearest plan line, and
   colour by deviation (within 2 cm green, 2 to 5 cm amber, beyond red). This needs a current cloud (2.6), not the
   mapping-day one.
-- IFC/BIM comparison is a later, separate step.
+- IFC/BIM comparison is a later, separate step. *Prototype built 5 Dec (PR 15): IFC import, model beside or over the
+  360 view, 2-3 point alignment per floor, design measuring; see [BIM_COMPARE_PLAN.md](BIM_COMPARE_PLAN.md). The
+  drawing overlay and the deviation colouring are still open.*
 
 ### 4.8 Zero-setup package (after the demo)
 
@@ -268,19 +272,19 @@ measuring without shipping the whole cloud.
 The demo-critical phase B work comes first; this layer sits on top of it. The order below assumes the pose logger
 lands this weekend and the user records the office captures early in the week.
 
-| Item | Needs | Effort | Before 17 Dec? |
-|---|---|---|---|
-| I1 Site model with floors: `site`/`floor`/`map`/`route` in `session.json`, `robot360 site build`, site page, level picker | B1 (pose log) | 0.5 to 1 day | **Yes** |
-| I2 Compare at stops: date bar, Split view, Reveal, stops strip | B3 (stop stills), two runs | 1 to 1.5 days | **Yes** |
-| I3 Issues across dates: site `issues.json`, observations, close flow, migration | I1 | 1 day | **Yes** |
-| I4 Measure in the 360 view, with precision label | nothing new | 0.5 day | **Yes** |
-| I4b Measure in the cloud view | B4 (cloud view) | 0.5 day | **Yes** |
-| I5 Run report | I1, I3 | 0.5 day | **Yes** |
-| Accuracy check against tape (5 distances) | tape measurements at the first capture | 1 hour | **Yes** |
-| Lidar topic check (read-only) | first capture, robot on | 15 min | **Yes** |
-| I6 Stop scans + change flags | lidar check passes, user OK to record on the robot | 2 to 3 days | Stretch only |
-| Same spot anywhere on the path (not only stops) | I1 | 0.5 day | Stretch |
-| Full-detail tiles for measuring, plan overlay, as-built deviation, static/hosted package, re-mapping alignment | | | After |
+| Item | Needs | Effort | Before 17 Dec? | Status (5 Dec evening) |
+|---|---|---|---|---|
+| I1 Site model with floors: `site`/`floor`/`map`/`route` in `session.json`, `robot360 site build`, site page, level picker | B1 (pose log) | 0.5 to 1 day | **Yes** | Built (PR 8); tested on synthetic runs |
+| I2 Compare at stops: date bar, Split view, Reveal, stops strip | B3 (stop stills), two runs | 1 to 1.5 days | **Yes** | Built (PR 8); stops found at site build, pictures from the 8K export on demand (else the 4K video) |
+| I3 Issues across dates: site `issues.json`, observations, close flow, migration | I1 | 1 day | **Yes** | Built (PR 8) |
+| I4 Measure in the 360 view, with precision label | nothing new | 0.5 day | **Yes** | Built (PR 5) |
+| I4b Measure in the cloud view | B4 (cloud view) | 0.5 day | **Yes** | Built (PR 5) |
+| I5 Run report | I1, I3 | 0.5 day | **Yes** | Built (PR 8) |
+| Accuracy check against tape (5 distances) | tape measurements at the first capture | 1 hour | **Yes** | Monday 7 Dec ([MONDAY_RUNBOOK.md](MONDAY_RUNBOOK.md) section 5) |
+| Lidar topic check (read-only) | first capture, robot on | 15 min | **Yes** | Monday 7 Dec (runbook section 2) |
+| I6 Stop scans + change flags | lidar check passes, user OK to record on the robot | 2 to 3 days | Stretch only | Not started |
+| Same spot anywhere on the path (not only stops) | I1 | 0.5 day | Stretch | Built (PR 8): switching runs keeps the spot (within 0.5 m) and the world view direction |
+| Full-detail tiles for measuring, plan overlay, as-built deviation, static/hosted package, re-mapping alignment | | | After | BIM overlay prototype built (PR 15); the rest not started |
 
 **Order of work** (not tied to days; at most 2 threads at once):
 
@@ -338,7 +342,8 @@ printed issue list. Measuring is not cut.
    for a start, 3D ICP to refine), store the transform in `site.json`, and apply it to every run on the new map, so
    issues and stops stay put.
 5. **Zero-setup package** (4.8): static export, then hosted.
-6. Nice to have: issue assignment and due dates, area measurement, a site-wide issue list across sites.
+6. Nice to have: area measurement, a site-wide issue list across sites. (Typed "assigned to" and "due date" on
+   notes were built 5 Dec, BACKLOG item 7.)
 
 ---
 
