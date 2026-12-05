@@ -28,8 +28,9 @@ Run 003's `session.json` "inputs" and `viewer\data\viewer.json` "master" now use
 - **`process-session.mjs`:**
   - leaves folders starting with `_` out of the session list
   - reads the camera prior from `MOUNT_FILE`, else `MOUNT_SEED`
-  - writes slow ffmpeg outputs (`pano_4k.mp4`, the `.gray` files, `controller.mp4`) as `*.part.*` and renames them
-    only after ffmpeg succeeds. An interrupted run once left a 48-byte `pano_4k.mp4`.
+  - writes slow ffmpeg outputs (`pano_4k.mp4`, the `.gray` files, `controller.mp4`) to `%TEMP%\robot360_part\` and
+    moves them into the session only after ffmpeg succeeds. An interrupted run once left a 48-byte `pano_4k.mp4`, and
+    half-written files inside Drive got uploaded.
 - **`lib\util.mjs`:**
   - `fileSig()` uses the file's name, size and time instead of its full path, so moving a session or switching
     PCs keeps the step cache valid

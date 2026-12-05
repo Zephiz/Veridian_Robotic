@@ -7,6 +7,7 @@ import { join, dirname, basename, isAbsolute, relative, resolve } from 'node:pat
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import { FFMPEG, FFPROBE, log, warn, setLog, readJson, writeJson, fileSig, Steps, probe, ffmpeg, ffBuffer, ffSync, motionSignal, audioClip, saveImage, progress, wrap180 } from './lib/util.mjs';
 import { findMapDir, readMap, pathOnMap, drawPath } from './lib/map.mjs';
@@ -33,10 +34,16 @@ const positional = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const mb = b => `${(b / 1e6).toFixed(0)} MB`, gb = b => `${(b / 1e9).toFixed(2)} GB`;
 const fmtT = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
-// Slow outputs are written as <name>.part.<ext> and renamed when ffmpeg finishes, so a run that stops halfway
-// (window closed, PC asleep) never leaves a broken video where a working one was.
-const part = f => f.replace(/(\.[^.\\/]+)$/, '.part$1');
-const commit = (...files) => { for (const f of files) { rmSync(f, { force: true }); renameSync(part(f), f); } };
+// Slow outputs are made in a temp folder on this PC and moved into place when ffmpeg finishes. So a run that stops
+// halfway never leaves a broken video where a working one was, and Google Drive never uploads a half-written file.
+const PART_DIR = join(os.tmpdir(), 'robot360_part');
+const part = f => join(PART_DIR, `${createHash('sha1').update(f).digest('hex').slice(0, 10)}_${basename(f)}`);
+const commit = (...files) => {
+  for (const f of files) {
+    rmSync(f, { force: true });
+    try { renameSync(part(f), f); } catch (e) { if (e.code !== 'EXDEV') throw e; copyFileSync(part(f), f); rmSync(part(f)); }
+  }
+};
 
 async function chooseSession() {
   if (positional[0]) { const p = resolve(positional[0]); if (!existsSync(p)) throw new Error(`No such folder: ${p}`); return p; }
@@ -171,6 +178,7 @@ async function main() {
 
   // ---------------------------------------------------------------- 5. 4K copy + motion + robot-body band (one pass)
   head('Making the 4K playback copy');
+  mkdirSync(PART_DIR, { recursive: true });
   const pano = join(viewer, 'media', 'pano_4k.mp4'), motRaw = join(work, 'motion_192x96.gray'), bandRaw = join(work, 'band_960x120.gray');
   const tcKey = `${VERSION}|${fileSig(inp.export)}`;
   if (done('transcode', tcKey, [pano, motRaw, bandRaw])) log('  already done');
@@ -233,6 +241,7 @@ async function main() {
     if (fr.r >= 0.4) {
       hasFront = true;
       const ctrl = join(viewer, 'media', 'controller.mp4'), key = `${VERSION}|${fileSig(inp.frontcam)}`;
+      mkdirSync(PART_DIR, { recursive: true });
       if (done('front_video', key, [ctrl])) log('  front-camera copy already made');
       else { await ffmpeg(['-y', '-i', inp.frontcam, '-map', '0:v:0', '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', part(ctrl)], { total: pf.duration, label: 'front-camera copy' }); commit(ctrl); steps.mark('front_video', key); }
     }
