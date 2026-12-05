@@ -16,6 +16,10 @@ PIPELINE - the code behind New Session and Process Session
   pcd-to-las.mjs         the same for any PCD or map folder:  robot360 las <pcd | map folder | session> [out.las]
   lib\qa.mjs             the QA report
   viewer-template\       the viewer copied into each session (see its README.txt)
+  test\smoke-run003.mjs  smoke test: the processing steps on the run 003 fixtures against their reference outputs
+  test\poselog-run003.mjs  pose-log path test on the same fixtures (stand-in log)
+  test\fake-robot.mjs    a stand-in robot for trying the pose logger without the robot
 
 Run from the Robot360 folder:  node pipeline\process-session.mjs [session] [--redo all|transcode,front,body,calib,cloud]
 (--redo cloud also rewrites the LAS export)
+Tests (from the repo folder):  npm test   (quick: npm run test:quick). Fixtures: ROBOT360_FIXTURES, else <data folder>\fixtures\run003

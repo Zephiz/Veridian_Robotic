@@ -6,7 +6,7 @@
 // because straight lines between mapping keyframes put turns at the wrong moments. So the sync it finds is partly
 // circular: this checks the plumbing (clock offset, thinning, trimming, refit, track), not the real robot.
 // The real proof is Monday's route run.
-//   node test/poselog-run003.mjs <fixtures/run003 folder> [--write <pose_log.jsonl>]
+//   node test/poselog-run003.mjs [fixtures/run003 folder] [--write <pose_log.jsonl>]
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { readMap } from '../lib/map.mjs';
@@ -15,10 +15,12 @@ import { fitRobot } from '../lib/sync.mjs';
 import { buildTrack, shiftedHeading } from '../lib/track.mjs';
 import { readPoseLogs, keyframesFromLog, poseLogStats, videoWindow } from '../lib/poselog.mjs';
 import { wrap180 } from '../lib/util.mjs';
+import { DATA_ROOT } from '../lib/paths.mjs';
 
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-const FIX = argv.find(a => !a.startsWith('--') && argv[argv.indexOf(a) - 1] !== '--write');
-if (!FIX || !existsSync(FIX)) { console.error('usage: node test/poselog-run003.mjs <fixtures/run003> [--write out.jsonl]'); process.exit(2); }
+// fixtures folder: argument, else ROBOT360_FIXTURES, else <data folder>/fixtures/run003 (as in smoke-run003.mjs)
+const FIX = argv.find(a => !a.startsWith('--') && argv[argv.indexOf(a) - 1] !== '--write') || process.env.ROBOT360_FIXTURES || join(DATA_ROOT, 'fixtures', 'run003');
+if (!existsSync(FIX)) { console.error(`fixtures not found: ${FIX}\nusage: node test/poselog-run003.mjs [fixtures/run003] [--write out.jsonl]`); process.exit(2); }
 const OFF = 1234.5, REF_D = -0.696, FPS = 30000 / 1001, EF = -1, SHIFT = 0.19;
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, noise = a => (rnd() * 2 - 1) * a;
 

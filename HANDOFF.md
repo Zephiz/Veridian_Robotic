@@ -30,6 +30,12 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 
 ## Log
 
+- 2026-12-05 (cloud): Pipeline runs on Linux/macOS too: ffmpeg is found with `which` off Windows, and the QA contact
+  sheet no longer needs the Windows font. Added `npm test`: `test/smoke-run003.mjs` runs map, sync, track, events, body
+  tracking, camera fit, viewer cloud and a decode-checked encode on the run 003 fixtures against their reference
+  outputs (12 of 12 pass in the cloud: sync -0.696 s, track 0.4 cm / 0.03 deg, body 0.10 deg, mount yaw -84.47 vs -84.58).
+  Run it before and after any refactor. Review of what to simplify: Claude Doc "Robot360 refactoring and simplification review".
+
 - 2026-12-05 (cloud): Inspection layer I1-I3 and I5 built: `robot360 view --site <site>` (`Robot360\Open Site.cmd`). Site page with
   floors and runs by start time, compare at stops (split view, reveal, contact sheet), issues that persist across runs
   (still there / gone / not visible per run, close and reopen with a typed name), printable run report. Tested on run 003

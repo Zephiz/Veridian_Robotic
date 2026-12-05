@@ -7,12 +7,17 @@ import os from 'node:os';
 export const D2R = Math.PI / 180;
 export const wrap180 = a => ((a % 360) + 540) % 360 - 180;
 
+// FFMPEG_PATH / FFPROBE_PATH, else the PATH ("where" on Windows, "which" elsewhere, so cloud and Linux runs work),
+// else where winget or a manual Windows install puts it.
+export const IS_WIN = process.platform === 'win32';
 function findTool(name) {
   const env = process.env[name.toUpperCase() + '_PATH'];
   if (env && existsSync(env)) return env;
-  const r = spawnSync('where', [name], { encoding: 'utf8', windowsHide: true });
+  const r = spawnSync(IS_WIN ? 'where' : 'which', [name], { encoding: 'utf8', windowsHide: true });
   if (r.status === 0) { const p = r.stdout.split(/\r?\n/).map(s => s.trim()).find(s => s); if (p) return p; }
-  for (const p of [join(os.homedir(), 'AppData/Local/Microsoft/WinGet/Links', name + '.exe'), `C:/ffmpeg/bin/${name}.exe`]) if (existsSync(p)) return p;
+  const known = IS_WIN ? [join(os.homedir(), 'AppData/Local/Microsoft/WinGet/Links', name + '.exe'), `C:/ffmpeg/bin/${name}.exe`]
+    : [`/usr/bin/${name}`, `/usr/local/bin/${name}`, `/opt/homebrew/bin/${name}`];
+  for (const p of known) if (existsSync(p)) return p;
   return null;
 }
 export const FFMPEG = findTool('ffmpeg'), FFPROBE = findTool('ffprobe');

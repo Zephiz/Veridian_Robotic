@@ -13,6 +13,8 @@ Read only the parts your task needs.
 - Site (repeat runs, compare, issues across runs, run reports): `node Robot360/pipeline/robot360.mjs view --site <site>`;
   rebuild with `robot360 site build <site>` (sessions join a site via `site`/`floor`/`route` in session.json; see `Robot360/pipeline/site-viewer/README.txt`)
 - Point-cloud check: `python tools/pcd-check/pcd_check.py <file.pcd> --report`
+- Smoke test on the run 003 fixtures: `npm test` (about 2 min; `npm run test:quick` about 10 s). Fixtures: `ROBOT360_FIXTURES`,
+  else `<data folder>/fixtures/run003`. In the cloud, copy them from the gaming PC's `Robot360_Data\fixtures` first.
 
 # Where things live
 - Code: this repo only. Data: `ROBOT360_DATA` env var, else `~/My Drive/Sync_Workspace/Robot360_Data`
