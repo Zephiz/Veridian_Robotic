@@ -2,7 +2,7 @@ VIEWER TEMPLATE
 ===============
 
 These files become each session's viewer\ when "Process Session" runs (index.html, notes.js, notes.css,
-cloudview.js, measure.js, measure.css, tools.js, tools.css, rooms.js, serve.mjs, Open 360 Viewer.cmd are copied;
+cloudview.js, measure.js, measure.css, tools.js, tools.css, rooms.js, layout.js, layout.css, serve.mjs, Open 360 Viewer.cmd are copied;
 data\ and media\ are written for that run).
 
   notes.js       notes pinned to the building (data\annotations.json)
@@ -24,8 +24,12 @@ data\ and media\ are written for that run).
                  written by the pipeline; older sessions get them from the server on demand).
   rooms.js       "Rooms" on the plan: click corners, double-click, type the name (data\rooms.json; in the site
                  viewer per floor in site.json). The info panel says which room; notes get their room.
-  index.html     plan zoom (wheel, pinch, ＋ −), pan (drag), ⤢ enlarge; two-row control bar that folds to the
-                 timeline (▾ or Tab) and fades while playing; tablets: one finger turns, two fingers zoom.
+  index.html     plan zoom (wheel, pinch, ＋ −), pan (drag), ⤢ enlarge; tablets: one finger turns, two fingers zoom.
+  layout.js/css  screen layout: icon rail on the left (follow/ahead/cloud, note, notes list, share, display,
+                 full screen, help), mini plan top-right, run pill bottom-left (date, time into the run; ‹ › step
+                 to the previous/next run on this floor in the site viewer), zoom and measure strip on the right,
+                 one slim timeline bar (play, time, timeline, speed, mute, ▾). ▾ or Tab hides everything but the
+                 timeline; the bar fades while playing. The info panel is off by default (☀ menu turns it on).
 
 Tablets on site (same Wi-Fi as the PC running the viewer):  node serve.mjs --lan   (or robot360 view --site <s> --lan)
   prints the address to open on the tablet. Without --lan the viewer is only reachable from this PC.

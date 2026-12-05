@@ -384,7 +384,7 @@ const gx = x => (x - MP.origin[0]) / MP.res, gy = y => MP.h - (y - MP.origin[1])
 const mv = { z: 1, ox: 0, oy: 0, big: false, follow: true };
 function mapBox() {   // room for the plan: normal (top right) or enlarged
   const small = innerWidth < 900;
-  return mv.big ? { w: Math.min(innerWidth * (small ? 0.92 : 0.5), 760), h: innerHeight * (small ? 0.6 : 0.72) } : { w: small ? Math.min(230, innerWidth * 0.36) : 300, h: innerHeight * (small ? 0.42 : 0.62) };
+  return mv.big ? { w: Math.min(innerWidth * (small ? 0.92 : 0.5), 760), h: innerHeight * (small ? 0.6 : 0.72) } : { w: small ? Math.min(220, innerWidth * 0.34) : 260, h: innerHeight * (small ? 0.38 : 0.5) };
 }
 function sizeMap() {
   const cw = crop.x1 - crop.x0, ch = crop.y1 - crop.y0, box = mapBox();
@@ -630,7 +630,7 @@ $('speedBtn').onclick = ev => { ev.stopPropagation(); $('speedMenu').classList.t
 document.querySelectorAll('#speedMenu button').forEach(b => b.onclick = ev => { ev.stopPropagation(); setSpeed(+b.dataset.s); });
 document.addEventListener('pointerdown', ev => { if (!$('speedWrap').contains(ev.target)) $('speedMenu').classList.add('hidden'); });
 // the bar folds to the timeline (button or Tab, remembered); while playing it fades after 3 s without the mouse moving
-function foldBar(on = !$('bar').classList.contains('folded')) { $('bar').classList.toggle('folded', on); $('barFold').title = on ? 'Show the buttons (Tab)' : 'Hide the buttons: only the timeline stays (Tab)'; try { localStorage.setItem('robot360.barFolded', on ? '1' : '0'); } catch { } }
+function foldBar(on = !$('bar').classList.contains('folded')) { $('bar').classList.toggle('folded', on); document.body.classList.toggle('ui-folded', on); $('barFold').title = on ? 'Show the controls (Tab)' : 'Hide the controls: only the timeline stays (Tab)'; try { localStorage.setItem('robot360.barFolded', on ? '1' : '0'); } catch { } }
 $('barFold').onclick = () => { $('barFold').blur(); foldBar(); };
 if (localStorage.getItem('robot360.barFolded') === '1') foldBar(true);
 let idleT = 0;
@@ -666,9 +666,11 @@ document.addEventListener('keydown', ev => {
 });
 
 // height taken by the control bar (it wraps onto two rows on narrow screens and tablets): panels sit above it
-const barH = () => Math.round(innerHeight - $('bar').getBoundingClientRect().top + 10);
+const barTop = () => Math.round(innerHeight - $('bar').getBoundingClientRect().top + 10);
+// room the panels leave at the bottom: the bar, and the run pill above it at the left (layout.js)
+const barH = () => { const p = $('lyPill'); return Math.max(barTop(), p && p.getClientRects().length ? Math.round(innerHeight - p.getBoundingClientRect().top + 8) : 0); };
 let lastBarH = 0;
-new ResizeObserver(() => { const h = barH(); if (h === lastBarH) return; lastBarH = h; document.documentElement.style.setProperty('--barH', h + 'px'); sizeTl(); drawTimeline(); if (hooks.resize) hooks.resize(); }).observe($('bar'));
+new ResizeObserver(() => { const h = barTop(); if (h === lastBarH) return; lastBarH = h; document.documentElement.style.setProperty('--barH', h + 'px'); sizeTl(); drawTimeline(); if (hooks.resize) hooks.resize(); }).observe($('bar'));
 window.addEventListener('resize', () => { sizeTl(); if (crop) sizeMap(); st.dirty = true; updateHud(); if (hooks.resize) hooks.resize(); });
 
 // ---------------- loop ----------------
@@ -697,5 +699,7 @@ window.__viewer = { st, pv, ctrl, seekTime, setMode, setSpeed, mapXY, timelineXY
 <script src="measure.js"></script>
 <script src="rooms.js"></script>
 <script src="tools.js"></script>
+<link rel="stylesheet" href="layout.css">
+<script src="layout.js"></script>
 </body>
 </html>

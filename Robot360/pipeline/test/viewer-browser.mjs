@@ -26,6 +26,7 @@ await page.goto(BASE); await page.evaluate(() => localStorage.clear()); await pa
 await page.waitForFunction(() => window.__viewer && window.__tools && window.__viewer.pv.readyState >= 2, null, { timeout: 30000 }); await page.waitForTimeout(800);
 const ev = (fn, arg) => page.evaluate(fn, arg);
 const seek = async t => { await ev(t => { window.__viewer.pv.pause(); window.__viewer.seekTime(t); }, t); await page.waitForFunction(() => !window.__viewer.pv.seeking); await page.waitForTimeout(300); };
+check('layout: icon rail, zoom strip, run pill', await page.locator('#lyRail .ly-btn').count() >= 9 && await page.locator('#lyStrip button').count() === 3 && /run 003/.test(await page.locator('#lyPill').textContent()) && !await page.locator('#hud').isVisible());
 check('viewer loads with the new buttons', await page.locator('#shareBtn').isVisible() && await page.locator('#dispBtn').isVisible() && await page.locator('#fsBtn').isVisible() && await page.locator('#mapRooms').isVisible());
 
 // ---- 2. floor plan: zoom, pan, enlarge, hover preview
@@ -59,8 +60,8 @@ const tt = await ev(() => { const t = document.getElementById('tlTip'), c = t.qu
 check('timeline hover: preview picture above it', tt && tt.sd > 15 && tt.above && /1:40/.test(tt.text), tt ? `"${tt.text}", ${tt.w.toFixed(0)} px wide, contrast ${tt.sd.toFixed(0)}` : 'no tip');
 await shot(page, '00_timeline_hover');
 await page.mouse.move(800, 300); await page.waitForTimeout(100);
-const h0 = await page.locator('#bar').boundingBox(); await page.click('#barFold'); await page.waitForTimeout(150); const h1 = await page.locator('#bar').boundingBox();
-check('bar folds to the timeline', h1.height < h0.height * 0.65 && await page.locator('#timeline').isVisible(), `${h0.height.toFixed(0)} -> ${h1.height.toFixed(0)} px high`);
+await page.click('#barFold'); await page.waitForTimeout(150);
+check('Tab / ▾ hides the controls, the timeline stays', !await page.locator('#lyRail').isVisible() && !await page.locator('#lyStrip').isVisible() && await page.locator('#timeline').isVisible());
 await shot(page, '00b_bar_folded');
 await page.click('#barFold'); await page.waitForTimeout(100);
 
@@ -181,7 +182,7 @@ const tp = await tab.newPage(); watch(tp);
 await tp.goto(BASE + '#view=40.00,90,-20,90,f');
 await tp.waitForFunction(() => window.__viewer && window.__viewer.pv.readyState >= 2 && Math.abs(window.__viewer.st.frame / window.__viewer.FPS - 40) < 0.1, null, { timeout: 30000 }); await tp.waitForTimeout(800);
 const lay = await tp.evaluate(() => ({ touch: document.body.classList.contains('touch'), tl: document.getElementById('timeline').clientWidth, btn: document.getElementById('play').offsetHeight, fs: !document.getElementById('fsBtn').classList.contains('hidden') }));
-check('tablet layout: big buttons, timeline on its own row', lay.touch && lay.tl > 800 && lay.btn >= 40, `timeline ${lay.tl} px, buttons ${lay.btn} px high`);
+check('tablet layout: big buttons, wide timeline', lay.touch && lay.tl > 700 && lay.btn >= 40, `timeline ${lay.tl} px, buttons ${lay.btn} px high`);
 await shot(tp, '09_tablet');
 const cdp = await tab.newCDPSession(tp), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
 const fov0 = await tp.evaluate(() => window.__viewer.st.fov);
