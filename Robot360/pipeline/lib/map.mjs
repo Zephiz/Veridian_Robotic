@@ -33,7 +33,8 @@ export function readPgm(file) {
   return { W: +tok[1], H: +tok[2], px: buf.subarray(pos, pos + (+tok[1]) * (+tok[2])) };
 }
 
-export function readMap(dir) {
+// needPoses = false: a route run with a pose log; the map's own mapping path (poses.txt) is then only kept for reference.
+export function readMap(dir, { needPoses = true } = {}) {
   const yaml = readFileSync(join(dir, 'occ_grid.yaml'), 'utf8');
   const res = Number(/resolution:\s*([\d.eE+-]+)/.exec(yaml)[1]);
   const [ox, oy] = /origin:\s*\[([^\]]+)\]/.exec(yaml)[1].split(',').map(Number);
@@ -41,12 +42,13 @@ export function readMap(dir) {
   const pgm = img && existsSync(join(dir, img)) ? join(dir, img) : join(dir, 'occ_grid.pgm');
   const { W, H, px } = readPgm(pgm);
   const pf = posesFiles(dir);
-  if (!pf.length) throw new Error(`No .sessions/*/poses.txt in ${dir}. Copy the whole map folder from the robot (including the hidden .sessions folder).`);
+  const cloud = existsSync(join(dir, 'full_cloud.pcd')) ? join(dir, 'full_cloud.pcd') : null;
+  if (!pf.length && !needPoses) return { dir, res, origin: [ox, oy], W, H, px, pgm, posesFile: null, extraSessions: 0, poses: [], cloud };
+  if (!pf.length) throw new Error(`No .sessions/*/poses.txt in ${dir}. Copy the whole map folder from the robot (including the hidden .sessions folder), or for a route run on an existing map log the path with "robot360 log".`);
   const poses = readFileSync(pf[0], 'utf8').trim().split(/\r?\n/).map(l => l.trim().split(/\s+/).map(Number))
     .filter(p => p.length >= 8 && p.every(Number.isFinite))
     .map(p => ({ t: p[0], x: p[1], y: p[2], z: p[3], yaw: Math.atan2(2 * (p[7] * p[6] + p[4] * p[5]), 1 - 2 * (p[5] * p[5] + p[6] * p[6])) * 180 / Math.PI }));
-  if (poses.length < 5) throw new Error(`${pf[0]} has only ${poses.length} poses - was mapping stopped too early?`);
-  const cloud = existsSync(join(dir, 'full_cloud.pcd')) ? join(dir, 'full_cloud.pcd') : null;
+  if (poses.length < 5 && needPoses) throw new Error(`${pf[0]} has only ${poses.length} poses - was mapping stopped too early?`);
   return { dir, res, origin: [ox, oy], W, H, px, pgm, posesFile: pf[0], extraSessions: pf.length - 1, poses, cloud };
 }
 

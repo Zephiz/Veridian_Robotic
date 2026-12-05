@@ -38,7 +38,7 @@ export function shiftedHeading(rows, fps, shift) {
 }
 
 // Turns on the spot (>= 45 deg within 3 s while moving < 0.6 m): the sync turns at the start and end of a run.
-export function findEvents(rows, heading, keyframes, fps) {
+export function findEvents(rows, heading, keyframes, fps, kind = 'Mapping') {
   const N = rows.length, w = Math.round(3 * fps), hits = [];
   for (let i = 0; i + w < N; i += 3) {
     const dh = Math.abs(heading[i + w] - heading[i]), dp = Math.hypot(rows[i + w][0] - rows[i][0], rows[i + w][1] - rows[i][1]);
@@ -46,21 +46,21 @@ export function findEvents(rows, heading, keyframes, fps) {
   }
   const turns = []; for (const i of hits) { const last = turns.at(-1); if (last && i <= last.b + w) last.b = i; else turns.push({ a: i, b: i }); }
   const t0 = keyframes[0].t, t1 = keyframes.at(-1).t, span = t1 - t0;
-  const ev = [{ t: +t0.toFixed(2), label: 'Mapping starts' }];
+  const ev = [{ t: +t0.toFixed(2), label: `${kind} starts` }];
   turns.forEach((s, j) => {
     const t = (s.a + w / 2) / fps; let label = 'Turn on the spot';
     if (j === 0 && t < t0 + 0.4 * span) label = 'Sync turn (start)'; else if (j === turns.length - 1 && t > t0 + 0.6 * span) label = 'Sync turn (end)';
     ev.push({ t: +t.toFixed(2), label });
   });
-  ev.push({ t: +t1.toFixed(2), label: 'Mapping ends' });
+  ev.push({ t: +t1.toFixed(2), label: `${kind} ends` });
   return ev.sort((a, b) => a.t - b.t);
 }
 
 // window.TOUR for the viewer. rows are packed per frame: x cm, y cm, heading 0.1 deg, robot-forward longitude 0.1 deg.
-export function tourData({ id, title, fps, rows, heading, fwd, keyframes, events, map, camera, ctrlOffset, robotOffset, hasFront, sync }) {
+export function tourData({ id, title, fps, rows, heading, fwd, keyframes, events, map, camera, ctrlOffset, robotOffset, hasFront, sync, kind = 'Mapping' }) {
   const packed = []; for (let i = 0; i < rows.length; i++) packed.push(Math.round(rows[i][0] * 100), Math.round(rows[i][1] * 100), Math.round(heading[i] * 10), Math.round(fwd[i] * 10));
   return {
-    id, title, fps, frames: rows.length, duration: rows.length / fps,
+    id, title, kind, fps, frames: rows.length, duration: rows.length / fps,
     video: 'media/pano_4k.mp4', controller: hasFront ? 'media/controller.mp4' : null,
     ctrlOffset, robotOffset, mountYaw: camera.mountYaw,
     map: { png: 'data/occ_grid.png', res: map.res, origin: map.origin, w: map.W, h: map.H },
