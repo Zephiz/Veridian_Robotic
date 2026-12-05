@@ -234,15 +234,27 @@ setInterval(() => { if (bright.auto && !document.hidden) autoBright(); }, 700);
 
 // ---------------- 10. robot cover ----------------
 function logoCanvas() {
-  const S = 512, c = mk('canvas'); c.width = S; c.height = S; const x = c.getContext('2d'), R = S / 2;
-  const g = x.createRadialGradient(R, R, R * 0.8, R, R, R); g.addColorStop(0, 'rgba(18,22,30,1)'); g.addColorStop(1, 'rgba(18,22,30,0)');
+  const S = 512, c = mk('canvas'); c.width = S; c.height = S; const x = c.getContext('2d'), R = S / 2, L = window.VERIDIAN_LOGO;
+  // dark disc, fading out at its edge so it blends into the floor
+  const g = x.createRadialGradient(R, R, R * 0.78, R, R, R); g.addColorStop(0, 'rgba(14,24,21,1)'); g.addColorStop(1, 'rgba(14,24,21,0)');
   x.fillStyle = g; x.beginPath(); x.arc(R, R, R, 0, 7); x.fill();
-  x.strokeStyle = 'rgba(79,179,255,.35)'; x.lineWidth = 3; x.beginPath(); x.arc(R, R, R * 0.36, 0, 7); x.stroke();
-  // small V mark and the name in the middle, upright when the robot's front is at the top of the view
-  x.fillStyle = '#4fb3ff'; x.beginPath(); x.moveTo(R - 26, R - 56); x.lineTo(R - 11, R - 56); x.lineTo(R, R - 30); x.lineTo(R + 11, R - 56); x.lineTo(R + 26, R - 56); x.lineTo(R + 6, R - 10); x.lineTo(R - 6, R - 10); x.closePath(); x.fill();
-  x.fillStyle = '#e8eaef'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = '600 26px Segoe UI, system-ui, sans-serif'; x.fillText('VERIDIAN', R, R + 16);
-  x.fillStyle = '#9aa1ad'; x.font = '500 14px Segoe UI, system-ui, sans-serif'; x.fillText('ROBOTICS', R, R + 40);
+  if (!L) {   // a viewer copied without veridian-logo.js: the name only
+    x.fillStyle = '#e8eaef'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '600 26px Segoe UI, system-ui, sans-serif'; x.fillText('VERIDIAN', R, R);
+    return c;
+  }
+  // the Veridian logo (veridian-logo.js, made by tools/brand/make_logo.py): emblem above, name below,
+  // upright when the robot's front is at the top of the view
+  const k = 1.15, wk = R / L.wordWidth, H = 100 * k + 14 + (L.wordCap * 1.75 + L.subCap + 2) * wk;   // name 1 radius wide
+  const ex = R - 50 * k, ey = R - H / 2;
+  x.save(); x.translate(ex, ey); x.scale(k, k);
+  x.strokeStyle = L.colors.green; x.lineWidth = L.ringWidth; x.stroke(new Path2D(L.ring));
+  x.fillStyle = L.colors.light; x.beginPath(); x.arc(L.dot[0], L.dot[1], L.dot[2], 0, 7); x.fill();
+  x.fillStyle = L.colors.green; x.fill(new Path2D(L.vLeft)); x.fillStyle = L.colors.light; x.fill(new Path2D(L.vRight));
+  x.restore();
+  x.save(); x.translate(R - L.wordWidth * wk / 2, ey + 100 * k + 14 + L.wordCap * wk); x.scale(wk, wk);
+  x.fillStyle = L.colors.paper; x.fill(new Path2D(L.word));
+  x.translate(0, L.wordCap * 0.75 + L.subCap + 2); x.fillStyle = L.colors.greyDark; x.fill(new Path2D(L.sub));
+  x.restore();
   return c;
 }
 let coverOn = localStorage.getItem(LS_COVER) === '1';
@@ -263,7 +275,7 @@ const chk = (text, title, on, fn) => { const l = mk('label', 'tl-chk'), i = mk('
 const autoChk = chk('Auto brightness', 'Brighten dark places automatically', bright.auto, v => { bright.auto = v; if (!v) applyBright(bright.b); else autoBright(); });
 const bReset = mk('button', 'tl-small', 'Normal'); bReset.type = 'button'; bReset.onclick = () => { bright.auto = false; autoChk.checked = false; applyBright(1); }; bRow.append(bReset);
 dm.append(mk('div', 'tl-sep'));
-const coverChk = chk('Cover the robot (logo)', 'Hide the robot under the camera with a small Veridian disc', coverOn, setCover);
+const coverChk = chk('Cover the robot (logo)', 'Hide the robot under the camera with the Veridian logo', coverOn, setCover);
 const pathChk = chk('Path on the floor (W)', 'The route drawn on the floor: walked part blue, the part ahead lighter', pathOn, setPath);
 dm.append(mk('div', 'tl-sep'));
 const planChk = chk('Floor plan (M)', 'Show or hide the floor plan', st.mapOn, v => { if (v !== st.mapOn) V.toggleMap(); });
@@ -453,5 +465,5 @@ helpRow('W', 'show / hide the robot\'s path on the floor (walked part blue, the 
 helpRow('☀ / ⛶', 'brightness, robot cover, panels on/off / full screen');
 if (touch) { helpRow('tablet', 'one finger turns, two fingers zoom, tap plays / pauses, double-tap goes there'); }
 
-window.__tools = { toast, copyLink, viewHash, viewLink, applyHash, savePicture, save360, printView, printSheet, viewCanvas, planCrop, applyBright, autoBright, meanLuma, setCover, setPath, get pathOn() { return pathOn; }, pathPoints, toggleFs, floorPoint, nearestFrame, goTo, hooksPreview: () => hooks.pathPreview, renderPreview, get bright() { return bright; }, get ring() { return ring; } };
+window.__tools = { toast, logoCanvas, copyLink, viewHash, viewLink, applyHash, savePicture, save360, printView, printSheet, viewCanvas, planCrop, applyBright, autoBright, meanLuma, setCover, setPath, get pathOn() { return pathOn; }, pathPoints, toggleFs, floorPoint, nearestFrame, goTo, hooksPreview: () => hooks.pathPreview, renderPreview, get bright() { return bright; }, get ring() { return ring; } };
 })();

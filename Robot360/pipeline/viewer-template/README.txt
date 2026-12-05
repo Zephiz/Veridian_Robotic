@@ -2,7 +2,7 @@ VIEWER TEMPLATE
 ===============
 
 These files become each session's viewer\ when "Process Session" runs (index.html, notes.js, notes.css,
-cloudview.js, measure.js, measure.css, tools.js, tools.css, rooms.js, bim.js, bim.css, layout.js, layout.css, serve.mjs, Open 360 Viewer.cmd are copied;
+cloudview.js, measure.js, measure.css, tools.js, tools.css, veridian-logo.js, veridian-mark.svg, rooms.js, bim.js, bim.css, layout.js, layout.css, serve.mjs, Open 360 Viewer.cmd are copied;
 data\ and media\ are written for that run).
 
   notes.js       notes pinned to the building (data\annotations.json)
@@ -15,8 +15,8 @@ data\ and media\ are written for that run).
   tools.js       Share menu: link to this exact view (#view=time,direction,pitch,zoom,mode), S = picture of the
                  view stamped with run, time, position, direction; full 360 frame (8K when the export is there);
                  one-page PDF of the view (picture, plan, notes and measurements in view).
-                 ☀ menu: brightness (slider, auto), robot cover (small Veridian disc over the robot, off by
-                 default), plan / front camera / info panel on and off. ⛶ full screen.
+                 ☀ menu: brightness (slider, auto), robot cover (the Veridian logo over the robot, from veridian-logo.js;
+                 off by default), plan / front camera / info panel on and off. ⛶ full screen.
                  Double-click (double-tap) the floor or a thing: go to the nearest moment there, same direction.
                  W (or ☀ menu): the robot's path drawn on the floor of the 360 view, walked part deeper blue,
                  the part ahead light blue, hidden behind walls; on by default.
