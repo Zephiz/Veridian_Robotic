@@ -1,6 +1,6 @@
 // Self-test of holo360d-to-session.mjs without the dataset: renders a small Holo360D-style scene (a 7 x 4.5 x 2.6 m
 // room, a handheld camera walking through it tilted up to 12 deg, lidar-style axes x forward / y left / z up, poses
-// camera-to-world), runs the converter on it and checks what it worked out against the truth.
+// written as Holo360D does: camera position, then the camera-to-world rotation transposed), runs the converter on it and checks what it worked out against the truth.
 //   node tools/public-datasets/test-synthetic.mjs [scratch folder]
 import { mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -45,7 +45,8 @@ for (let k = 0; k < N; k++) {
       img[o] = c[0]; img[o + 1] = c[1]; img[o + 2] = c[2]; dep[v * W + u] = best; } }
   const jpg = spawnSync(FFMPEG, ['-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-i', '-', '-q:v', '2', '-f', 'mjpeg', '-'], { input: img, maxBuffer: 1e9 }).stdout;
   files.push([`Synth/rgb/${ts}.jpg`, jpg]);
-  files.push([`Synth/poses/${ts}.txt`, Buffer.from([...P.t, ...M].map(v => v.toFixed(6)).join(' ') + '\n')]);
+  const Mt = [M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]];   // written like Holo360D: position, then the rotation transposed
+  files.push([`Synth/poses/${ts}.txt`, Buffer.from([...P.t, ...Mt].map(v => v.toFixed(6)).join(' ') + '\n')]);
   if (k % 3 === 0) { const exr = spawnSync(FFMPEG, ['-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'grayf32le', '-s', `${W}x${H}`, '-i', '-', '-c:v', 'exr', '-compression', 'zip16', '-format', 'float', '-f', 'image2pipe', '-'], { input: Buffer.from(dep.buffer), maxBuffer: 1e9 }).stdout;
     files.push([`Synth/depth/pointcloud_depth/${ts}.exr`, exr]); }
   process.stdout.write(`\r  rendering ${k + 1}/${N}   `);

@@ -10,6 +10,8 @@ if (!V || !V.hooks) return;
 const { T, FPS, D2R, fx, fy, fh, ffwd, fmt, clampF, hooks, st, pv, cv, mapCv, tl } = V;
 const MP = T.map;
 const CAM = T.camera || { cz: 0.615, dfwd: 0.1, dleft: -0.04, dyaw: -0.4, floorZ: -0.58, ceilZ: 2.15 };
+// camera height: fixed on the robot (camera.cz); a run carried by hand can give it per frame (T.camZ, cm)
+const camZ = i => (T.camZ ? T.camZ[clampF(i)] / 100 : CAM.cz);
 const $ = id => document.getElementById(id);
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -58,7 +60,7 @@ const cloudReady = (T.cloud ? fetch(T.cloud).then(r => { if (!r.ok) throw new Er
 // 360 camera at frame i: position in the map frame and K, where image longitude = K - world azimuth
 function camAt(i) {
   const h = fh(i) * D2R, c = Math.cos(h), s = Math.sin(h);
-  return { x: fx(i) + CAM.dfwd * c - CAM.dleft * s, y: fy(i) + CAM.dfwd * s + CAM.dleft * c, z: CAM.cz, K: (ffwd(i) + fh(i) + CAM.dyaw) * D2R };
+  return { x: fx(i) + CAM.dfwd * c - CAM.dleft * s, y: fy(i) + CAM.dfwd * s + CAM.dleft * c, z: camZ(i), K: (ffwd(i) + fh(i) + CAM.dyaw) * D2R };
 }
 const w2c = (cam, vx, vy, vz) => { const s = Math.sin(cam.K), c = Math.cos(cam.K); return [s * vx - c * vy, vz, c * vx + s * vy]; };   // world vector -> camera (equirect) space
 const c2w = (cam, d) => { const s = Math.sin(cam.K), c = Math.cos(cam.K); return [s * d[0] + c * d[2], -c * d[0] + s * d[2], d[1]]; };
@@ -270,7 +272,7 @@ function worldVisible(n, cam) {
 const notePos = n => n.anchor === 'world' && n.world ? { x: n.world.c[0], y: n.world.c[1] } : { x: fx(n.frame), y: fy(n.frame) };
 function surfaceText(n) {
   const w = n.world; if (!w) return '';
-  if (w.src === 'plane') return w.c[2] < CAM.cz ? 'the floor (estimated, no lidar points there)' : 'the ceiling (estimated, no lidar points there)';
+  if (w.src === 'plane') return w.c[2] < (w.cam ? w.cam[2] : CAM.cz) ? 'the floor (estimated, no lidar points there)' : 'the ceiling (estimated, no lidar points there)';
   const nm = w.normal; if (!nm) return 'a surface';
   if (nm[2] > 0.8) return w.c[2] < CAM.floorZ + 0.25 ? 'the floor' : 'a flat surface';
   if (nm[2] < -0.8) return 'the ceiling';

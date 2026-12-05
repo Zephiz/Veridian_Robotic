@@ -131,13 +131,13 @@ async function save360() {
   const f = st.frame, name = `${stampName()}_${tStamp(f / FPS)}_frame${f}_360.jpg`;
   if (V.stillAvail) {
     toast('Getting the full-size 360 frame…', 8000);
-    try { const r = await fetch('still?f=' + f); if (!r.ok) throw new Error(r.status); download(await r.blob(), name); toast('Full 360 frame (from the 8K export) saved to Downloads'); return; }
+    try { const r = await fetch('still?f=' + f); if (!r.ok) throw new Error(r.status); download(await r.blob(), name); toast('Full-size 360 frame (from the export) saved to Downloads'); return; }
     catch (e) { console.warn('still failed', e); }
   }
   if (pv.readyState < 2) { toast('The video is still loading'); return; }
   const out = mk('canvas'); out.width = pv.videoWidth; out.height = pv.videoHeight; out.getContext('2d').drawImage(pv, 0, 0);
   download(await new Promise(r => out.toBlob(r, 'image/jpeg', 0.92)), name);
-  toast(`360 frame saved (${pv.videoWidth} × ${pv.videoHeight} from the video; no 8K export found)`);
+  toast(`360 frame saved (${pv.videoWidth} × ${pv.videoHeight} from the video; no full-size export found)`);
 }
 
 // ---------------- print (one-page PDF of a view, notes report) ----------------

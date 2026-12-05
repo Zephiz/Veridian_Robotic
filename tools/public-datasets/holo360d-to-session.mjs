@@ -33,7 +33,7 @@ const scene = (names.find(n => /\/rgb\//.test(n)) || '').split('/')[0] || 'scene
 const TITLE = opt('--title', `Holo360D ${scene} (public dataset test)`), ID = `holo360d_${scene}`.toLowerCase();
 const tsOf = n => +basename(n).replace(/\.(jpg|txt|exr)$/, '');
 const rgb = new Map(names.filter(n => /\/rgb\/[^/]+\.jpg$/.test(n)).map(n => [tsOf(n).toFixed(6), n]));
-const poseOf = new Map(names.filter(n => /\/poses\/[^/]+\.txt$/.test(n)).map(n => {
+const poseOf = new Map(names.filter(n => /\/poses\/\d+(\.\d+)?\.txt$/.test(n)).map(n => {
   const v = A.get(n)().toString().trim().split(/\s+/).map(Number); if (v.length !== 12 || !v.every(Number.isFinite)) throw new Error(`${n}: expected 12 numbers`);
   return [tsOf(n).toFixed(6), { t: v.slice(0, 3), M: v.slice(3) }];
 }));
@@ -48,17 +48,18 @@ log(`  frame spacing ${dtMed.toFixed(3)} s (${(1 / dtMed).toFixed(2)} per second
 
 // ---------------------------------------------------------------- 2. image / pose convention
 // base direction of an equirect pixel: lon = -180..180 left to right, lat = +90 top; b = (cos lat sin lon, sin lat, cos lat cos lon)
-// candidate camera direction d = S b (S = signed axis permutation), world X = M d r + t (camera-to-world) or M^T (d r - t)
+// candidate camera direction d = S b (S = signed axis permutation), world X = R d r + o with R = M or M^T and o = t or -R t
 const perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]], cands = [];
-for (const p of perms) for (let sg = 0; sg < 8; sg++) for (const inv of [false, true]) {
-  const S = [0, 0, 0, 0, 0, 0, 0, 0, 0]; for (let r = 0; r < 3; r++) S[3 * r + p[r]] = sg & (1 << r) ? -1 : 1; cands.push({ S, inv });
+for (const p of perms) for (let sg = 0; sg < 8; sg++) for (const inv of [false, true]) for (const pos of ['t', '-Rt']) {
+  const S = [0, 0, 0, 0, 0, 0, 0, 0, 0]; for (let r = 0; r < 3; r++) S[3 * r + p[r]] = sg & (1 << r) ? -1 : 1; cands.push({ S, inv, pos });
 }
 const mul = (a, b) => { const o = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o.push(a[3 * r] * b[c] + a[3 * r + 1] * b[3 + c] + a[3 * r + 2] * b[6 + c]); return o; };
 const tr = a => [a[0], a[3], a[6], a[1], a[4], a[7], a[2], a[5], a[8]];
 const apply = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
 // rotation base direction -> world, and camera position, for a pose under a candidate
 const camRot = (c, P) => c.inv ? mul(tr(P.M), c.S) : mul(P.M, c.S);
-const camPos = (c, P) => c.inv ? apply(tr(P.M), P.t).map(v => -v) : P.t;
+// position: t itself, or -R^T t / -R t when the file holds the world-to-camera transform (Holo360D: t is the position, R transposed)
+const camPos = (c, P) => c.pos === 't' ? P.t : apply(c.inv ? tr(P.M) : P.M, P.t).map(v => -v);
 const depthCache = new Map();
 function depthPoints(name, step) {   // [base dir x,y,z, range] for every step-th pixel with a return
   const key = name + '|' + step; if (depthCache.has(key)) return depthCache.get(key);
@@ -81,11 +82,12 @@ function overlap(a, b, vox = 0.06) {   // share of b's points within one voxel o
   return hit / Math.max(1, n);
 }
 if (depthNames.length < 2) throw new Error('need at least two depth maps to work out the convention');
-const pairs = [[0, 1], [1, 2], [Math.floor(depthNames.length / 2), Math.floor(depthNames.length / 2) + 1]].filter(([a, b]) => b < depthNames.length);
+const pairs = [[1, 2], [2, 3], [Math.floor(depthNames.length / 2), Math.floor(depthNames.length / 2) + 1]].filter(([a, b]) => b < depthNames.length);
+if (!pairs.length) pairs.push([0, 1]);
 const scored = cands.map(c => ({ c, s: pairs.reduce((m, [a, b]) => m + overlap(worldPts(c, depthNames[a], 12), worldPts(c, depthNames[b], 12)), 0) / pairs.length }))
   .sort((a, b) => b.s - a.s);
 // equal scores = the same world mapping written two ways; the runner-up is the best one that maps differently
-const sameMap = (a, b) => { const P = poseAtDepth(depthNames[0]); const ra = camRot(a, P), rb = camRot(b, P); return ra.every((v, i) => Math.abs(v - rb[i]) < 1e-6); };
+const sameMap = (a, b) => { const P = poseAtDepth(depthNames[0]); const ra = camRot(a, P), rb = camRot(b, P), oa = camPos(a, P), ob = camPos(b, P); return ra.every((v, i) => Math.abs(v - rb[i]) < 1e-6) && oa.every((v, i) => Math.abs(v - ob[i]) < 1e-6); };
 const best = scored[0], second = scored.find(x => !sameMap(x.c, best.c));
 log(`  convention: depth maps agree on ${(best.s * 100).toFixed(1)}% of points (next best ${(second.s * 100).toFixed(1)}%)`);
 if (best.s < 0.5 || best.s - second.s < 0.15) throw new Error('could not tell the image / pose convention apart - check the dataset');
@@ -198,7 +200,8 @@ const tour = {
   id: ID, title: TITLE, kind: 'Handheld (public dataset)', fps: FPS, frames: NV, duration,
   video: 'media/pano_4k.mp4', controller: null, ctrlOffset: 0, robotOffset: 0, mountYaw: 0,
   map: { png: 'data/occ_grid.png', res: RES, origin, w: GW, h: GH },
-  rows, keyframes: frames.map((f, j) => ({ k: j, t: +(f.ts - T0).toFixed(3), x: +cams[j].o[0].toFixed(3), y: +cams[j].o[1].toFixed(3), yaw: +heading[j].toFixed(2) })),
+  rows, camZ: src.map(j => Math.round(cams[j].o[2] * 100)),   // hand-held: the camera height changes (cm, per video frame)
+  keyframes: frames.map((f, j) => ({ k: j, t: +(f.ts - T0).toFixed(3), x: +cams[j].o[0].toFixed(3), y: +cams[j].o[1].toFixed(3), yaw: +heading[j].toFixed(2) })),
   events: [],
   camera: { cz: +cz.toFixed(3), dfwd: 0, dleft: 0, dyaw: 0, floorZ, ceilZ },
   cloud: 'data/cloud.bin',

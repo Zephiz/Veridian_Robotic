@@ -80,14 +80,18 @@ if (tgt) {
 } else check('double-click on the floor ahead goes there', false, 'no visible floor point 1.5-3.5 m ahead on the path');
 
 // ---- measuring in the 360 view: floor to ceiling straight down / up, and wall to wall at camera height
-await ev(() => window.__notes.cloudReady); await seek(at(0.5));
-await page.keyboard.press('d');
+await ev(() => window.__notes.cloudReady);
 const click = async (rel, pitch) => { await ev(([r, q]) => { const V = window.__viewer; V.setView(V.ffwd(V.st.frame) + r, q, 90); }, [rel, pitch]); await page.waitForTimeout(250); await page.mouse.click(800, 450); await page.waitForTimeout(400); };
+// a moment where the floor under the camera is clear (free on the plan), so straight down lands on the floor, not furniture
+const clear = await ev(() => { const V = window.__viewer, M = V.T.map, occ = V.occRaw;
+  for (const u of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) { const i = Math.round(u * (V.N - 1)), gx = Math.floor((V.fx(i) - M.origin[0]) / M.res), gy = Math.floor(M.h - (V.fy(i) - M.origin[1]) / M.res);
+    let free = true; for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if ((occ[(gy + dy) * M.w + gx + dx] ?? 0) < 250) free = false; if (free) return i / V.FPS; } return 0.5 * V.T.duration; });
+await seek(clear); await page.keyboard.press('d');
 await click(0, -80); await click(0, 80);
 await page.keyboard.press('Escape');
-const ms = await ev(() => window.__measure.doc.items.map(m => ({ ...window.__measure.parts(m.a, m.b), pm: Math.hypot(m.ea, m.eb) })));
+const ms = await ev(() => window.__measure.doc.items.map(m => ({ ...window.__measure.parts(m.a, m.b), a: m.a, b: m.b, pm: Math.hypot(m.ea, m.eb) })));
 const room = T.camera.ceilZ - T.camera.floorZ;
-check('360 measure: floor to ceiling = room height', ms[0] && Math.abs(ms[0].v - room) < 0.1, ms[0] ? `${ms[0].v.toFixed(3)} m (±${(ms[0].pm * 100).toFixed(0)} cm) vs ${room.toFixed(2)} m from the cloud` : 'no measurement');
+check('360 measure: floor to ceiling = room height', ms[0] && Math.abs(ms[0].v - room) < 0.1, ms[0] ? `at ${clear.toFixed(1)} s: ${ms[0].v.toFixed(3)} m (±${(ms[0].pm * 100).toFixed(0)} cm; floor end z ${ms[0].a[2]}, ceiling end z ${ms[0].b[2]}) vs ${room.toFixed(2)} m from the cloud` : 'no measurement');
 await shot(page, '05_measure_360');
 
 // ---- a note pinned to the building (needs the cloud under the click)
@@ -108,8 +112,9 @@ await ev(() => window.__cloud.overview()); await page.waitForTimeout(700); await
 await page.keyboard.press('t'); await page.waitForTimeout(500);
 const want = Math.round(at(0.7) * T.fps), sp = await ev(i => { const V = window.__viewer; return window.__cloud.project([V.fx(i), V.fy(i), V.T.camera.floorZ + 0.04]); }, want);
 if (sp) { await page.mouse.click(sp[0], sp[1]); await page.waitForTimeout(700); }
-const fNow = await ev(() => window.__viewer.st.frame);
-check('click on the path in the cloud jumps the 360 view', sp && Math.abs(fNow - want) <= 3 * T.fps, `frame ${fNow} (clicked at ${want})`);
+const jump = await ev(w => { const V = window.__viewer, f = V.st.frame; return { f, d: Math.hypot(V.fx(f) - V.fx(w), V.fy(f) - V.fy(w)) }; }, want);
+// a walk that comes back the same way passes the spot more than once: the viewer then picks the pass nearest in time within 40 cm (cloudview.js pickPath)
+check('click on the path in the cloud jumps the 360 view there', sp && jump.d < 0.4, `frame ${jump.f}, ${(jump.d * 100).toFixed(0)} cm from the clicked spot (frame ${want})`);
 await shot(page, '08_cloud_top');
 const head = await ev(() => fetch(window.__viewer.T.cloudInfo.las, { method: 'HEAD' }).then(r => r.status + ' ' + r.headers.get('content-length')));
 check('LAS download served', head.startsWith('200'), head);
