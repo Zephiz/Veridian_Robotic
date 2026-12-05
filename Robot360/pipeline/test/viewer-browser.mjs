@@ -105,6 +105,17 @@ await page.mouse.click(800, 120); await shot(page, '03_robot_cover');
 await page.click('#dispBtn'); await page.locator('.tl-chk', { hasText: 'Cover the robot' }).click(); await page.mouse.click(800, 120);
 await ev(() => { window.__viewer.pv.pause(); window.__viewer.lookAhead(); }); await page.waitForTimeout(100);
 
+// ---- path on the floor (on by default, W turns it off)
+await seek(40); await ev(() => { const V = window.__viewer; V.lookAhead(); V.st.pitch = -15; V.st.fov = 100; V.st.dirty = true; V.updateHud(); }); await page.waitForTimeout(300);
+const pathPx = () => ev(() => { const c = document.getElementById('tlOv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) n++; return n; });
+const pp = await ev(() => { const p = window.__tools.pathPoints().filter(Boolean); return { n: p.length, walked: p.filter(q => q.walked && q.seen).length, ahead: p.filter(q => !q.walked && q.seen).length, hidden: p.filter(q => !q.seen).length }; });
+const px1 = await pathPx();
+check('path on the floor drawn (walked and ahead)', await ev(() => window.__tools.pathOn) && px1 > 500 && pp.walked > 3 && pp.ahead > 3, `${px1} px; points walked ${pp.walked}, ahead ${pp.ahead}, behind walls ${pp.hidden}`);
+await shot(page, '04a_floor_path');
+await page.mouse.move(800, 200); await page.keyboard.press('w'); await page.waitForTimeout(150); const px2 = await pathPx();
+check('W hides the path, W shows it again', px2 < 50 && await ev(() => localStorage.getItem('robot360.floorPath')) === '0', `${px2} px when hidden`);
+await page.keyboard.press('w'); await page.waitForTimeout(100);
+
 // ---- 5. double-click the floor
 await seek(40); await ev(() => { const V = window.__viewer; V.lookAhead(); V.st.pitch = -20; V.st.fov = 90; V.st.dirty = true; V.updateHud(); }); await page.waitForTimeout(200);
 const before = await ev(() => { const V = window.__viewer, i = V.st.frame; return { f: i, x: V.fx(i), y: V.fy(i), az: V.viewMapHeading() }; });
