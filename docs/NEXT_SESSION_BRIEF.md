@@ -135,6 +135,14 @@ won't need to clone anything:
     on the GOS when the X5 is plugged in.
   - The panel is an aviation-plug panel at the back. Official cables are needed, and there's an external-power
     switch under the cover.
+- **Front and rear lights:** switched on and off with protocol message 1101/2 (`Front`/`Back` 0 or 1); colour
+  effects with 1101/14.
+  - **Not used for the demo** (the office is lit). Later it's useful for dark sites (unlit floors, plant rooms,
+    stairwells), mainly for the front camera.
+  - If used: keep the lights **on or off for the whole run, never switched mid-run**. A sudden brightness change
+    disturbs the pipeline's motion matching and body tracking.
+  - A capture-status colour (for example during inspection stops) is a nice touch for later. Only with the
+    user's OK.
 - **Sleep mode** (firmware ≥1.1.2): the robot lies down after a period with no messages. Keep this in mind
   for long idle periods; the protocol has a heartbeat (1.2.1) and sleep settings (1.2.9).
 - **Mapping** on NOS:
