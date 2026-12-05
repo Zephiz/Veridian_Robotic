@@ -10,6 +10,10 @@
 //   sessions folder, or the one given with --session <name or folder> (env PREVIEW_SESSION).
 // - /api/rooms stores named rooms drawn on the floor plan in data/rooms.json; /thumb?s=<second> is a small 360 frame
 //   for the floor-plan hover preview when the pipeline has not written data/thumbs
+// - data/bim/* is the design model for BIM compare (bim.js): this session's own (data/bim/model.json, from
+//   "robot360 bim import --session") or else its floor's, shared by every run on it
+//   (<data>/sites/<site>/bim/<floor>/, from session.json "site" and "floor"); /api/bim/align and
+//   /api/bim/measurements store the model's placement on the map and the design measurements beside the model
 // usage: node serve.mjs [--open] [--lan] [--port N] [--notes-dir DIR] [--session NAME]   env: PORT, MASTER_8K (path to the 8K export), NOTES_DIR
 import http from 'node:http';
 import { createReadStream, statSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync, readFileSync, writeFileSync } from 'node:fs';
@@ -132,6 +136,16 @@ function readBody(req, limit) {
     req.on('end', () => resolve(Buffer.concat(chunks))); req.on('error', reject);
   });
 }
+// ---- BIM compare: where the design model is (this session's own, else its floor's in the site folder) ----
+function bimDir() {
+  const own = join(DATA, 'data', 'bim');
+  if (existsSync(join(own, 'model.json'))) return own;
+  try {
+    const s = JSON.parse(readFileSync(join(DATA, '..', 'session.json'), 'utf8'));
+    if (s.site && s.floor) { const f = join(DATA, '..', '..', '..', 'sites', String(s.site), 'bim', String(s.floor)); if (existsSync(join(f, 'model.json'))) return f; }
+  } catch { }
+  return own;
+}
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
 async function notesApi(req, res, url) {
   try {
@@ -155,6 +169,19 @@ async function notesApi(req, res, url) {
         if (existsSync(F)) writeFileSync(F.replace(/\.json$/, '.bak.json'), readFileSync(F));
         const tmp = F + '.tmp'; writeFileSync(tmp, JSON.stringify(data, null, 1)); renameSync(tmp, F);
         return json(res, 200, { ok: true, count: data.items.length });
+      }
+    }
+    const b = /^\/api\/bim\/(align|measurements)$/.exec(url.pathname);
+    if (b) {   // the model's placement on the map, design measurements: next to the model (shared by the floor's runs)
+      const dir = bimDir(), F = join(dir, b[1] + '.json');
+      if (req.method === 'GET') return existsSync(F) ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }), createReadStream(F).pipe(res)) : json(res, 200, b[1] === 'align' ? {} : { version: 1, items: [] });
+      if (req.method === 'PUT') {
+        const data = JSON.parse((await readBody(req, 5e6)).toString('utf8'));
+        if (b[1] === 'align' ? !(data && Number.isFinite(data.theta) && Number.isFinite(data.tx) && Number.isFinite(data.ty) && Number.isFinite(data.tz)) : !(data && Array.isArray(data.items))) return json(res, 400, { error: 'bad ' + b[1] });
+        if (!existsSync(join(dir, 'model.json'))) return json(res, 404, { error: 'no design model here' });
+        if (existsSync(F)) writeFileSync(F.replace(/\.json$/, '.bak.json'), readFileSync(F));
+        const tmp = F + '.tmp'; writeFileSync(tmp, JSON.stringify(data, null, 1)); renameSync(tmp, F);
+        return json(res, 200, { ok: true });
       }
     }
     const m = /^\/api\/snapshot\/([A-Za-z0-9_-]{1,64})\.jpg$/.exec(url.pathname);
@@ -183,6 +210,8 @@ const server = http.createServer((req, res) => {
     return still(req, res, f);
   }
   const rel = normalize(decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)).replace(/^[\\/]+/, '');
+  const bm = /^data[\\/]bim[\\/](model\.json|model\.bin)$/.exec(rel);
+  if (bm) return sendFile(req, res, join(bimDir(), bm[1]));
   const base = /^(data|media)[\\/]/.test(rel) ? DATA : ROOT;   // page files from here, recordings from the session
   const file = join(base, rel);
   if (!file.startsWith(base + sep)) { res.writeHead(403); return res.end(); }
