@@ -2,14 +2,31 @@ VIEWER TEMPLATE
 ===============
 
 These files become each session's viewer\ when "Process Session" runs (index.html, notes.js, notes.css,
-cloudview.js, measure.js, measure.css, serve.mjs, Open 360 Viewer.cmd are copied; data\ and media\ are written
-for that run).
+cloudview.js, measure.js, measure.css, tools.js, tools.css, rooms.js, serve.mjs, Open 360 Viewer.cmd are copied;
+data\ and media\ are written for that run).
 
   notes.js       notes pinned to the building (data\annotations.json)
   cloudview.js   P: the point cloud in 3D (data\cloud.bin, 3 cm grid), linked to the path and the 360 view;
                  K cycles ceiling hidden / everything / a 1.0-1.5 m slice; "Download LAS" = data\cloud_full.las
   measure.js     D: point-to-point measuring in the 360 view or the cloud, with the precision next to the number
                  (data\measurements.json)
+  notes.js also  assigned to and due date (typed, never filled in), filters by category / severity / room, sort,
+                 Print = report of the listed notes (browser Print / Save as PDF)
+  tools.js       Share menu: link to this exact view (#view=time,direction,pitch,zoom,mode), S = picture of the
+                 view stamped with run, time, position, direction; full 360 frame (8K when the export is there);
+                 one-page PDF of the view (picture, plan, notes and measurements in view).
+                 ☀ menu: brightness (slider, auto), robot cover (small Veridian disc over the robot, off by
+                 default), plan / front camera / info panel on and off. ⛶ full screen.
+                 Double-click (double-tap) the floor or a thing: go to the nearest moment there, same direction.
+                 Hover the timeline or the plan's path: a picture of that moment (data\thumbs, 1 per second,
+                 written by the pipeline; older sessions get them from the server on demand).
+  rooms.js       "Rooms" on the plan: click corners, double-click, type the name (data\rooms.json; in the site
+                 viewer per floor in site.json). The info panel says which room; notes get their room.
+  index.html     plan zoom (wheel, pinch, ＋ −), pan (drag), ⤢ enlarge; two-row control bar that folds to the
+                 timeline (▾ or Tab) and fades while playing; tablets: one finger turns, two fingers zoom.
+
+Tablets on site (same Wi-Fi as the PC running the viewer):  node serve.mjs --lan   (or robot360 view --site <s> --lan)
+  prints the address to open on the tablet. Without --lan the viewer is only reachable from this PC.
 
 Try changes before processing a run
   Double-click "Open 360 Viewer.cmd" in this folder. It opens the template with the data of the first
@@ -21,6 +38,8 @@ Test without recordings (run 003 fixtures):
   node ..\test\viewer-run003.mjs <Robot360_Data\fixtures\run003> <out folder>
   node serve.mjs --session <out folder>
   node ..\test\measure-check.cjs        (browser check: needs Playwright + Chromium)
+  node ..\test\viewer-browser.mjs --shots <folder>   (30 checks of the tools above, desktop and tablet; adds a test
+                                                      note and room to that scratch viewer)
 
 Notes made in the preview are saved into that session's viewer\data, the same as in its own viewer.
 Sessions processed before a template change keep their old copy; run "Process Session" again to update them.

@@ -1,6 +1,6 @@
 // Shared helpers for the Robot360 pipeline: ffmpeg/ffprobe, logging, step cache, small maths.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, statSync, appendFileSync, mkdirSync, unlinkSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, statSync, appendFileSync, mkdirSync, unlinkSync, readdirSync, rmSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import os from 'node:os';
 
@@ -151,4 +151,19 @@ export function ffSync(args) {
   const r = spawnSync(FFMPEG, ['-hide_banner', '-v', 'error', '-y', ...args], { windowsHide: true, encoding: 'utf8', maxBuffer: 1e9 });
   if (r.status !== 0) throw new Error('ffmpeg failed: ' + (r.stderr || '').slice(-1500));
   return r;
+}
+
+// Floor-plan hover previews: one small 360 frame per second of the video (outDir/00000.jpg = 0 s, 00001.jpg = 1 s ...).
+// Every file is read back (a JPEG that does not end in FFD9 or has no size is cut off) -> { fps, w, h, n, dir }.
+export async function writeThumbs(video, outDir, { duration = 0, w = 768, fps = 1, label = 'hover previews' } = {}) {
+  rmSync(outDir, { recursive: true, force: true }); mkdirSync(outDir, { recursive: true });
+  await ffmpeg(['-y', '-i', video, '-map', '0:v:0', '-vf', `fps=${fps}:round=near,scale=${w}:${w / 2}:flags=area`, '-q:v', '5', '-start_number', '0', join(outDir, '%05d.jpg')], { total: duration, label });
+  const files = readdirSync(outDir).filter(n => /^\d{5}\.jpg$/.test(n)).sort();
+  for (const [k, n] of files.entries()) {
+    if (n !== `${String(k).padStart(5, '0')}.jpg`) throw new Error(`hover previews: ${n} out of order`);
+    const b = readFileSync(join(outDir, n));
+    if (b.length < 1000 || b[0] !== 0xff || b[1] !== 0xd8 || b[b.length - 2] !== 0xff || b[b.length - 1] !== 0xd9) throw new Error(`hover previews: ${n} is damaged`);
+  }
+  if (!files.length || (duration && files.length < Math.floor(duration * fps))) throw new Error(`hover previews: ${files.length} pictures for ${duration.toFixed(1)} s`);
+  return { fps, w, h: w / 2, n: files.length };
 }

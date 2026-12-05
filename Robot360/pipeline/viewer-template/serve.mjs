@@ -8,7 +8,9 @@
 //   the page, script and styles come from the template, data\ and media\ from the session's viewer. So a change to the
 //   template can be tried on real data before the next "Process Session". The session is the first recording in the
 //   sessions folder, or the one given with --session <name or folder> (env PREVIEW_SESSION).
-// usage: node serve.mjs [--open] [--port N] [--notes-dir DIR] [--session NAME]   env: PORT, MASTER_8K (path to the 8K export), NOTES_DIR
+// - /api/rooms stores named rooms drawn on the floor plan in data/rooms.json; /thumb?s=<second> is a small 360 frame
+//   for the floor-plan hover preview when the pipeline has not written data/thumbs
+// usage: node serve.mjs [--open] [--lan] [--port N] [--notes-dir DIR] [--session NAME]   env: PORT, MASTER_8K (path to the 8K export), NOTES_DIR
 import http from 'node:http';
 import { createReadStream, statSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, extname, normalize, dirname, sep, isAbsolute } from 'node:path';
@@ -20,6 +22,9 @@ import os from 'node:os';
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
 const PORT = Number(arg('--port') || process.env.PORT || 8360);
+// --lan: also reachable from other devices on this network (a tablet on site), not just this PC
+const HOST = process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1';
+const lanUrls = p => Object.values(os.networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => `http://${a.address}:${p}/`);
 // Template preview: find a session viewer to borrow data\ and media\ from (null = this folder has its own data).
 async function previewDir() {
   if (existsSync(join(ROOT, 'data', 'track.js'))) return null;
@@ -83,8 +88,35 @@ function still(req, res, f) {
     prune(); sendFile(req, res, existsSync(out) ? out : tmp, 'image/jpeg');
   });
 }
+// floor-plan hover preview for sessions processed before data/thumbs existed: one 768 x 384 frame per second of the
+// 4K video, made on demand (at most 2 ffmpeg at once) and kept in the stills cache
+const VIDEO = (() => { const d = join(DATA, 'media'); if (!existsSync(d)) return null; const v = readdirSync(d).filter(n => /\.mp4$/i.test(n)).sort((a, b) => (b.includes('4k') ? 1 : 0) - (a.includes('4k') ? 1 : 0))[0]; return v ? join(d, v) : null; })();
+const THUMB_KEY = VIDEO ? createHash('sha1').update(`${VIDEO}|${statSync(VIDEO).size}`).digest('hex').slice(0, 8) : '';
+const thumbJobs = new Map(); let thumbRunning = 0; const thumbQueue = [];
+function thumb(req, res, s) {
+  if (!VIDEO) { res.writeHead(404); return res.end('no video'); }
+  const out = join(CACHE, `thumb_${THUMB_KEY}_${s}.jpg`);
+  if (existsSync(out)) return sendFile(req, res, out, 'image/jpeg');
+  let p = thumbJobs.get(s);
+  if (!p) {
+    p = new Promise((resolve, reject) => {
+      const go = () => {
+        thumbRunning++; const tmp = out + '.part.jpg';
+        const proc = spawn('ffmpeg', ['-v', 'error', '-y', '-ss', String(s), '-i', VIDEO, '-frames:v', '1', '-vf', 'scale=768:384', '-q:v', '5', tmp], { windowsHide: true });
+        proc.on('close', code => {
+          thumbRunning--; thumbJobs.delete(s); if (thumbQueue.length) thumbQueue.shift()();
+          if (code !== 0 || !existsSync(tmp)) return reject(new Error('decode failed'));
+          try { renameSync(tmp, out); } catch { } resolve(out);
+        });
+      };
+      if (thumbRunning < 2) go(); else thumbQueue.push(go);
+    });
+    thumbJobs.set(s, p);
+  }
+  p.then(f => sendFile(req, res, f, 'image/jpeg'), e => { res.writeHead(500); res.end(String(e.message)); });
+}
 function prune() {
-  const files = readdirSync(CACHE).filter(n => n.endsWith('.jpg') && !n.includes('.part'))
+  const files = readdirSync(CACHE).filter(n => n.startsWith('f_') && n.endsWith('.jpg') && !n.includes('.part'))
     .map(n => ({ n, t: statSync(join(CACHE, n)).mtimeMs })).sort((a, b) => b.t - a.t);
   for (const { n } of files.slice(60)) try { unlinkSync(join(CACHE, n)); } catch { }
 }
@@ -114,8 +146,8 @@ async function notesApi(req, res, url) {
       const tmp = NOTES + '.tmp'; writeFileSync(tmp, JSON.stringify(data, null, 1)); renameSync(tmp, NOTES);
       return json(res, 200, { ok: true, count: data.items.length });
     }
-    if (url.pathname === '/api/measurements') {   // same file handling as the notes: previous version kept as .bak.json
-      const F = join(NOTES_DIR, 'measurements.json');
+    if (url.pathname === '/api/measurements' || url.pathname === '/api/rooms') {   // same file handling as the notes: previous version kept as .bak.json
+      const F = join(NOTES_DIR, url.pathname === '/api/rooms' ? 'rooms.json' : 'measurements.json');
       if (req.method === 'GET') return existsSync(F) ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }), createReadStream(F).pipe(res)) : json(res, 200, { version: 1, items: [] });
       if (req.method === 'PUT') {
         const data = JSON.parse((await readBody(req, 5e6)).toString('utf8'));
@@ -145,6 +177,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ root: ROOT, title: TITLE }));
   }
+  if (url.pathname === '/thumb') return thumb(req, res, Math.max(0, Math.floor(Number(url.searchParams.get('s')) || 0)));
   if (url.pathname === '/still') {
     const f = Math.max(0, Math.floor(Number(url.searchParams.get('f')) || 0));
     return still(req, res, f);
@@ -163,15 +196,16 @@ server.on('error', async err => {
   let same = false; try { const r = await fetch(url + 'viewer/id'); same = r.ok && (await r.json()).root === ROOT; } catch { }
   if (same) { console.log(`This viewer is already running at ${url} - opening it.`); openUrl(url); setTimeout(() => process.exit(0), 1500); return; }
   if (port >= PORT + 9) { console.log(`Ports ${PORT}-${port} are all in use - close another viewer and try again.`); setTimeout(() => process.exit(1), 4000); return; }
-  port++; server.listen(port, '127.0.0.1');   // another session's viewer has this port: use the next one
+  port++; server.listen(port, HOST);   // another session's viewer has this port: use the next one
 });
 server.on('listening', () => {
   const url = `http://127.0.0.1:${port}/`;
   if (PREVIEW) console.log(`Template preview with the data of ${PREVIEW}`);
   if (PREVIEW === undefined) console.log('This is the viewer template and there is no processed session to preview yet - run "Process Session" first.');
   console.log(`${TITLE}: ${url}`);
+  if (HOST !== '127.0.0.1') console.log(`On a tablet on the same network: ${lanUrls(port).join('  or  ') || '(no network address found)'}`);
   console.log(MASTER ? `Full-size paused frames from: ${MASTER}` : `Export ${NAME} not found - paused frames will use the 4K video`);
   console.log('Close this window to stop the viewer.');
   openUrl(url);
 });
-server.listen(port, '127.0.0.1');
+server.listen(port, HOST);
