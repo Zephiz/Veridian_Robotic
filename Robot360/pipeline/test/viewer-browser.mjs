@@ -44,10 +44,18 @@ await page.mouse.move(p50.x, p50.y); await page.waitForTimeout(150); await page.
 const prev = await ev(() => { const t = document.getElementById('mapTip'), c = t.querySelector('canvas'); if (t.style.display !== 'block' || !c) return null;
   const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0, s2 = 0; for (let i = 0; i < d.length; i += 4) { s += d[i]; s2 += d[i] * d[i]; } const n = d.length / 4; return { text: t.textContent, sd: Math.sqrt(s2 / n - (s / n) ** 2) }; });
 check('hovering the path shows a picture', prev && prev.sd > 15, prev ? `"${prev.text}", picture contrast ${prev.sd.toFixed(0)}` : 'no tip');
+const tipOv = await ev(() => { const a = document.getElementById('mapTip').getBoundingClientRect(), b = document.getElementById('mapPanel').getBoundingClientRect();
+  return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)); });
+check('the hover picture sits beside the plan, not over it', tipOv === 0, `overlap ${tipOv} px²`);
 await shot(page, '01_plan_zoom_hover');
 await page.click('#mapBig'); await page.waitForTimeout(200);
 const wBig = (await page.locator('#map').boundingBox()).width;
 check('plan enlarges', wBig > box.width * 1.3, `${box.width.toFixed(0)} -> ${wBig.toFixed(0)} px wide`);
+{ const q = await ev(() => window.__viewer.mapXY(window.__viewer.st.frame / window.__viewer.FPS + 3)); await page.mouse.move(q.x, q.y); await page.waitForTimeout(150); await page.mouse.move(q.x + 1, q.y); await page.waitForTimeout(600);
+  const o = await ev(() => { const t = document.getElementById('mapTip'), a = t.getBoundingClientRect(), b = document.getElementById('mapPanel').getBoundingClientRect();
+    return { shown: t.style.display === 'block', ov: Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) }; });
+  check('enlarged plan: the hover picture sits beside it', o.shown && o.ov === 0, JSON.stringify(o));
+  await shot(page, '01b_plan_big_hover'); }
 await page.click('#mapBig'); await page.click('#mapReset'); await page.mouse.move(800, 400);
 check('plan resets to the whole route', await ev(() => window.__viewer.mv.z) === 1);
 

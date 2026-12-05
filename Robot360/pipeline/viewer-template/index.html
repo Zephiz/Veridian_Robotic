@@ -439,7 +439,12 @@ function drawMap() {
   mctx.save(); mctx.translate(X, Y); mctx.rotate(-hh);
   mctx.beginPath(); mctx.moveTo(s * 1.4, 0); mctx.lineTo(-s, s * 0.85); mctx.lineTo(-s * 0.5, 0); mctx.lineTo(-s, -s * 0.85); mctx.closePath();
   mctx.fillStyle = '#4fb3ff'; mctx.strokeStyle = '#001522'; mctx.lineWidth = 1.5; mctx.fill(); mctx.stroke(); mctx.restore();
-  if (mapHover >= 0) { mctx.beginPath(); mctx.arc(msx(fx(mapHover)), msy(fy(mapHover)), 5, 0, 7); mctx.strokeStyle = '#fff'; mctx.lineWidth = 2; mctx.stroke(); }
+  if (mapHover >= 0) {   // the hovered moment: a dot and the view it would show (the picture sits beside the plan)
+    const hx = msx(fx(mapHover)), hy = msy(fy(mapHover)), hv = viewMapHeading(mapHover) * D2R;
+    mctx.beginPath(); mctx.moveTo(hx, hy); mctx.arc(hx, hy, Lc * 0.8, -hv - half, -hv + half); mctx.closePath();
+    mctx.fillStyle = 'rgba(255,255,255,.28)'; mctx.fill(); mctx.strokeStyle = 'rgba(255,255,255,.7)'; mctx.lineWidth = 1; mctx.stroke();
+    mctx.beginPath(); mctx.arc(hx, hy, 5, 0, 7); mctx.fillStyle = '#fff'; mctx.fill(); mctx.strokeStyle = '#001522'; mctx.lineWidth = 1.5; mctx.stroke();
+  }
   // scale bar (2 m)
   const sm = [1, 2, 5, 10, 20].find(m => m / MP.res * mScale * mv.z >= 30) || 50, sb = sm / MP.res * mScale * mv.z, sx = 10, sy = (crop.y1 - crop.y0) * mScale - 10;
   mctx.strokeStyle = '#fff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.moveTo(sx, sy - 4); mctx.lineTo(sx, sy); mctx.lineTo(sx + sb, sy); mctx.lineTo(sx + sb, sy - 4); mctx.stroke();
@@ -464,9 +469,13 @@ function showMapTip(ev, tip) {
   if (tip.img) { const im = document.createElement('img'); im.src = tip.img; im.alt = ''; mapTip.append(im); }
   if (tip.canvas) mapTip.append(tip.canvas);
   const t = document.createElement('div'); t.textContent = tip.text; mapTip.append(t);
-  const w = mapTip.offsetWidth, h = mapTip.offsetHeight;   // left of the cursor: the plan is on the right of the screen
-  let x = ev.clientX - w - 14; if (x < 8) x = ev.clientX + 14;
-  mapTip.style.left = Math.min(innerWidth - w - 8, x) + 'px'; mapTip.style.top = Math.max(8, Math.min(innerHeight - h - 8, ev.clientY - h / 2)) + 'px';
+  // docked beside the plan, never over it: left of the panel (at the cursor's height), else under it, else top left
+  const w = mapTip.offsetWidth, h = mapTip.offsetHeight, r = $('mapPanel').getBoundingClientRect(), bottom = innerHeight - barH() - 8;
+  let x, y;
+  if (r.left - w - 10 >= 8) { x = r.left - w - 10; y = Math.max(r.top, Math.min(bottom - h, ev.clientY - h / 2)); }
+  else if (bottom - r.bottom >= h + 8) { x = Math.max(8, r.right - w); y = r.bottom + 8; }
+  else { x = 8; y = 8; }
+  mapTip.style.left = x + 'px'; mapTip.style.top = Math.max(8, y) + 'px';
 }
 function mapHoverAt(ev) {
   const noteTip = hooks.mapTip ? hooks.mapTip(ev) : null;
