@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline/promises';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
-import { FFMPEG, FFPROBE, log, warn, setLog, readJson, writeJson, fileSig, Steps, probe, ffmpeg, decodeCheck, ffBuffer, ffSync, motionSignal, audioClip, saveImage, progress, wrap180 } from './lib/util.mjs';
+import { FFMPEG, FFPROBE, IS_WIN, log, warn, setLog, readJson, writeJson, fileSig, Steps, probe, ffmpeg, decodeCheck, ffBuffer, ffSync, motionSignal, audioClip, saveImage, progress, wrap180 } from './lib/util.mjs';
 import { findMapDir, readMap, pathOnMap, drawPath } from './lib/map.mjs';
 import { findPoseLogs, readPoseLogs, poseLogStats, keyframesFromLog, navEvents, videoWindow } from './lib/poselog.mjs';
 import { readImu, activity, gyroBias, yawRate } from './lib/insv.mjs';
@@ -416,7 +416,9 @@ async function main() {
   }
   try {
     const every = (N / fps) / 20;
-    ffSync(['-skip_frame', 'nokey', '-i', pano, '-vf', `fps=1/${every.toFixed(3)},scale=384:192,drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':text='%{pts\\:hms}':x=6:y=6:fontsize=16:fontcolor=yellow:box=1:boxcolor=black@0.6,tile=5x4`, '-frames:v', '1', join(qa, 'contact.jpg')]);
+    // Windows needs a font file for drawtext; elsewhere ffmpeg finds a default font through fontconfig.
+    const font = IS_WIN ? "fontfile='C\\:/Windows/Fonts/arial.ttf':" : '';
+    ffSync(['-skip_frame', 'nokey', '-i', pano, '-vf', `fps=1/${every.toFixed(3)},scale=384:192,drawtext=${font}text='%{pts\\:hms}':x=6:y=6:fontsize=16:fontcolor=yellow:box=1:boxcolor=black@0.6,tile=5x4`, '-frames:v', '1', join(qa, 'contact.jpg')]);
     images.push({ src: 'contact.jpg', wide: true, caption: 'The 360 export, one frame every ' + every.toFixed(0) + ' s.' });
   } catch (e) { warn('contact sheet skipped: ' + e.message.split('\n')[0]); }
 
