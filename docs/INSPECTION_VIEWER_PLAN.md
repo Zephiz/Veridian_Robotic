@@ -1,6 +1,6 @@
 # Robot360 as an inspection tool: design plan
 
-Written 5 Dec 2026, updated the same day for floor levels, the user's capture order (possibly all in one day) and
+Written 5 Dec 2026, updated the same day for floor levels, the user's capture order (Monday and Tuesday) and
 the user's priorities: point-cloud measuring first, then SDK stitching (wanted, to stop depending on Insta360 Studio, but
 the first thing to slip). Status: **agreed direction**, nothing built yet. Fits into the phase plan in
 [NEXT_SESSION_BRIEF.md](NEXT_SESSION_BRIEF.md) (phases A to D) and the 17 Dec JKR demo.
@@ -293,15 +293,18 @@ lands this weekend and the user records the office captures early in the week.
 6. **Code freeze two days before the demo** (15 Dec), then the rehearsal capture the day before, processed; it becomes
    the demo's "latest inspection".
 
-**Capture order** (the user may do all of it in one day):
+**Capture order (agreed):**
 
-1. Level 3 route run (X5 + pose logger), plus the read-only lidar check and tape measurements.
-2. **The same level-3 route again**, with a few real changes staged (move a box, add a tagged "defect", open a
-   door). Comparison needs at least two runs of the same route on the same floor; same-day runs are fine (2.1c).
-3. Level 2: a mapping run with the X5 recording.
-4. Level 2 route run, if time allows.
-5. Switch the active map back to level 3.
-6. Later, the day before the demo: the rehearsal run on level 3.
+- **Monday 7 Dec:**
+  1. Level 3 route run (X5 + pose logger), plus the read-only lidar check and tape measurements.
+  2. Level 2: a mapping run with the X5 recording.
+  3. Level 2 route run, if time allows.
+  4. Switch the active map back to level 3.
+- **Tuesday 8 Dec:** **the same level-3 route again**, with a few real changes staged (move a box, add a tagged
+  "defect", open a door). This gives two real dates to compare on level 3.
+- **The day before the demo:** the rehearsal run on level 3.
+
+Runs are still identified by start time (2.1c), so extra same-day runs compare too.
 
 **Priorities (the user's, 5 Dec):** point-cloud measuring comes first, in both the 360 view and the cloud view,
 since it's why JKR want the PCD. **SDK stitching (phase C) comes next**: it's wanted so we stop depending on Insta360
@@ -346,7 +349,8 @@ printed issue list. Measuring is not cut.
    robot and runs a process as root. That needs the user's OK before anything is tried.
 3. **Tape or laser measurements** of about five distances in the office (a door width, corridor width, a room length,
    a ceiling height, one long diagonal), written in the session folder. Used for the accuracy check and the demo.
-4. **Captures (agreed):** in the capture order in section 5, possibly all in one day. For level 2:
+4. **Captures (agreed):** in the capture order in section 5 (Monday: level 3 route, then level 2; Tuesday: the
+   level-3 route again). For level 2:
    - map it with the X5 recording, `sudo drmap mapping -n office-L2` (a mapping run writes its own `poses.txt`
      and cloud, so it's a complete level-2 capture even without a route run, and that's all the level picker needs)
    - if time allows, set a level-2 route on the controller and record one route run with the pose logger
