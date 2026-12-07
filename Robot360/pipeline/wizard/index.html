@@ -125,17 +125,17 @@ const STEPS = [
     what: 'The X5 must be recording <b>before the robot moves</b>. Press record, then press <b>Now</b> to note the time.',
     checks: ['X5 recording'], expect: 'X5 shows the record timer; the start time is filled in.' },
   { id: 'hold10', where: 'robot', title: 'Stand still 10 s', timer: 10,
-    what: 'Robot stands completely still. Press <b>Start</b> and wait for the beep.', expect: 'Timer reaches zero with the robot still.' },
-  { id: 'sync1', where: 'controller', title: 'Sync turn, then stand 2 s', timer: 2,
-    what: 'With the controller: turn <b>on the spot about 90° left, then back</b>. A clear, quick turn; slow or shallow turns make sync fail. Then press <b>Start</b> and stand 2 s.',
-    checks: ['Sync turn done (90° left and back)'], expect: 'Turn done, 2 s still.' },
+    what: 'Robot stands completely still. Press <b>Start</b> and wait for the beep, then start the route straight away (next step). ' +
+      '<span class="note">No start sync turn since 7 Dec: the sync matches every heading change in the run, so the route\'s corners carry it. ' +
+      'Untested on a real run without the start turn, so check the sync result (QA report) when processing.</span>',
+    expect: 'Timer reaches zero with the robot still.' },
   { id: 'walk', where: 'controller', title: () => S.preset === 'l2map' ? 'Walk the mapping route' : 'Start the saved route', kind: 'live',
     what: () => S.preset === 'l2map'
       ? 'Walk the mapping route with the controller: smooth, no sharp turns, make loops (come back through places already seen), doors open, few people walking about.'
       : `Start the saved route (<code>${esc(P().route)}</code>) on the controller. The robot walks it by itself. Keep people out of the X5's view at the stops where you can.`,
     checks: () => S.preset === 'l2map' ? ['Mapping route walked'] : ['Route started', 'Route finished'],
     expect: () => P().logger ? 'The pose count keeps climbing and stays localised. Note any stop it missed.' : 'The whole floor covered, with loops.' },
-  { id: 'sync2', where: 'controller', title: 'Sync turn again, then stand 5 s', timer: 5,
+  { id: 'sync2', where: 'controller', title: 'End sync turn, then stand 5 s', timer: 5,
     what: 'Turn <b>on the spot about 90° left, then back</b>. Then press <b>Start</b> and stand 5 s.',
     checks: ['Sync turn done (90° left and back)'], expect: 'Turn done, 5 s still.' },
   { id: 'mapstop', where: 'robot', title: 'Stop mapping (your SSH)', only: ['l2map'],
@@ -243,7 +243,7 @@ function body(s) {
         <button class="b" onclick="doLogStart(this,'tcp')">Force TCP</button><button class="b" onclick="doLogStart(this,'udp')">Force UDP</button></div>
         <div class="note">If the count stays at 0: Stop logger (step "Stop the pose logger"), come back and try the other one.</div>
         ${S.session ? '' : '<div class="warnbox">Pick a session first (step "Session folder").</div>'}<div id="liveBox"></div>`;
-    case 'live': return `<div class="warnbox"><b>Had to stop the robot?</b> Keep the X5 and the logger running. This notes the time in notes.txt and takes you back one step (sync turn, 2 s) to start the route again.
+    case 'live': return `<div class="warnbox"><b>Had to stop the robot?</b> Keep the X5 and the logger running. This notes the time in notes.txt and takes you back one step (stand still 10 s) to start the route again.
         <div class="row"><button class="b stop" onclick="redoWalk(this)">Route interrupted – redo from previous step</button></div>
         ${(S.interruptions || []).length ? `<div class="note">Interrupted at: ${esc(S.interruptions.join(', '))}</div>` : ''}</div>`
         + (P().logger ? '<div class="label">Pose logger</div><div id="liveBox"></div>' : '');
@@ -310,9 +310,9 @@ async function redoWalk(b) {
   if (why === null) return;
   const t = new Date().toLocaleTimeString('en-GB');
   (S.interruptions ||= []).push(t);
-  if (S.session) await api('saveNotes', { session: S.session, fields: { 'Route interrupted at': t, 'Reason': why, 'Logger poses so far': String((ST.logger || {}).poses ?? ''), 'Then': 'redid the sync turn and restarted the route (X5 and logger kept running)' } });
-  for (const id of ['sync1', 'walk']) delete S.checks[id];
-  go(steps().findIndex(s => s.id === 'sync1'));
+  if (S.session) await api('saveNotes', { session: S.session, fields: { 'Route interrupted at': t, 'Reason': why, 'Logger poses so far': String((ST.logger || {}).poses ?? ''), 'Then': 'stood still 10 s and restarted the route (X5 and logger kept running)' } });
+  for (const id of ['hold10', 'walk']) delete S.checks[id];
+  go(steps().findIndex(s => s.id === 'hold10'));
 }
 async function openF(what) { if (!S.session) return alert('Pick a session first.'); const r = await api('open', { session: S.session, what }); if (!r.ok) alert(r.error); }
 function nextRun() { if (!confirm('Start another run? Ticks and notes on this page are cleared (files stay).')) return; Object.assign(S, { step: 0, session: null, checks: {}, x5time: '', poseCount: '', mapName: '', outputs: {}, interruptions: [] }); save(); render(); }
