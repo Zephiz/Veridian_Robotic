@@ -111,6 +111,9 @@ start and one at the end. Slow or shallow turns make sync fail.
       (Or use **Start X5** in the wizard, which works over the X5's Wi-Fi and takes about 20 s. See
       `docs/X5_OSC.md`. Those clips come out as .mp4, and stitching them is not tested yet, so press the camera's
       button for real runs.)
+      (New, not yet tried with the robot: the wizard's **Start all recording** starts the on-board pose recording,
+      the robot's own front and rear cameras and the X5 in one press, and **Stop all recording** stops them. Copy
+      then pulls the robot camera files in and deletes the robot copies once each is checked. Same .mp4 caveat.)
 - [ ] Robot stands still **10 s**.
 - [ ] **Sync turn** with the controller: on the spot, about 90 deg left, then back. Stand **2 s**.
 - [ ] Start the saved route on the controller. The robot walks it by itself. Keep people out of the X5's view at
