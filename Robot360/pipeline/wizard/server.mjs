@@ -17,7 +17,8 @@ import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:pat
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import { SESSIONS, DATA_ROOT } from '../lib/paths.mjs';
-import { withX5 } from '../lib/x5wifi.mjs';
+import net from 'node:net';
+import { withX5, wlanSsid, LOCK } from '../lib/x5wifi.mjs';
 import * as cams from '../lib/frontcam.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -47,6 +48,44 @@ writeFileSync(ASKPASS, "@echo '\r\n");
 const SSH_ENV = { SSH_ASKPASS: ASKPASS, SSH_ASKPASS_REQUIRE: 'force', DISPLAY: 'robot360' };
 const SSH_OPTS = ['-o', 'ConnectTimeout=20', '-o', 'StrictHostKeyChecking=accept-new'];
 const ssh = (cmd, timeoutMs = 60000) => run('ssh', [...SSH_OPTS, `user@${NOS}`, cmd], { env: SSH_ENV, timeoutMs });
+
+// ---------- connection watch ----------
+// The robot carries its own Wi-Fi, so the laptop loses it as soon as the robot walks off on its route. That is
+// expected: the pose recording and both robot cameras run on the robot, the X5 records on its card, and none of them
+// needs the laptop. This watch only tells the page whether the robot answers right now (a 2.5 s TCP connect to its SSH
+// port, no login), and while a run is recording it puts the laptop back on the robot Wi-Fi when Windows has moved it
+// to another network and the robot Wi-Fi is in range again. It never touches the Wi-Fi during an X5 hop (lock file).
+const reach = (host = NOS, port = 22, ms = 2500) => new Promise(res => {
+  const s = net.connect({ host, port }); const done = ok => { s.destroy(); res(ok); };
+  s.setTimeout(ms, () => done(false)); s.once('connect', () => done(true)); s.once('error', () => done(false));
+});
+const CONN = { robot: null, ssid: null, hop: false, since: Date.now(), lastSeen: null, checked: null, robotSsid: null, recording: null, rejoin: null };
+let connBusy = false, lastRejoin = 0;
+async function connPass() {
+  if (connBusy) return; connBusy = true;
+  try {
+    CONN.hop = existsSync(LOCK);
+    if (!CONN.hop) {
+      CONN.ssid = await wlanSsid();
+      const ok = await reach();
+      if (ok !== CONN.robot) CONN.since = Date.now();
+      CONN.robot = ok; if (ok) CONN.lastSeen = Date.now();
+      if (ok && CONN.ssid) CONN.robotSsid = CONN.ssid;
+      // back in range but Windows joined another network meanwhile: rejoin the robot Wi-Fi (at most every 20 s)
+      if (!ok && CONN.recording && CONN.robotSsid && CONN.ssid !== CONN.robotSsid && Date.now() - lastRejoin > 20000) {
+        lastRejoin = Date.now();
+        const seen = (await run('netsh', ['wlan', 'show', 'networks'], { timeoutMs: 15000 })).out.includes(CONN.robotSsid);
+        if (seen && !existsSync(LOCK)) {
+          await run('netsh', ['wlan', 'connect', `name="${CONN.robotSsid}"`, `ssid="${CONN.robotSsid}"`, 'interface="Wi-Fi"'], { verbatim: true, timeoutMs: 15000 });
+          CONN.rejoin = `${new Date().toLocaleTimeString('en-GB')}: asked Windows to rejoin ${CONN.robotSsid}`;
+        }
+      }
+    }
+    CONN.checked = Date.now();
+  } catch (e) { CONN.error = e.message; }
+  connBusy = false;
+}
+setInterval(connPass, 5000); connPass();
 
 const readJson = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 
@@ -316,7 +355,7 @@ async function collect(dir, { robot = true, parts = ['robot', 'x5', 'front', 'ex
 
 // ---------- actions ----------
 const actions = {
-  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), job: jobView(), processing: procView() }; },
+  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() } }; },
 
   // robot check: answers on its app port (position, battery, localisation), read-only
   async check() {
@@ -363,13 +402,13 @@ const actions = {
   // Stop: the X5 first, then the robot. Each part reports on its own; a part that fails does not stop the others.
   async runStart({ session, x5 = true }) {
     const dir = sessionDir(session), out = [], res = {};
+    if (!await reach()) return { ok: false, unreachable: true, parts: {}, out: `Robot not reachable (${NOS}), laptop Wi-Fi: ${await wlanSsid() || 'not connected'}. Nothing was started.\nJoin the robot Wi-Fi next to the robot and press Start all recording again.` };
     const bag = await actions.bagStart({ session });
     res.bag = bag.ok; out.push(`POSE RECORDING: ${bag.ok ? 'started' : 'FAILED'}\n${bag.out.trim()}`);
     const c = await cams.start({ cams: 'front,rear' }).catch(e => ({ ok: false, out: e.message }));
     res.cams = c.ok; out.push(`ROBOT CAMERAS: ${c.ok ? 'front + rear recording on the robot' : 'FAILED'}\n${(c.out || '').trim()}`);
     if (c.ok) setRun(dir, { cams: ['front', 'rear'] });
-    // robot not reachable at all: the laptop is not on the robot Wi-Fi, so don't hop to the X5 either (fix that first)
-    if (x5 && !bag.ok && !c.ok && /^ssh:|Could not reach/m.test(`${bag.out}\n${c.out}`)) { x5 = false; res.x5 = false; out.push('X5: not started, because the robot is not reachable. Join the robot Wi-Fi and press Start all recording again.'); }
+    if (bag.ok || c.ok) { CONN.recording = session; CONN.robotSsid = await wlanSsid() || CONN.robotSsid; }
     if (x5) {
       try {
         const r = await withX5(async (o) => { await o.startVideo(); return o.state(); });
@@ -381,6 +420,9 @@ const actions = {
   },
   async runStop({ session, x5 = true }) {
     const dir = sessionDir(session), out = [], res = {};
+    // Stop only when the robot answers: stopping the X5 and then failing to reach the robot would leave the run half
+    // stopped. Out of range nothing is lost, everything keeps recording.
+    if (!await reach()) return { ok: false, unreachable: true, parts: {}, out: `Robot not reachable yet (${NOS}), laptop Wi-Fi: ${await wlanSsid() || 'not connected'}. Nothing was stopped: the robot and the X5 keep recording.\nWait until the top bar shows "robot connected", then press Stop all recording again.` };
     if (x5) {
       try {
         const r = await withX5(o => o.stopVideo());
@@ -389,10 +431,13 @@ const actions = {
         out.push(`X5: stopped${file ? `, file ${basename(file)}` : ''}\n${r.log.join('\n')}`);
       } catch (e) { res.x5 = false; out.push(`X5: FAILED - ${e.message}${e.log ? '\n' + e.log.join('\n') : ''}\nPress stop on the camera itself.`); }
     }
+    // after the X5 hop the laptop needs a moment to be back on the robot Wi-Fi
+    for (let i = 0; i < 10 && !await reach(); i++) await new Promise(r => setTimeout(r, 3000));
     const c = await cams.stop({ cams: 'front,rear' }).catch(e => ({ ok: false, out: e.message }));
     res.cams = c.ok; out.push(`ROBOT CAMERAS: ${c.ok ? 'stopped' : 'FAILED'}\n${(c.out || '').trim()}`);
     const bag = await actions.bagStop({ session });
     res.bag = bag.ok; out.push(`POSE RECORDING: ${bag.ok ? 'stopped' : 'FAILED'}\n${bag.out.trim()}`);
+    if (c.ok && bag.ok) CONN.recording = null;
     return { ok: Object.values(res).every(Boolean), parts: res, out: out.join('\n\n') };
   },
   async runStatus() {

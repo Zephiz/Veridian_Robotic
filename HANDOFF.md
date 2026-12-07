@@ -116,3 +116,8 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   the camera copy keeps all frames and their times within 1 ms on the 7 Dec test files (1649 front, 678 rear, both
   decode clean); robot-away messages in the page. Not yet tested with the robot: start, stop, copy, and a full run
   with rear camera. Studio export of the Wi-Fi .mp4 is parked (Hafiz, 7 Dec).
+- 2026-12-07 17:45 (laptop, no robot): wizard route run now follows Hafiz's flow (robot at the office door, Start all
+  recording, sync turn + route, Stop all recording) and has a connection watch: every 5 s it checks the robot answers
+  (TCP 22, no login) and shows "robot connected" / "robot out of range – still recording on the robot" in the top bar.
+  Start and Stop refuse in 3 s when the robot does not answer, so a run is never half started or half stopped; while a
+  run records, the laptop rejoins the robot Wi-Fi if Windows moved to another network. Tested robot-away only.

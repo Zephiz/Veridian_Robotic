@@ -16,6 +16,7 @@
   .pill { padding:4px 10px; border-radius:999px; background:var(--chip); font-size:13px; white-space:nowrap }
   .pill.on { background:#dff3e8; color:var(--ok); font-weight:600 }
   .pill.bad { background:#fbe3e1; color:var(--bad); font-weight:600 }
+  .pill.warn { background:#fdf0d9; color:#8a5300; font-weight:600 }
   main { display:grid; grid-template-columns:270px 1fr; gap:18px; padding:18px; max-width:1200px; margin:auto }
   nav { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px; align-self:start; position:sticky; top:66px; max-height:calc(100vh - 84px); overflow:auto }
   nav button { display:flex; gap:8px; width:100%; text-align:left; border:0; background:none; padding:6px 8px; border-radius:6px; font:inherit; font-size:14px; color:var(--muted); cursor:pointer }
@@ -67,6 +68,7 @@
   <h1>Robot360 capture wizard</h1>
   <span class="pill" id="presetPill"></span>
   <span class="sp"></span>
+  <span class="pill" id="connPill" style="display:none" title="Checked every 5 s. Out of range is normal while the robot walks its route: everything keeps recording on the robot and the X5."></span>
   <span class="pill" id="recPill" style="display:none"></span>
   <span class="pill" id="sessPill">no session</span>
 </header>
@@ -120,7 +122,8 @@ const STEPS = [
   { id: 'walk', where: 'controller', title: () => S.preset === 'l2map' ? 'Walk the mapping route' : 'Run the route', kind: 'live', timer: 5,
     what: () => (S.preset === 'l2map'
       ? 'Walk the mapping route with the controller: smooth, no sharp turns, loops back through places already seen, doors open.'
-      : `With the controller: turn <b>on the spot about 90° left and back</b> (sync turn), then start the saved route (<code>${esc(P().route)}</code>). The robot walks it by itself; keep people out of the X5's view at the stops.`) +
+      : `With the controller: turn <b>on the spot about 90° left and back</b> (sync turn), then start the saved route (<code>${esc(P().route)}</code>). The robot walks it by itself; keep people out of the X5's view at the stops. ` +
+        `The laptop loses the robot once it walks off: that is normal, and the top bar shows <b>robot out of range – still recording on the robot</b> until it is back.`) +
       ' At the end: turn <b>on the spot about 90° left and back</b>, then press <b>Start 5 s</b> and stand still.',
     checks: () => S.preset === 'l2map' ? ['Mapping route walked', 'End turn done'] : ['Start turn done', 'Route finished', 'End turn done (90° left and back)'],
     expect: 'Route done, turn done, 5 s still.' },
@@ -184,6 +187,18 @@ function header() {
   else { sp.textContent = S.session ? 'session: ' + S.session : 'no session'; sp.className = 'pill' + (S.session ? ' on' : ''); }
   const rp = document.getElementById('recPill');
   rp.style.display = S.rec ? '' : 'none'; if (S.rec) { rp.textContent = `● robot recording since ${S.rec}`; rp.className = 'pill on'; }
+  const cp = document.getElementById('connPill'), C = ST.conn;
+  cp.style.display = C && !ST.offline && C.checked ? '' : 'none';
+  if (C && C.checked) {
+    const ago = s => s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
+    const [t, cls] = C.hop ? ['laptop on the X5 Wi-Fi for a moment', 'pill']
+      : C.robot ? ['robot connected', 'pill on']
+      : [`robot out of range${C.lastSeen ? ` for ${ago((C.now - C.lastSeen) / 1000)}` : ''}${S.rec ? ' – still recording on the robot' : ''}`, S.rec ? 'pill warn' : 'pill bad'];
+    cp.textContent = t; cp.className = cls;
+    cp.title = `Laptop Wi-Fi: ${C.ssid || 'not connected'}${C.rejoin ? `\n${C.rejoin}` : ''}\nChecked every 5 s. Out of range is normal while the robot walks its route: everything keeps recording on the robot and the X5.`;
+  }
+  const cw = document.getElementById('connWait');
+  if (cw) { const up = !!(C && C.robot); cw.style.display = up ? 'none' : ''; }
 }
 function setBox(box, head, text) {
   if (!box.querySelector(':scope > .lhead')) box.innerHTML = '<div class="lhead"></div><pre class="out"></pre>';
@@ -278,7 +293,7 @@ function body(s) {
     case 'live': return `<div class="warnbox"><b>Had to stop the robot?</b> Keep the X5${P().onboard ? ' and the on-board recording' : ''} running. This notes the time and takes you back to the 10 s stand-still to restart the route.
         <div class="row"><button class="b stop" onclick="redoWalk(this)">Route interrupted – restart</button></div>
         ${(S.interruptions || []).length ? `<div class="note">Interrupted at: ${esc(S.interruptions.join(', '))}</div>` : ''}</div>`;
-    case 'stop': return P().onboard ? `<div class="row"><button class="b stop" onclick="doRun(this,'runStop','runstop')">Stop all recording</button><button class="b" onclick="doRun(this,'runStatus','runstop')">Is it recording?</button></div>${outBox('runstop')}
+    case 'stop': return P().onboard ? `<div class="warnbox" id="connWait" style="display:none"><b>Waiting for the robot.</b> The laptop can't reach it yet, which is normal until it is back near you. Everything is still recording. When the top bar shows <b>robot connected</b>, press Stop all recording. (If it stays out of range with the robot next to you, join the robot Wi-Fi by hand.)</div><div class="row"><button class="b stop" onclick="doRun(this,'runStop','runstop')">Stop all recording</button><button class="b" onclick="doRun(this,'runStatus','runstop')">Is it recording?</button></div>${outBox('runstop')}
         <details><summary class="note">One part at a time (if a part failed)</summary><div class="label">Robot path recording</div><div class="row"><button class="b stop" onclick="doBag(this,'bagStop','bagstop')">Stop on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bagstop')">Is it recording?</button></div>${outBox('bagstop')}${x5Row('stop')}</details>`
       : x5Row('stop');
     case 'collect': return `${noSess}<div id="collectBox"></div>
@@ -360,6 +375,7 @@ async function doRun(b, action, box) {
     const r = await api(action, { session: S.session });
     let head;
     if (r.error) head = r.error;
+    else if (r.unreachable) head = action === 'runStop' ? 'Robot not reachable yet: nothing stopped, everything is still recording' : 'Robot not reachable: nothing started. Join the robot Wi-Fi first';
     else if (action === 'runStatus' && r.reachable === false) head = 'Robot not reachable: is the laptop on the robot Wi-Fi?';
     else if (action === 'runStatus') { const g = r.running || {}; head = `path ${g.bag ? 'recording' : 'off'} · front ${g.front ? 'recording' : 'off'} · rear ${g.rear ? 'recording' : 'off'}`; }
     else { const p = r.parts || {}, n = { bag: 'path', cams: 'robot cameras', x5: 'X5' }, bad = Object.keys(p).filter(k => !p[k]).map(k => n[k]);
