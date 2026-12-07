@@ -107,10 +107,11 @@ const STEPS = [
     checks: () => S.preset === 'l3b' ? ['Same saved route as last time is loaded on the controller'] : ['Route set with stops and saved on the controller', 'One stop sees a tape-measure distance'],
     expect: () => `<b>PASS</b>, localised, and map <b>${esc(P().map)}</b>.` },
   { id: 'record', where: 'laptop', title: 'Start recording', kind: 'record', only: ROUTE, timer: 10,
-    what: 'In this order: <b>Start on-board recording</b> (the robot records its own path; it keeps going out of Wi-Fi range), ' +
-      'then the front camera on the controller, then <b>record on the X5</b>. Then the robot stands still: press <b>Start 10 s</b>.',
-    checks: ['Front camera recording', 'X5 recording'],
-    expect: '<b>STARTED</b>, both cameras recording, 10 s still.' },
+    what: 'Laptop on the robot Wi-Fi, robot standing still. Press <b>Start all recording</b>: it starts the robot\'s own path recording, ' +
+      'the robot\'s front and rear cameras (both record on the robot and keep going out of Wi-Fi range), then the X5 (the laptop hops to the X5 Wi-Fi and back, about 15 s). ' +
+      'Check the X5 shows its red recording light. Then press <b>Start 10 s</b> while the robot stands still.',
+    checks: ['All four parts say started (path, front, rear, X5)', 'X5 red recording light on'],
+    expect: '<b>All recording</b>, then 10 s still.' },
   { id: 'mapstart', where: 'robot', title: 'Start recording and mapping', only: ['l2map'], timer: 10,
     what: 'Robot on level 2. Front camera on, X5 recording, 10 s still, then start mapping in your own SSH window.',
     checks: ['Front camera recording', 'X5 recording', 'Mapping started (prints Building map)'],
@@ -124,8 +125,9 @@ const STEPS = [
     checks: () => S.preset === 'l2map' ? ['Mapping route walked', 'End turn done'] : ['Route finished', 'End turn done (90° left and back)'],
     expect: 'Route done, turn done, 5 s still.' },
   { id: 'stop', where: 'laptop', title: 'Stop recording', kind: 'stop',
-    what: () => 'Stop the X5, then the front camera.' + (P().onboard ? ' Then, with the laptop near the dog on the robot Wi-Fi, press <b>Stop on-board recording</b>.' : ' Then stop mapping in your SSH window (run it again if it stutters).'),
-    checks: ['X5 stopped', 'Front camera stopped'],
+    what: () => P().onboard ? 'With the laptop near the dog on the robot Wi-Fi, press <b>Stop all recording</b>: it stops the X5 first (Wi-Fi hop, about 15 s), then the robot cameras and the path recording.'
+      : 'Stop the X5, then the front camera. Then stop mapping in your SSH window (run it again if it stutters).',
+    checks: () => P().onboard ? ['All four parts say stopped', 'X5 red light off'] : ['X5 stopped', 'Front camera stopped'],
     cmds: () => P().onboard ? [] : [{ label: 'stop mapping', cmd: () => 'sudo drmap stop_mapping' }],
     expect: () => P().onboard ? '<b>STOPPED</b>, with <code>/ODOM</code> about 10 per second of the run.' : 'The end message; the new map is now active.' },
   { id: 'collect', where: 'laptop', title: 'Collect the files', kind: 'collect',
@@ -271,11 +273,14 @@ function body(s) {
         <div class="label">Or continue a session made earlier</div><div id="sessList"></div>`;
     case 'staged': return `${noSess}<div class="row"><button class="b" onclick="openF('staged')">Open staged_changes.txt</button></div>`;
     case 'ready': return `<div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button></div>${outBox('ready')}`;
-    case 'record': return `${noSess}<div class="row"><button class="b primary" onclick="doBag(this,'bagStart','bag')">Start on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bag')">Is it recording?</button></div>${outBox('bag')}${x5Row('start')}`;
+    case 'record': return `${noSess}<div class="row"><button class="b primary" onclick="doRun(this,'runStart','run')">Start all recording</button><button class="b" onclick="doRun(this,'runStatus','run')">Is it recording?</button></div>${outBox('run')}
+        <details><summary class="note">One part at a time (if a part failed)</summary><div class="label">Robot path recording</div><div class="row"><button class="b" onclick="doBag(this,'bagStart','bag')">Start on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bag')">Is it recording?</button></div>${outBox('bag')}${x5Row('start')}</details>`;
     case 'live': return `<div class="warnbox"><b>Had to stop the robot?</b> Keep the X5${P().onboard ? ' and the on-board recording' : ''} running. This notes the time and takes you back to the 10 s stand-still to restart the route.
         <div class="row"><button class="b stop" onclick="redoWalk(this)">Route interrupted – restart</button></div>
         ${(S.interruptions || []).length ? `<div class="note">Interrupted at: ${esc(S.interruptions.join(', '))}</div>` : ''}</div>`;
-    case 'stop': return (P().onboard ? `<div class="row"><button class="b stop" onclick="doBag(this,'bagStop','bagstop')">Stop on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bagstop')">Is it recording?</button></div>${outBox('bagstop')}` : '') + x5Row('stop');
+    case 'stop': return P().onboard ? `<div class="row"><button class="b stop" onclick="doRun(this,'runStop','runstop')">Stop all recording</button><button class="b" onclick="doRun(this,'runStatus','runstop')">Is it recording?</button></div>${outBox('runstop')}
+        <details><summary class="note">One part at a time (if a part failed)</summary><div class="label">Robot path recording</div><div class="row"><button class="b stop" onclick="doBag(this,'bagStop','bagstop')">Stop on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bagstop')">Is it recording?</button></div>${outBox('bagstop')}${x5Row('stop')}</details>`
+      : x5Row('stop');
     case 'collect': return `${noSess}<div id="collectBox"></div>
         <div class="row"><button class="b" onclick="COL=null;drawCollect();collectPass()">Look again now</button><button class="b" onclick="openF('folder')">Open session folder</button></div>
         <div class="label">Notes for this run (optional)</div>
@@ -348,6 +353,23 @@ async function doBag(b, action, box) {
     setOut(box, r.error ? r.error : first.startsWith('ssh:') ? 'Robot not reachable: is the laptop on the robot Wi-Fi?' : first, good ? 'ok' : 'bad', r.out || r.error);
   });
 }
+// One button for everything: pose recording + robot front/rear cameras + X5 (the X5 part hops the laptop Wi-Fi).
+async function doRun(b, action, box) {
+  if (!S.session) return alert('Pick the session first.');
+  await busy(b, action === 'runStatus' ? 'Asking the robot… (about 10 s)' : 'Talking to the robot and the X5… (up to a minute)', async () => {
+    const r = await api(action, { session: S.session });
+    let head;
+    if (r.error) head = r.error;
+    else if (action === 'runStatus' && r.reachable === false) head = 'Robot not reachable: is the laptop on the robot Wi-Fi?';
+    else if (action === 'runStatus') { const g = r.running || {}; head = `path ${g.bag ? 'recording' : 'off'} · front ${g.front ? 'recording' : 'off'} · rear ${g.rear ? 'recording' : 'off'}`; }
+    else { const p = r.parts || {}, n = { bag: 'path', cams: 'robot cameras', x5: 'X5' }, bad = Object.keys(p).filter(k => !p[k]).map(k => n[k]);
+      head = r.ok ? (action === 'runStart' ? 'All recording' : 'All stopped') : `Failed: ${bad.join(', ')} (details below; use "One part at a time")`; }
+    if (action === 'runStart' && r.parts?.bag) S.rec = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    if (action === 'runStop' && r.parts?.bag) S.rec = null;
+    const good = action === 'runStatus' ? !!(r.running && r.running.bag && r.running.front && r.running.rear) : r.ok;
+    setOut(box, head, good ? 'ok' : 'bad', r.out || r.error);
+  });
+}
 // X5 over its own Wi-Fi (bench option): the laptop hops to the X5 Wi-Fi and back, about 20 s, so press it while standing still.
 function x5Row(op) {
   return `<div class="label">X5 by Wi-Fi (optional, instead of the camera button)</div><div class="row">
@@ -365,7 +387,7 @@ async function doX5(b, op) {
 function clearFromHere() {
   const list = steps(), later = list.slice(S.step).map(s => s.id);
   if (!confirm(`Untick step ${S.step + 1} and every later step (for a retake)? Files are not touched.`)) return;
-  const boxes = { record: ['bag', 'x5start'], stop: ['bagstop', 'x5stop'], stitch: ['export'] };
+  const boxes = { record: ['run', 'bag', 'x5start'], stop: ['runstop', 'bagstop', 'x5stop'], stitch: ['export'] };
   for (const id of later) { delete S.checks[id]; for (const k of boxes[id] || [id]) delete S.outputs[k]; }
   if (later.includes('walk')) S.interruptions = [];
   save(); render();

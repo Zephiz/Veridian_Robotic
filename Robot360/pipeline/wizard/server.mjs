@@ -368,6 +368,8 @@ const actions = {
     const c = await cams.start({ cams: 'front,rear' }).catch(e => ({ ok: false, out: e.message }));
     res.cams = c.ok; out.push(`ROBOT CAMERAS: ${c.ok ? 'front + rear recording on the robot' : 'FAILED'}\n${(c.out || '').trim()}`);
     if (c.ok) setRun(dir, { cams: ['front', 'rear'] });
+    // robot not reachable at all: the laptop is not on the robot Wi-Fi, so don't hop to the X5 either (fix that first)
+    if (x5 && !bag.ok && !c.ok && /^ssh:|Could not reach/m.test(`${bag.out}\n${c.out}`)) { x5 = false; res.x5 = false; out.push('X5: not started, because the robot is not reachable. Join the robot Wi-Fi and press Start all recording again.'); }
     if (x5) {
       try {
         const r = await withX5(async (o) => { await o.startVideo(); return o.state(); });
@@ -396,7 +398,8 @@ const actions = {
   async runStatus() {
     const [b, c] = await Promise.all([actions.bagStatus(), cams.status({ cams: 'front,rear' }).catch(e => ({ ok: false, running: {}, out: e.message }))]);
     const running = { bag: !!b.running, front: !!c.running?.front, rear: !!c.running?.rear };
-    return { ok: b.ok && c.ok, running, out: `pose recording: ${running.bag ? 'RUNNING' : 'not running'}\nfront camera: ${running.front ? 'RUNNING' : 'not running'}\nrear camera: ${running.rear ? 'RUNNING' : 'not running'}\n(X5: look at the camera, or use "X5 battery and card")\n\n${b.out}\n${c.out || ''}` };
+    if (!b.ok && !c.ok && /^ssh:/m.test(`${b.out}\n${c.out}`)) return { ok: false, reachable: false, running, out: `Robot not reachable (no answer from ${cams.NOS}): is the laptop on the robot Wi-Fi?\n\n${b.out}\n${c.out || ''}` };
+    return { ok: b.ok && c.ok, reachable: true, running, out: `pose recording: ${running.bag ? 'RUNNING' : 'not running'}\nfront camera: ${running.front ? 'RUNNING' : 'not running'}\nrear camera: ${running.rear ? 'RUNNING' : 'not running'}\n(X5: look at the camera, or use "X5 battery and card")\n\n${b.out}\n${c.out || ''}` };
   },
 
   // ---- on-board pose recording (runbook section 9, approved by Hafiz 7 Dec): ros2 bag record on the NOS, detached so a

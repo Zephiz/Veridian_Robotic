@@ -107,3 +107,12 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   the laptop's Wi-Fi to the camera and back; the battery button was tested end to end at 16:09 (10 s round trip, robot reachable after); the first try failed while the X5 Wi-Fi had turned
   itself off. USB from the robot only shows mass storage and keeps dropping, so that route is paused. A robot-side
   controller needs an RTL8821CU USB Wi-Fi dongle on gos (neither gos nor nos has Wi-Fi).
+- 2026-12-07 17:30 (laptop, no robot or X5 here): wizard one-button recording. Step 3 **Start all recording** starts
+  the on-board pose bag, the robot front and rear cameras (lib/frontcam.mjs) and the X5 over Wi-Fi; step 5 **Stop all
+  recording** stops the X5 first, then the cameras and the bag; the single-part buttons are under a fold-out. Collect
+  copies the robot camera files (robot copies deleted after the check) and downloads the X5 .mp4 over Wi-Fi when the
+  card copy is missing. The pipeline places robot-camera .mkv files on the robot clock from robot\cams.json and the
+  viewer shows a rear panel (Front / Rear / Both). Checked offline: 7 Dec run re-processed with the same result;
+  the camera copy keeps all frames and their times within 1 ms on the 7 Dec test files (1649 front, 678 rear, both
+  decode clean); robot-away messages in the page. Not yet tested with the robot: start, stop, copy, and a full run
+  with rear camera. Studio export of the Wi-Fi .mp4 is parked (Hafiz, 7 Dec).

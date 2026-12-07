@@ -355,10 +355,10 @@ async function main() {
     check(`${name[0].toUpperCase() + name.slice(1)} camera timing`, Math.abs(dm) <= 0.2 && near.r >= 0.4 ? 'ok' : Math.abs(dm) <= 0.5 || near.r < 0.4 ? 'warn' : 'fail',
       `${off >= 0 ? '+' : '-'}${Math.abs(off).toFixed(3)} s from the robot clock; picture says ${dm >= 0 ? '+' : ''}${dm.toFixed(2)} s more (match ${near.r.toFixed(2)})`,
       'Recorded on the robot with the robot clock, the same clock as the on-board pose recording. The picture comparison is only a check; a still robot gives a weak match.');
-    const out = join(viewer, 'media', outName), key = `${VERSION}|${fileSig(file)}|vfr`;
+    const out = join(viewer, 'media', outName), key = `${VERSION}|${fileSig(file)}|vfr-ms`;
     // frames keep their own times (passthrough): the rear camera runs at ~13 fps with gaps, and the robot-clock offset
     // only holds if no frame is added or dropped
-    await videoStep(`${name}_video`, key, [out], () => ffmpeg(['-y', '-i', file, '-map', '0:v:0', '-an', '-fps_mode', 'passthrough', '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', part(out)], { total: pf.duration, label: `${name}-camera copy` }));
+    await videoStep(`${name}_video`, key, [out], () => ffmpeg(['-y', '-i', file, '-map', '0:v:0', '-an', '-fps_mode', 'passthrough', '-enc_time_base', '1/1000', '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-video_track_timescale', '1000', '-movflags', '+faststart', '-f', 'mp4', part(out)], { total: pf.duration, label: `${name}-camera copy` }));
     return off;
   };
   let rearOffset = null;
