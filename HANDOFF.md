@@ -121,3 +121,9 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   (TCP 22, no login) and shows "robot connected" / "robot out of range – still recording on the robot" in the top bar.
   Start and Stop refuse in 3 s when the robot does not answer, so a run is never half started or half stopped; while a
   run records, the laptop rejoins the robot Wi-Fi if Windows moved to another network. Tested robot-away only.
+- 2026-12-07 18:00 (laptop, no robot): route runs have no sync turns (Hafiz; the X5 is timed on the route's own turns).
+  Run the route step has "Start the whole run again": stops all recording, then the operator picks **Redo – delete
+  this attempt** (asked to confirm) or **Redo – keep this attempt** (moved to ~/robot360_cams/discarded and
+  ~/robot360_bags/discarded on the robot). Only that attempt's bag folder and <cam>_t<epoch>_pNN files are touched
+  (both saved in session.json at Start); the X5 clip stays on its card. Shell logic dry-run on fake files (other
+  runs' files untouched); robot-away refusal tested; not yet run on the robot.

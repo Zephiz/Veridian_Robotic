@@ -293,9 +293,12 @@ function body(s) {
     case 'ready': return `<div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button></div>${outBox('ready')}`;
     case 'record': return `${noSess}<div class="row"><button class="b primary" onclick="doRun(this,'runStart','run')">Start all recording</button><button class="b" onclick="doRun(this,'runStatus','run')">Is it recording?</button></div>${outBox('run')}
         <details><summary class="note">One part at a time (if a part failed)</summary><div class="label">Robot path recording</div><div class="row"><button class="b" onclick="doBag(this,'bagStart','bag')">Start on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bag')">Is it recording?</button></div>${outBox('bag')}${x5Row('start')}</details>`;
-    case 'live': return `<div class="warnbox"><b>Had to stop the robot?</b> Keep the X5${P().onboard ? ' and the on-board recording' : ''} running. This notes the time and takes you back to the 10 s stand-still to restart the route.
+    case 'live': return `<div class="warnbox"><b>Had to stop the robot?</b> Two ways on:
+        <div class="label">Short stop: carry on</div><div>Keep the X5${P().onboard ? ' and the on-board recording' : ''} running. This notes the time and takes you back to the 10 s stand-still to restart the route. The viewer will show the detour.</div>
         <div class="row"><button class="b stop" onclick="redoWalk(this)">Route interrupted – restart</button></div>
-        ${(S.interruptions || []).length ? `<div class="note">Interrupted at: ${esc(S.interruptions.join(', '))}</div>` : ''}</div>`;
+        ${(S.interruptions || []).length ? `<div class="note">Interrupted at: ${esc(S.interruptions.join(', '))}</div>` : ''}
+        ${P().onboard ? `<div class="label">Start the whole run again</div><div>Bring the robot back to the door. This stops all recording and either deletes this attempt's robot files or sets them aside on the robot, your choice. Then you start again from <b>Start all recording</b>. The X5 clip stays on the X5 card either way.</div>
+        <div class="row"><button class="b stop" onclick="discardRun(this, true)">Redo – delete this attempt</button><button class="b" onclick="discardRun(this, false)">Redo – keep this attempt (set aside)</button></div>${outBox('discard')}` : ''}</div>`;
     case 'stop': return P().onboard ? `<div class="warnbox" id="connWait" style="display:none"><b>Waiting for the robot.</b> The laptop can't reach it yet, which is normal until it is back near you. Everything is still recording. When the top bar shows <b>robot connected</b>, press Stop all recording. (If it stays out of range with the robot next to you, join the robot Wi-Fi by hand.)</div><div class="row"><button class="b stop" onclick="doRun(this,'runStop','runstop')">Stop all recording</button><button class="b" onclick="doRun(this,'runStatus','runstop')">Is it recording?</button></div>${outBox('runstop')}
         <details><summary class="note">One part at a time (if a part failed)</summary><div class="label">Robot path recording</div><div class="row"><button class="b stop" onclick="doBag(this,'bagStop','bagstop')">Stop on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bagstop')">Is it recording?</button></div>${outBox('bagstop')}${x5Row('stop')}</details>`
       : x5Row('stop');
@@ -419,6 +422,25 @@ async function redoWalk(b) {
   if (S.session) await api('saveNotes', { session: S.session, fields: { 'Route interrupted at': t, 'Reason': why, 'Then': 'stood still 10 s and restarted the route (X5 and on-board recording kept running)' } });
   delete S.checks.walk;
   const i = steps().findIndex(s => s.timer === 10); go(i >= 0 ? i : S.step);
+}
+// Redo the whole run: the operator chooses delete or keep (set aside on the robot) each time; asked twice for delete.
+async function discardRun(b, del) {
+  if (!S.session) return alert('Pick the session first.');
+  if (!confirm(del ? 'Stop all recording and DELETE this attempt\'s robot recordings (path and both cameras)? This cannot be undone. The X5 clip stays on its card.'
+    : 'Stop all recording and set this attempt\'s robot recordings aside (kept in a "discarded" folder on the robot, not used)?')) return;
+  const why = prompt('What went wrong? (optional, goes into notes.txt)', ''); if (why === null) return;
+  await busy(b, 'Stopping everything… (up to a minute)', async () => {
+    const r = await api('runDiscard', { session: S.session, del });
+    const head = r.unreachable ? 'Robot not reachable yet: nothing stopped or discarded' : r.ok ? (del ? 'Attempt deleted' : 'Attempt set aside') + ' – start again from the door' : 'Not done: see below';
+    setOut('discard', head, r.ok ? 'ok' : 'bad', r.out || r.error);
+    if (!r.ok) return;
+    const t = new Date().toLocaleTimeString('en-GB');
+    await api('saveNotes', { session: S.session, fields: { 'Run redone at': t, 'Reason': why, 'Interrupted attempt': del ? 'deleted' : 'set aside on the robot' } });
+    S.rec = null; S.interruptions = [];
+    const list = steps(), i = list.findIndex(s => s.id === 'record');
+    for (const s of list.slice(i)) { delete S.checks[s.id]; for (const k of ['run', 'bag', 'x5start', 'runstop', 'bagstop', 'x5stop']) delete S.outputs[k]; }
+    save(); alert(`${del ? 'Deleted' : 'Set aside'}. Robot back at the door, then press Start all recording.`); go(i);
+  });
 }
 async function openF(what) { if (!S.session) return alert('Pick the session first.'); const r = await api('open', { session: S.session, what }); if (!r.ok) alert(r.error); }
 function nextRun() { if (!confirm('Start another run? Ticks on this page are cleared (files stay).')) return; Object.assign(S, { step: 0, session: null, checks: {}, mapName: '', outputs: {}, interruptions: [], folderHtml: '', rec: null }); EXPORT_FRAME = null; COL = null; save(); render(); }

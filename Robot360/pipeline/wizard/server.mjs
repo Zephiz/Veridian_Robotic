@@ -408,6 +408,9 @@ const actions = {
     const c = await cams.start({ cams: 'front,rear' }).catch(e => ({ ok: false, out: e.message }));
     res.cams = c.ok; out.push(`ROBOT CAMERAS: ${c.ok ? 'front + rear recording on the robot' : 'FAILED'}\n${(c.out || '').trim()}`);
     if (c.ok) setRun(dir, { cams: ['front', 'rear'] });
+    // remember this attempt's files on the robot, so "discard this attempt" touches exactly these and nothing else:
+    // the bag folder (STARTED <dir>) and the camera parts <cam>_t<robot epoch>_pNN (from the status line)
+    setRun(dir, { bagDir: (bag.out.match(/^STARTED (\S+)/m) || [])[1] || null, camsT: (c.out || '').match(/_t(\d{9,11})_p\d+\.mkv\.part/)?.[1] || null });
     if (bag.ok || c.ok) { CONN.recording = session; CONN.robotSsid = await wlanSsid() || CONN.robotSsid; }
     if (x5) {
       try {
@@ -439,6 +442,30 @@ const actions = {
     res.bag = bag.ok; out.push(`POSE RECORDING: ${bag.ok ? 'stopped' : 'FAILED'}\n${bag.out.trim()}`);
     if (c.ok && bag.ok) CONN.recording = null;
     return { ok: Object.values(res).every(Boolean), parts: res, out: out.join('\n\n') };
+  },
+  // Interrupted run: stop everything, then set this attempt's robot files aside (keep) or delete them (del), the
+  // operator's choice each time (Hafiz 7 Dec: storage matters, interrupted videos aren't needed, but it must be a choice).
+  // Only this attempt's files are touched: its bag folder and its camera parts. The X5 clip stays on the X5 card.
+  async runDiscard({ session, del = false }) {
+    const dir = sessionDir(session);
+    if (!await reach()) return { ok: false, unreachable: true, out: `Robot not reachable yet (${NOS}). Nothing was stopped or discarded: the robot and the X5 keep recording.\nWhen the top bar shows "robot connected", press it again.` };
+    const stop = await actions.runStop({ session });
+    if (!stop.parts?.cams || !stop.parts?.bag) return { ok: false, out: `Could not stop everything, so nothing was discarded.\n\n${stop.out}` };
+    const r0 = (readJson(join(dir, 'session.json')) || {}).run || {};
+    const D = r0.bagDir && /^\/home\/[A-Za-z0-9._-]+\/robot360_bags\/[A-Za-z0-9._-]+$/.test(r0.bagDir) ? r0.bagDir : null;
+    const T = /^\d{9,11}$/.test(r0.camsT || '') ? r0.camsT : null;
+    if (!D && !T) return { ok: false, out: `Stopped, but this attempt's robot files are not known (no bag folder or camera time in session.json), so nothing was discarded.\n\n${stop.out}` };
+    const C = cams.REMOTE, B = '~/robot360_bags';
+    const sh = `SU() { printf "'\\n" | sudo -S -p '' "$@"; }; C=${C}; B=${B}; ` + (del
+      // \${C:?}: the shell stops instead of running rm/mv if C were ever empty; T and D are checked above (digits / bag path)
+      ? `${T ? `ls "\${C:?}"/*_t${T}_p* 2>/dev/null | sed 's/^/deleting /'; rm -f "\${C:?}"/*_t${T}_p*; ` : ''}${D ? `echo "deleting ${D}"; SU rm -rf "${D}" "${D}.log"; ` : ''}`
+      : `mkdir -p "\${C:?}"/discarded "\${B:?}"/discarded; ${T ? `ls "\${C:?}"/*_t${T}_p* 2>/dev/null | sed 's/^/moving /'; mv "\${C:?}"/*_t${T}_p* "\${C:?}"/discarded/ 2>/dev/null; ` : ''}${D ? `echo "moving ${D}"; SU mv "${D}" "${D}.log" "\${B:?}"/discarded/; ` : ''}`) +
+      `echo DONE; df -h $C | tail -1`;
+    const r = await ssh(`echo ${Buffer.from(sh).toString('base64')} | base64 -d | bash`, 60000), ok = /^DONE$/m.test(r.out);   // base64: no quoting surprises
+    const disc = { at: new Date().toISOString(), deleted: !!del, bagDir: D, camsT: T, x5File: r0.x5File || null };
+    setRun(dir, { discarded: [...(r0.discarded || []), disc], started: null, stopped: null, bagDir: null, camsT: null, x5File: null, x5Started: null });
+    const x5 = r0.x5File ? `\nThe X5 clip ${r0.x5File} stays on the X5 card${del ? ' (delete it on the camera if you need the space)' : ''} and will not be copied.` : '';
+    return { ok, out: `${del ? 'DELETED' : 'SET ASIDE'} this attempt's robot files${del ? '' : ` (in ${C}/discarded and ${B}/discarded on the robot)`}.${x5}\n\n${r.out.trim()}\n\n--- stop ---\n${stop.out}` };
   },
   async runStatus() {
     const [b, c] = await Promise.all([actions.bagStatus(), cams.status({ cams: 'front,rear' }).catch(e => ({ ok: false, running: {}, out: e.message }))]);
