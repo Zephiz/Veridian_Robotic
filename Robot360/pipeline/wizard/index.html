@@ -63,6 +63,7 @@
   <span class="sp"></span>
   <span class="pill" id="sessPill">no session</span>
   <span class="pill" id="logPill">logger off</span>
+  <button class="b stop" id="hdrStop" style="display:none;padding:5px 12px" onclick="hdrStop(this)">Stop logger</button>
 </header>
 <main>
   <nav id="nav"></nav>
@@ -177,6 +178,7 @@ function header() {
   document.getElementById('presetPill').textContent = P().label;
   const sp = document.getElementById('sessPill'); sp.textContent = S.session ? 'session: ' + S.session : 'no session'; sp.className = 'pill' + (S.session ? ' on' : '');
   const L = ST.logger || {}, lp = document.getElementById('logPill');
+  document.getElementById('hdrStop').style.display = L.running ? '' : 'none';
   if (ST.offline) { lp.textContent = 'wizard window closed?'; lp.className = 'pill bad'; return; }
   if (L.running) { lp.textContent = L.lost ? `● NO ANSWER from robot – ${L.poses} poses` : `● logging ${L.poses} poses ${L.rate ? `(${L.rate}/s)` : ''} ${L.localised === false ? 'LOST' : ''}`; lp.className = 'pill ' + (L.lost || L.localised === false ? 'bad' : 'on'); }
   else { lp.textContent = L.finalPoses != null ? `logger stopped: ${L.finalPoses} poses` : 'logger off'; lp.className = 'pill'; }
@@ -289,6 +291,10 @@ async function doCopy(b) { if (!S.session) return alert('Pick a session first.')
 async function doNotes(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Saving…', async () => {
   const r = await api('saveNotes', { session: S.session, fields: { 'Run': P().label, 'X5 start time': nX5.value, 'Pose count': nPoses.value, 'Map': nMap.value, 'Stops missed/skipped': nMissed.value, 'Anything odd': nOdd.value } });
   setOut('notes', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad', r.file || r.error); }); }
+async function hdrStop(b) {
+  if (!confirm('Stop the pose logger now?')) return;
+  await doLogStop(b);
+}
 async function redoWalk(b) {
   const why = prompt('What stopped it? (optional, goes into notes.txt)', '');
   if (why === null) return;
