@@ -98,7 +98,7 @@ function lastResult(dir) {      // written by process-session at the end: verdic
 const procView = () => {
   if (!proc.session) return null;
   const lines = proc.text.split('\n').map(l => l.split('\r').filter(s => s.trim()).pop() || '').filter(Boolean);
-  return { running: !!proc.proc, session: proc.session, secs: Math.round((Date.now() - proc.started) / 1000), exit: proc.exit, result: proc.result, tail: lines.slice(-18).join('\n') };
+  return { running: !!proc.proc, session: proc.session, secs: Math.round((Date.now() - proc.started) / 1000), exit: proc.exit, result: proc.result, tail: lines.slice(-400).join('\n') };
 };
 let job = null;
 const jobView = () => job && { state: job.state, what: job.what, files: job.files, done: job.done, total: job.total,

@@ -248,13 +248,26 @@ function header() {
   if (L.running) { lp.textContent = L.lost ? `● NO ANSWER from robot – ${L.poses} poses` : `● logging ${L.poses} poses ${L.rate ? `(${L.rate}/s)` : ''} ${L.localised === false ? 'LOST' : ''}`; lp.className = 'pill ' + (L.lost || L.localised === false ? 'bad' : 'on'); }
   else { lp.textContent = L.finalPoses != null ? `logger stopped: ${L.finalPoses} poses` : 'logger off'; lp.className = 'pill'; }
 }
+// Live boxes are updated in place (head + log), so a log you scrolled stays where you put it; it only follows new
+// lines while you are at the bottom.
+function setBox(box, head, text) {
+  if (!box.querySelector(':scope > .lhead')) box.innerHTML = '<div class="lhead"></div><pre class="out"></pre>';
+  const h = box.querySelector(':scope > .lhead'), pre = box.querySelector(':scope > pre');
+  if (h.innerHTML !== head) h.innerHTML = head;
+  pre.style.display = text ? '' : 'none';
+  if (pre.textContent !== text) {
+    const atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8 || !pre.dataset.seen;
+    pre.textContent = text; pre.dataset.seen = '1';
+    if (atBottom) pre.scrollTop = pre.scrollHeight;
+  }
+}
 function liveUpdate() {
   const pb = document.getElementById('procBox'), Pr = ST.processing;
   if (pb) {
     const mine = Pr && Pr.session === S.session, R = mine ? Pr.result : null;
-    pb.innerHTML = !mine ? '<div class="note">Not processed in this window yet.</div>'
-      : `<div class="live">${Pr.running ? `Processing… ${Math.floor(Pr.secs / 60)} min ${Pr.secs % 60} s` : R ? `Finished: verdict <span class="${R.verdict === 'ok' ? 'yes' : R.verdict === 'warn' ? '' : 'no'}">${esc(R.verdict)}</span>` : `Stopped (exit ${Pr.exit})`}</div>
-         <pre class="out">${esc(Pr.tail)}</pre>`;
+    setBox(pb, !mine ? '<div class="note">Not processed in this window yet.</div>'
+      : `<div class="live">${Pr.running ? `Processing… ${Math.floor(Pr.secs / 60)} min ${Pr.secs % 60} s` : R ? `Finished: verdict <span class="${R.verdict === 'ok' ? 'yes' : R.verdict === 'warn' ? '' : 'no'}">${esc(R.verdict)}</span>` : `Stopped (exit ${Pr.exit})`}</div>`,
+      mine ? Pr.tail : '');
     if (pb.dataset.running === 'true' && !Pr?.running) render();       // finished: redraw the buttons
     pb.dataset.running = String(!!(Pr && Pr.running));
   }
@@ -264,9 +277,9 @@ function liveUpdate() {
   const sl = document.getElementById('sessList'); if (sl && sl.dataset.n !== JSON.stringify((ST.sessions || []).map(s => s.name))) renderSessions();
   const el = document.getElementById('liveBox'); if (!el) return;
   const L = ST.logger || {};
-  el.innerHTML = L.running || L.tail
-    ? `<div class="live">${L.running ? (L.lost ? '<span style="color:var(--bad)">No answer from the robot – check the Wi-Fi (still logging)</span>' : `${L.poses} poses ${L.rate ? `· ${L.rate}/s` : ''} · ${L.localised === false ? '<span style="color:var(--bad)">LOST</span>' : L.localised ? 'localised' : '…'}`) : 'Logger stopped'}</div><pre class="out">${esc(L.tail)}</pre>`
-    : '<div class="note">Logger not running.</div>';
+  setBox(el, L.running || L.tail
+    ? `<div class="live">${L.running ? (L.lost ? '<span style="color:var(--bad)">No answer from the robot – check the Wi-Fi (still logging)</span>' : `${L.poses} poses ${L.rate ? `· ${L.rate}/s` : ''} · ${L.localised === false ? '<span style="color:var(--bad)">LOST</span>' : L.localised ? 'localised' : '…'}`) : 'Logger stopped'}</div>`
+    : '<div class="note">Logger not running.</div>', L.tail || '');
 }
 function renderNav() {
   const list = steps(); if (S.step >= list.length) S.step = list.length - 1;
