@@ -74,3 +74,10 @@ camera's mode can be set but not read back.
     node Robot360/pipeline/lib/x5osc.mjs get <file name> <folder> # download one file from the card
 
 These only work while this computer is on the X5 Wi-Fi.
+
+## Deleting a clip (wizard redo, delete option)
+
+`camera.delete` with `fileUrls` (OSC level 2). The OSC spec also accepts the special values `"all"`, `"image"` and
+`"video"`, which wipe the card, so `x5osc.deleteClips()` refuses anything that is not 1-4 full camera URLs ending in a
+`VID_`/`LRV_` clip name. The wizard deletes only the interrupted attempt's clip and its .lrv (same time and number),
+then lists the card again to check they are gone. Not yet tried on the X5 (7 Dec: written at home without the camera).

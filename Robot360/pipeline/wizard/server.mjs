@@ -87,6 +87,17 @@ async function connPass() {
 }
 setInterval(connPass, 5000); connPass();
 
+// Free space on the robot where a run is recorded (~/robot360_cams and ~/robot360_bags; the smaller of the two).
+// About 20 MB per minute: front camera ~13, rear ~5.5 (7 Dec camera test), pose recording ~1 (7 Dec run: 5.4 MB).
+const MB_PER_MIN = 20, MIN_FREE_MB = 1024;
+async function robotSpace() {
+  const r = await ssh(`mkdir -p ~/robot360_cams ~/robot360_bags; df -Pk ~/robot360_cams ~/robot360_bags | tail -n +2 | awk '{print $4}' | sort -n | head -1`, 30000);
+  const kb = Number((r.out.trim().split(/\r?\n/).pop() || '').trim());
+  if (r.code !== 0 || !Number.isFinite(kb) || !kb) return { freeMB: null, text: `free space unknown (${r.out.trim().split(/\r?\n/).pop() || 'no answer'})` };
+  const freeMB = Math.round(kb / 1024);
+  return { freeMB, text: `${(freeMB / 1024).toFixed(1)} GB free, room for about ${Math.floor(freeMB / MB_PER_MIN)} min of recording` };
+}
+
 const readJson = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 
 // X5 over its own Wi-Fi (OSC): lib/x5wifi.mjs hops the laptop Wi-Fi to the camera and back, one hop at a time.
@@ -403,6 +414,9 @@ const actions = {
   async runStart({ session, x5 = true }) {
     const dir = sessionDir(session), out = [], res = {};
     if (!await reach()) return { ok: false, unreachable: true, parts: {}, out: `Robot not reachable (${NOS}), laptop Wi-Fi: ${await wlanSsid() || 'not connected'}. Nothing was started.\nJoin the robot Wi-Fi next to the robot and press Start all recording again.` };
+    const sp = await robotSpace();
+    if (sp.freeMB !== null && sp.freeMB < MIN_FREE_MB) return { ok: false, lowSpace: true, parts: {}, out: `Not enough space on the robot: ${sp.text}. Nothing was started.\nCopy the last run's files in (Collect the files), or delete set-aside attempts in ~/robot360_cams/discarded and ~/robot360_bags/discarded.` };
+    out.push(`ROBOT STORAGE: ${sp.text}`);
     const bag = await actions.bagStart({ session });
     res.bag = bag.ok; out.push(`POSE RECORDING: ${bag.ok ? 'started' : 'FAILED'}\n${bag.out.trim()}`);
     const c = await cams.start({ cams: 'front,rear' }).catch(e => ({ ok: false, out: e.message }));
@@ -414,9 +428,14 @@ const actions = {
     if (bag.ok || c.ok) { CONN.recording = session; CONN.robotSsid = await wlanSsid() || CONN.robotSsid; }
     if (x5) {
       try {
-        const r = await withX5(async (o) => { await o.startVideo(); return o.state(); });
+        const r = await withX5(async (o) => {
+          await o.startVideo();
+          const st = await o.state(), sp = await o.getOptions(['remainingSpace', 'totalSpace']).catch(() => null);   // card space: not every camera reports it
+          return { st, sp: sp?.results?.options || null };
+        });
         res.x5 = true; setRun(dir, { x5Started: new Date().toISOString(), x5File: null });
-        out.push(`X5: recording (battery ${Math.round((r.out?.state?.batteryLevel ?? 0) * 100)}%)\n${r.log.join('\n')}`);
+        const card = r.out.sp && Number.isFinite(r.out.sp.remainingSpace) ? `, card ${gb(r.out.sp.remainingSpace)} free${Number.isFinite(r.out.sp.totalSpace) ? ` of ${gb(r.out.sp.totalSpace)}` : ''}` : '';
+        out.push(`X5: recording (battery ${Math.round((r.out.st?.state?.batteryLevel ?? 0) * 100)}%${card})\n${r.log.join('\n')}`);
       } catch (e) { res.x5 = false; out.push(`X5: FAILED - ${e.message}${e.log ? '\n' + e.log.join('\n') : ''}\nPress record on the camera itself.`); }
     }
     return { ok: Object.values(res).every(Boolean), parts: res, out: out.join('\n\n') };
@@ -445,7 +464,7 @@ const actions = {
   },
   // Interrupted run: stop everything, then set this attempt's robot files aside (keep) or delete them (del), the
   // operator's choice each time (Hafiz 7 Dec: storage matters, interrupted videos aren't needed, but it must be a choice).
-  // Only this attempt's files are touched: its bag folder and its camera parts. The X5 clip stays on the X5 card.
+  // Only this attempt's files are touched: its bag folder, its camera parts and (delete only) its X5 clip + .lrv.
   async runDiscard({ session, del = false }) {
     const dir = sessionDir(session);
     if (!await reach()) return { ok: false, unreachable: true, out: `Robot not reachable yet (${NOS}). Nothing was stopped or discarded: the robot and the X5 keep recording.\nWhen the top bar shows "robot connected", press it again.` };
@@ -464,14 +483,32 @@ const actions = {
     const r = await ssh(`echo ${Buffer.from(sh).toString('base64')} | base64 -d | bash`, 60000), ok = /^DONE$/m.test(r.out);   // base64: no quoting surprises
     const disc = { at: new Date().toISOString(), deleted: !!del, bagDir: D, camsT: T, x5File: r0.x5File || null };
     setRun(dir, { discarded: [...(r0.discarded || []), disc], started: null, stopped: null, bagDir: null, camsT: null, x5File: null, x5Started: null });
-    const x5 = r0.x5File ? `\nThe X5 clip ${r0.x5File} stays on the X5 card${del ? ' (delete it on the camera if you need the space)' : ''} and will not be copied.` : '';
+    // X5: kept on the card when the attempt is set aside; deleted (this clip and its .lrv only) when the operator chose delete
+    let x5 = '';
+    const m = (r0.x5File || '').match(/^VID_(\d{8}_\d{6})_\d{2}_(\d{3})\./);
+    if (r0.x5File && !del) x5 = `\nThe X5 clip ${r0.x5File} stays on the X5 card and will not be copied.`;
+    else if (r0.x5File && !m) x5 = `\nX5: clip name ${r0.x5File} not recognised, so it was left on the card: delete it on the camera.`;
+    else if (m) {
+      try {
+        const same = new RegExp(`^(VID|LRV)_${m[1]}_\\d{2}_${m[2]}\\.(mp4|insv|lrv)$`, 'i');
+        const x = await withX5(async (o) => {
+          const pick = (await o.listAll()).filter(e => same.test(e.name || ''));
+          if (!pick.length) return { names: [], left: [] };
+          await o.deleteClips(pick.map(e => e.fileUrl));
+          const names = pick.map(e => e.name), left = (await o.listAll()).filter(e => names.includes(e.name)).map(e => e.name);
+          return { names, left };
+        });
+        x5 = x.out.left.length ? `\nX5: could not delete ${x.out.left.join(', ')}: delete on the camera.` : `\nX5: ${x.out.names.length ? `deleted ${x.out.names.join(', ')} from the card (checked: gone)` : `${r0.x5File} was not on the card any more`}.`;
+      } catch (e) { x5 = `\nX5: not deleted (${e.message}): delete ${r0.x5File} on the camera.`; }
+    }
     return { ok, out: `${del ? 'DELETED' : 'SET ASIDE'} this attempt's robot files${del ? '' : ` (in ${C}/discarded and ${B}/discarded on the robot)`}.${x5}\n\n${r.out.trim()}\n\n--- stop ---\n${stop.out}` };
   },
   async runStatus() {
     const [b, c] = await Promise.all([actions.bagStatus(), cams.status({ cams: 'front,rear' }).catch(e => ({ ok: false, running: {}, out: e.message }))]);
     const running = { bag: !!b.running, front: !!c.running?.front, rear: !!c.running?.rear };
     if (!b.ok && !c.ok && /^ssh:/m.test(`${b.out}\n${c.out}`)) return { ok: false, reachable: false, running, out: `Robot not reachable (no answer from ${cams.NOS}): is the laptop on the robot Wi-Fi?\n\n${b.out}\n${c.out || ''}` };
-    return { ok: b.ok && c.ok, reachable: true, running, out: `pose recording: ${running.bag ? 'RUNNING' : 'not running'}\nfront camera: ${running.front ? 'RUNNING' : 'not running'}\nrear camera: ${running.rear ? 'RUNNING' : 'not running'}\n(X5: look at the camera, or use "X5 battery and card")\n\n${b.out}\n${c.out || ''}` };
+    const sp = await robotSpace();
+    return { ok: b.ok && c.ok, reachable: true, running, space: sp, out: `robot storage: ${sp.text}\npose recording: ${running.bag ? 'RUNNING' : 'not running'}\nfront camera: ${running.front ? 'RUNNING' : 'not running'}\nrear camera: ${running.rear ? 'RUNNING' : 'not running'}\n(X5: look at the camera, or use "X5 battery and card")\n\n${b.out}\n${c.out || ''}` };
   },
 
   // ---- on-board pose recording (runbook section 9, approved by Hafiz 7 Dec): ros2 bag record on the NOS, detached so a

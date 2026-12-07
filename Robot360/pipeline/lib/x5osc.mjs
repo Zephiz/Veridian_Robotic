@@ -54,6 +54,16 @@ export async function startVideo() {
 
 export const stopVideo = () => exec('camera.stopCapture', {}, { timeoutMs: 60000 });
 
+// Deletes the named clips only. camera.delete also takes the special values "all", "image" and "video", which wipe the
+// card, so every entry must be a full URL on the camera ending in one VID_/LRV_ clip name; anything else is refused
+// before a request is sent. Returns the camera's answer (results.fileUrls = files it could not delete).
+const CLIP_URL = /^https?:\/\/192\.168\.42\.1(:\d+)?\/(.+\/)?(VID|LRV)_\d{8}_\d{6}_\d{2}_\d{3}\.(mp4|insv|lrv)$/i;
+export async function deleteClips(urls) {
+  if (!Array.isArray(urls) || !urls.length || urls.length > 4 || !urls.every(u => typeof u === 'string' && CLIP_URL.test(u)))
+    throw new Error(`refused to delete (not a list of 1-4 clip URLs): ${JSON.stringify(urls)}`);
+  return exec('camera.delete', { fileUrls: urls }, { timeoutMs: 60000 });
+}
+
 export async function listFiles(n = 5) {
   return exec('camera.listFiles', { fileType: 'video', startPosition: 0, entryCount: n, maxThumbSize: 0 });
 }

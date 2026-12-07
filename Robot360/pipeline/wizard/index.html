@@ -297,7 +297,7 @@ function body(s) {
         <div class="label">Short stop: carry on</div><div>Keep the X5${P().onboard ? ' and the on-board recording' : ''} running. This notes the time and takes you back to the 10 s stand-still to restart the route. The viewer will show the detour.</div>
         <div class="row"><button class="b stop" onclick="redoWalk(this)">Route interrupted – restart</button></div>
         ${(S.interruptions || []).length ? `<div class="note">Interrupted at: ${esc(S.interruptions.join(', '))}</div>` : ''}
-        ${P().onboard ? `<div class="label">Start the whole run again</div><div>Bring the robot back to the door. This stops all recording and either deletes this attempt's robot files or sets them aside on the robot, your choice. Then you start again from <b>Start all recording</b>. The X5 clip stays on the X5 card either way.</div>
+        ${P().onboard ? `<div class="label">Start the whole run again</div><div>Bring the robot back to the door. This stops all recording and either deletes this attempt's robot files or sets them aside on the robot, your choice. Then you start again from <b>Start all recording</b>. Delete also deletes this attempt's X5 clip from the card (only that clip); set aside leaves it on the card.</div>
         <div class="row"><button class="b stop" onclick="discardRun(this, true)">Redo – delete this attempt</button><button class="b" onclick="discardRun(this, false)">Redo – keep this attempt (set aside)</button></div>${outBox('discard')}` : ''}</div>`;
     case 'stop': return P().onboard ? `<div class="warnbox" id="connWait" style="display:none"><b>Waiting for the robot.</b> The laptop can't reach it yet, which is normal until it is back near you. Everything is still recording. When the top bar shows <b>robot connected</b>, press Stop all recording. (If it stays out of range with the robot next to you, join the robot Wi-Fi by hand.)</div><div class="row"><button class="b stop" onclick="doRun(this,'runStop','runstop')">Stop all recording</button><button class="b" onclick="doRun(this,'runStatus','runstop')">Is it recording?</button></div>${outBox('runstop')}
         <details><summary class="note">One part at a time (if a part failed)</summary><div class="label">Robot path recording</div><div class="row"><button class="b stop" onclick="doBag(this,'bagStop','bagstop')">Stop on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bagstop')">Is it recording?</button></div>${outBox('bagstop')}${x5Row('stop')}</details>`
@@ -381,9 +381,10 @@ async function doRun(b, action, box) {
     const r = await api(action, { session: S.session });
     let head;
     if (r.error) head = r.error;
+    else if (r.lowSpace) head = 'Not enough space on the robot: nothing started (details below)';
     else if (r.unreachable) head = action === 'runStop' ? 'Robot not reachable yet: nothing stopped, everything is still recording' : 'Robot not reachable: nothing started. Join the robot Wi-Fi first';
     else if (action === 'runStatus' && r.reachable === false) head = 'Robot not reachable: is the laptop on the robot Wi-Fi?';
-    else if (action === 'runStatus') { const g = r.running || {}; head = `path ${g.bag ? 'recording' : 'off'} · front ${g.front ? 'recording' : 'off'} · rear ${g.rear ? 'recording' : 'off'}`; }
+    else if (action === 'runStatus') { const g = r.running || {}; head = `path ${g.bag ? 'recording' : 'off'} · front ${g.front ? 'recording' : 'off'} · rear ${g.rear ? 'recording' : 'off'}${r.space?.freeMB != null ? ` · robot ${r.space.text}` : ''}`; }
     else { const p = r.parts || {}, n = { bag: 'path', cams: 'robot cameras', x5: 'X5' }, bad = Object.keys(p).filter(k => !p[k]).map(k => n[k]);
       head = r.ok ? (action === 'runStart' ? 'All recording' : 'All stopped') : `Failed: ${bad.join(', ')} (details below; use "One part at a time")`; }
     if (action === 'runStart' && r.parts?.bag) S.rec = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -426,7 +427,7 @@ async function redoWalk(b) {
 // Redo the whole run: the operator chooses delete or keep (set aside on the robot) each time; asked twice for delete.
 async function discardRun(b, del) {
   if (!S.session) return alert('Pick the session first.');
-  if (!confirm(del ? 'Stop all recording and DELETE this attempt\'s robot recordings (path and both cameras)? This cannot be undone. The X5 clip stays on its card.'
+  if (!confirm(del ? 'Stop all recording and DELETE this attempt: its robot recordings (path and both cameras) and its X5 clip on the card? This cannot be undone. Other runs are not touched.'
     : 'Stop all recording and set this attempt\'s robot recordings aside (kept in a "discarded" folder on the robot, not used)?')) return;
   const why = prompt('What went wrong? (optional, goes into notes.txt)', ''); if (why === null) return;
   await busy(b, 'Stopping everything… (up to a minute)', async () => {

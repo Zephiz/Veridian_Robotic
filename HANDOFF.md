@@ -127,3 +127,7 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   ~/robot360_bags/discarded on the robot). Only that attempt's bag folder and <cam>_t<epoch>_pNN files are touched
   (both saved in session.json at Start); the X5 clip stays on its card. Shell logic dry-run on fake files (other
   runs' files untouched); robot-away refusal tested; not yet run on the robot.
+- 2026-12-07 18:20 (laptop, no robot): Start all recording first checks free space on the robot (~20 MB/min; refuses
+  under 1 GB) and reports the X5 card space when the camera gives it; Is it recording? shows the robot space too.
+  Redo – delete now also deletes that attempt's X5 clip + .lrv from the card (guarded: never "all"/"video", only
+  exact clip URLs; checked gone afterwards). Guard tested offline; neither part tried on the robot or the X5 yet.
