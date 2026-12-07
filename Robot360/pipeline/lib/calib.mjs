@@ -76,14 +76,14 @@ function edgeMap(g) {
   return b;
 }
 
-// frames: [{ f, gray (1024x512 Buffer), r: { x, y, h, fwd } }]  (fwd without the mount yaw: that is what this finds)
-export function calibrate({ cloud, frames, floorZ, ceilZ, prior, log = () => { } }) {
-  const P = cloud, NP = P.length / 3, FLOOR = floorZ + 0.11, CEIL = ceilZ - 0.2;
+// Rendering the cloud as a 360 depth picture from a frame's camera pose, and its depth/class edges.
+function renderer(P, floorZ, ceilZ) {
+  const NP = P.length / 3, FLOOR = floorZ + 0.11, CEIL = ceilZ - 0.2;
   const V0 = Math.floor(H * (0.5 - 65 / 180)), V1 = Math.floor(H * (0.5 + 42 / 180)); // skip the poles and the robot body
-  const fr = frames.map(p => {
+  const prep = p => {
     const near = []; for (let i = 0; i < NP; i++) { const dx = P[3 * i] - p.r.x, dy = P[3 * i + 1] - p.r.y; if (dx * dx + dy * dy < (R_MAX + 1) ** 2) near.push(i); }
     return { ...p, edge: edgeMap(p.gray), near: Int32Array.from(near) };
-  });
+  };
   function render(f, q) {
     const { r } = f, ch = Math.cos(r.h * D2R), sh = Math.sin(r.h * D2R);
     const cx = r.x + q.dfwd * ch - q.dleft * sh, cy = r.y + q.dfwd * sh + q.dleft * ch, cz = q.cz;
@@ -109,6 +109,18 @@ export function calibrate({ cloud, frames, floorZ, ceilZ, prior, log = () => { }
     }
     return out;
   }
+  // mean image-edge strength under the rendered edges, for every sideways shift s (pixels, image = render + s)
+  function slide(f, e, shifts) {
+    const us = Int32Array.from(e, k => k % W), vs = Int32Array.from(e, k => Math.floor(k / W) * W);
+    return shifts.map(s => { let t = 0; for (let j = 0; j < us.length; j++) { let u = us[j] + s; u = ((u % W) + W) % W; t += f.edge[vs[j] + u]; } return us.length ? t / us.length : 0; });
+  }
+  return { prep, render, cloudEdges, slide };
+}
+
+// frames: [{ f, gray (1024x512 Buffer), r: { x, y, h, fwd } }]  (fwd without the mount yaw: that is what this finds)
+export function calibrate({ cloud, frames, floorZ, ceilZ, prior, log = () => { } }) {
+  const { prep, render, cloudEdges } = renderer(cloud, floorZ, ceilZ);
+  const fr = frames.map(prep);
   const scoreOf = (q, detail = false) => {
     let s = 0; const per = [];
     for (const f of fr) { const e = cloudEdges(render(f, q)); let t = 0; for (const k of e) t += f.edge[k]; const m = e.length ? t / e.length : 0; per.push(m); s += m; }
@@ -149,4 +161,43 @@ export function calibrate({ cloud, frames, floorZ, ceilZ, prior, log = () => { }
   return { q: { cz: +q.cz.toFixed(3), dfwd: +q.dfwd.toFixed(3), dleft: +q.dleft.toFixed(3), dyaw: +q.dyaw.toFixed(2) }, score: best, perFrame: det.per,
     yawSearch: { yaw: yaw0, peak: cs[bs], second, secondYaw: wrap180(ss * 360 / W), average: base, ratio: (cs[bs] - base) / Math.max(1e-9, second - base) },
     heightCheck: { minus10: czm, plus10: czp }, overlay, W, H };
+}
+
+// Per-frame heading check against the map: the same edge match as the mount fit, but only sliding sideways within
+// +-maxDeg around the track's own heading. On 7 Dec the track was off by 2-3 deg on the approach to the fire-exit wall
+// (the X5's direction lock and the robot's heading are both a little noisy), enough to put a click 30 cm sideways at
+// 6 m. Returns per frame { f, deg (add to fwd), gain (peak over the score at 0), sharp (peak over the curve's mean) }.
+export function yawOffsets({ cloud, frames, floorZ, ceilZ, q, maxDeg = 6 }) {
+  const { prep, render, cloudEdges, slide } = renderer(cloud, floorZ, ceilZ);
+  const n = Math.ceil(maxDeg * W / 360), shifts = []; for (let s = -n; s <= n; s++) shifts.push(s);
+  return frames.map(p => {
+    const f = prep(p), e = cloudEdges(render(f, q));
+    if (e.length < 200) return { f: p.f, deg: 0, gain: 1, sharp: 1, edges: e.length };
+    const c = slide(f, e, shifts); let b = 0; for (let i = 1; i < c.length; i++) if (c[i] > c[b]) b = i;
+    let sub = 0; if (b > 0 && b < c.length - 1) { const den = c[b - 1] - 2 * c[b] + c[b + 1]; if (den < 0) sub = 0.5 * (c[b - 1] - c[b + 1]) / den; }
+    const mean = c.reduce((a, v) => a + v, 0) / c.length;
+    return { f: p.f, deg: (shifts[b] + sub) * 360 / W, gain: c[b] / Math.max(1e-9, c[n]), sharp: c[b] / Math.max(1e-9, mean), edges: e.length, atEdge: b === 0 || b === c.length - 1 };
+  });
+}
+
+// Per-frame correction from yawOffsets samples: only clear matches count (peak at least 8% over the curve's mean, not
+// at the search limit); each sample is replaced by the weighted median of the clear ones within +-2 s, then linear
+// between samples. Single samples are noisy (a door that is open in the video and shut in the map); a few seconds of
+// them agree.
+export function smoothYaw(samples, N, fps, { minSharp = 1.08, win = 2 } = {}) {
+  const ok = samples.filter(s => s.sharp >= minSharp && !s.atEdge && s.edges >= 200).sort((a, b) => a.f - b.f);
+  const out = new Float32Array(N); if (!ok.length) return { corr: out, used: 0 };
+  const wf = win * fps, sig = wf / 2, knots = [];
+  for (const s of ok) {
+    const nb = ok.filter(o => Math.abs(o.f - s.f) <= wf).map(o => ({ d: o.deg, w: Math.exp(-0.5 * ((o.f - s.f) / sig) ** 2) * (o.sharp - 1) })).sort((a, b) => a.d - b.d);
+    const tot = nb.reduce((a, o) => a + o.w, 0); let acc = 0, med = nb[0].d; for (const o of nb) { acc += o.w; if (acc >= tot / 2) { med = o.d; break; } }
+    knots.push([s.f, med]);
+  }
+  let j = 0;
+  for (let f = 0; f < N; f++) {
+    while (j < knots.length - 1 && knots[j + 1][0] <= f) j++;
+    const a = knots[j], b = knots[Math.min(knots.length - 1, j + 1)];
+    out[f] = f <= knots[0][0] ? knots[0][1] : f >= knots.at(-1)[0] ? knots.at(-1)[1] : a[1] + (b[1] - a[1]) * (f - a[0]) / Math.max(1, b[0] - a[0]);
+  }
+  return { corr: out, used: ok.length };
 }

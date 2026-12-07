@@ -33,10 +33,12 @@ export function poseLogStats(log, t0 = -Infinity, t1 = Infinity) {
   if (!S.length) return { n: 0, rate: 0, lostShare: 1, gaps: [], maxGap: Infinity, confMedian: null, rttMedian: null, span: 0 };
   const span = S.at(-1).t - S[0].t, gaps = [];
   for (let i = 1; i < S.length; i++) { const g = S[i].t - S[i - 1].t; if (g > 1) gaps.push({ t: S[i - 1].t, s: g }); }
-  const lost = S.filter(s => s.loc !== 0).length, med = a => { const b = a.filter(Number.isFinite).sort((p, q) => p - q); return b.length ? b[b.length >> 1] : null; };
+  // loc undefined = not reported (the on-board recording, lib/bag.mjs): counted neither as localised nor as lost
+  const isLost = s => s.loc !== 0 && s.loc !== undefined && s.loc !== null, locKnown = S.filter(s => s.loc !== undefined && s.loc !== null).length;
+  const lost = S.filter(isLost).length, med = a => { const b = a.filter(Number.isFinite).sort((p, q) => p - q); return b.length ? b[b.length >> 1] : null; };
   let lostRun = 0, run = 0, prevT = null;
-  for (const s of S) { if (s.loc !== 0) { run += prevT === null ? 0 : s.t - prevT; lostRun = Math.max(lostRun, run); } else run = 0; prevT = s.t; }
-  return { n: S.length, span, rate: span > 0 ? (S.length - 1) / span : 0, lost, lostShare: lost / S.length, lostRun, gaps, maxGap: gaps.length ? Math.max(...gaps.map(g => g.s)) : 0,
+  for (const s of S) { if (isLost(s)) { run += prevT === null ? 0 : s.t - prevT; lostRun = Math.max(lostRun, run); } else run = 0; prevT = s.t; }
+  return { n: S.length, span, rate: span > 0 ? (S.length - 1) / span : 0, lost, locKnown, lostShare: lost / S.length, lostRun, gaps, maxGap: gaps.length ? Math.max(...gaps.map(g => g.s)) : 0,
     confMedian: med(S.map(s => s.conf)), confMin: Math.min(...S.map(s => s.conf).filter(Number.isFinite)), rttMedian: med(S.map(s => s.rtt)) };
 }
 

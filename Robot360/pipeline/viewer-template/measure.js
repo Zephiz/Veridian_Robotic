@@ -36,12 +36,97 @@ const dirToC = ([lon, lat]) => { const a = lon * D2R, b = lat * D2R; return [Mat
 const c2w = (cam, d) => { const s = Math.sin(cam.K), c = Math.cos(cam.K); return [s * d[0] + c * d[2], -c * d[0] + s * d[2], d[1]]; };
 const w2c = (cam, v) => { const s = Math.sin(cam.K), c = Math.cos(cam.K); return [s * v[0] - c * v[1], v[2], c * v[0] + s * v[1]]; };
 // a click on the 360 view -> a point on the lidar surface: { p, src, err } or null if the ray hits nothing
-function hit360(x, y) {
+function hit360(x, y, first = null) {
   const cam = NT.camAt(st.frame), u = c2w(cam, dirToC(NT.screenToDir(x, y))), h = NT.raycast(cam, u);
+  const snap = first && first.src === 'lidar' ? onSameWall(cam, u, h, first) : null;
+  if (snap) return snap;
   if (!h) return null;
   // the ray is matched to cloud points inside a thin cone (0.37 deg, at least 3.5 cm wide), and the cloud is on a grid
   const err = Math.hypot(GRID / 2, Math.max(0.035, 0.0065 * h.t) / 2);
   return { p: [cam.x + u[0] * h.t, cam.y + u[1] * h.t, cam.z + u[2] * h.t].map(r3), src: h.src === 'lidar' ? 'lidar' : 'plane', err: r3(err), range: r3(h.t) };
+}
+// Second end of a wall-to-wall-corner measurement. On 7 Dec a 2.49 m wall read 2.30 m: its far end is a thin strip in
+// the map cloud, so a click on the true corner passed through to the room behind, and the nearest click that "stuck"
+// was short of the corner. When the second ray meets the first point's flat surface (a wall) where the map does have
+// points nearby, but the raw hit is behind that wall (passed through a gap), missing, or on a wall the ray only grazes,
+// the point is put on that surface instead. A real surface in front of the wall (a pillar, a door) is left alone.
+// A wall as a vertical plane through the map points within 0.6 m (sideways) and 0.5 m (up/down) of p: 2-D line fit on
+// the floor plan. The map's walls are a few cm thick (lidar noise, drift between passes), so a 3-D flatness test on a
+// small patch fails on them; along a wall the spread is many times its thickness. Returns { n, o } or null.
+function lineFit(xy) {
+  const n = xy.length / 2; if (n < 12) return null;
+  let mx = 0, my = 0; for (let k = 0; k < xy.length; k += 2) { mx += xy[k]; my += xy[k + 1]; } mx /= n; my /= n;
+  let sxx = 0, sxy = 0, syy = 0;
+  for (let k = 0; k < xy.length; k += 2) { const a = xy[k] - mx, b = xy[k + 1] - my; sxx += a * a; sxy += a * b; syy += b * b; }
+  const tr = sxx + syy, det = sxx * syy - sxy * sxy, l1 = tr / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - det)), l2 = tr - l1;
+  const dir = Math.abs(sxy) > 1e-12 ? [l1 - syy, sxy] : sxx >= syy ? [1, 0] : [0, 1], L = Math.hypot(dir[0], dir[1]);
+  return { n: [-dir[1] / L, dir[0] / L, 0], m: [mx, my], flat: l2 <= 0.06 * l1, count: n };
+}
+function wallAt(p) {
+  const P = NT.cloud; if (!P) return null;
+  const near = [];
+  const zLo = Math.max(p[2] - 0.5, CAM.floorZ + 0.1), zHi = Math.min(p[2] + 0.5, CAM.ceilZ - 0.1);   // floor, ceiling, boxes on the floor are not the wall
+  for (let k = 0; k < P.length; k += 3) {
+    const dx = P[k] - p[0], dy = P[k + 1] - p[1], z = P[k + 2];
+    if (z > zLo && z < zHi && dx * dx + dy * dy < 0.36) near.push(P[k], P[k + 1]);
+  }
+  if (near.length < 60) return null;
+  // The 7 Dec map shows some walls twice, 10-20 cm apart (two passes that did not line up), and near a corner the patch
+  // holds two walls. So: the line through p (the surface the ray met first) that most points lie on, every 2 deg, then
+  // a least-squares fit on just those points.
+  let best = -1, bn = null;
+  for (let a = 0; a < 180; a += 2) {
+    const n0 = [-Math.sin(a * D2R), Math.cos(a * D2R)]; let c = 0;
+    for (let k = 0; k < near.length; k += 2) if (Math.abs(n0[0] * (near[k] - p[0]) + n0[1] * (near[k + 1] - p[1])) < 0.05) c++;
+    if (c > best) { best = c; bn = n0; }
+  }
+  let f = { n: [bn[0], bn[1], 0], m: [p[0], p[1]] };
+  for (let it = 0; it < 3; it++) {
+    const on = [], tol = it === 0 ? 0.06 : 0.05;
+    for (let k = 0; k < near.length; k += 2) if (Math.abs(f.n[0] * (near[k] - f.m[0]) + f.n[1] * (near[k + 1] - f.m[1])) < tol) on.push(near[k], near[k + 1]);
+    const g = lineFit(on); if (!g || !g.flat || g.count < 30) return null; f = g;
+  }
+  if (Math.abs(f.n[0] * (p[0] - f.m[0]) + f.n[1] * (p[1] - f.m[1])) > 0.12) return null;   // p is not on that wall
+  return { n: f.n, o: [f.m[0], f.m[1], p[2]] };
+}
+function onSameWall(cam, u, h, first) {
+  // The wall: first the one a third of the way from the first point toward the second click, if the first point is on
+  // it (a corner click touches two walls; this is the one being measured along), then the wall around the first point.
+  // (0.2 m: the map shows that wall twice, 15 cm apart, and a click near the corner can land on the back copy)
+  const onIt = w => w && Math.abs(w.n[0] * (first.p[0] - w.o[0]) + w.n[1] * (first.p[1] - w.o[1])) <= 0.2;
+  const d = Math.hypot(first.p[0] - cam.x, first.p[1] - cam.y, first.p[2] - cam.z), q0 = [cam.x + u[0] * d, cam.y + u[1] * d, cam.z + u[2] * d];
+  let v = [(2 * first.p[0] + q0[0]) / 3 - cam.x, (2 * first.p[1] + q0[1]) / 3 - cam.y, (2 * first.p[2] + q0[2]) / 3 - cam.z]; const L = Math.hypot(...v); v = v.map(c => c / L);
+  const hm = NT.raycast(cam, v), w1 = hm && hm.src === 'lidar' ? wallAt([cam.x + v[0] * hm.t, cam.y + v[1] * hm.t, cam.z + v[2] * hm.t]) : null;
+  const raw = h && h.src === 'lidar' ? h.t : Infinity;
+  const graze = raw < Infinity && ((h && h.graze) || grazes(cam, u, raw));
+  for (const w of [onIt(w1) ? w1 : null, wallAt(first.p)]) {
+    if (!w) continue;
+    const { n, o } = w;
+    const nu = n[0] * u[0] + n[1] * u[1] + n[2] * u[2]; if (Math.abs(nu) < 0.12) continue;       // ray almost along the wall
+    const t = (n[0] * (o[0] - cam.x) + n[1] * (o[1] - cam.y) + n[2] * (o[2] - cam.z)) / nu;
+    if (!(t > 0.3 && t < 30)) continue;
+    const q = [cam.x + u[0] * t, cam.y + u[1] * t, cam.z + u[2] * t];
+    if (NT.pointsNear(q, 0.15) < 4 && wallColumn(q, 0.12) < 8) continue;   // no wall there in the map: don't invent one
+    if (Math.abs(raw - t) <= Math.max(0.08, 0.02 * t)) return null;    // the plain hit is already on that wall
+    if (raw < t && !graze) return null;                                // a real surface in front of the wall: keep it
+    const err = Math.hypot(GRID / 2, Math.max(0.035, 0.0065 * t) / 2);
+    return { p: q.map(r3), src: 'lidar', snapped: true, err: r3(err), range: r3(t) };
+  }
+  return null;
+}
+// Map points straight below q (within r on the floor plan, above the floor): high up near a corner the map is thin, but
+// the wall is there lower down. Only below: a doorway has wall above it (the lintel) but nothing below.
+function wallColumn(q, r) {
+  const P = NT.cloud; if (!P) return 0; let n = 0;
+  for (let k = 0; k < P.length; k += 3) { const dx = P[k] - q[0], dy = P[k + 1] - q[1], z = P[k + 2]; if (dx * dx + dy * dy < r * r && z > CAM.floorZ + 0.1 && z < q[2]) n++; }
+  return n;
+}
+// The ray meets the surface it hit at a shallow angle (under about 20 deg): a side wall seen from far down a corridor.
+// Its points then sit along the ray and pull the hit in front of the wall the person clicked on.
+function grazes(cam, u, t) {
+  if (!isFinite(t)) return false;
+  const w = wallAt([cam.x + u[0] * t, cam.y + u[1] * t, cam.z + u[2] * t]);
+  return !!w && Math.abs(w.n[0] * u[0] + w.n[1] * u[1]) < 0.35 * Math.hypot(u[0], u[1]);
 }
 function hitCloud(x, y) { const h = C && C.pick(x, y); return h ? { p: h.p.map(r3), src: 'cloud', err: r3(GRID / 2) } : null; }
 const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
@@ -65,12 +150,16 @@ const bCsv = mk('button', 'ms-small', 'CSV'); bCsv.title = 'Download the measure
 const bClose = mk('button', 'ms-small', '×'); bClose.title = 'Close this list (it opens again with the next measurement)';
 headBtns.append(bShow, bCsv, bClose); head.append(headT, headBtns);
 const list = mk('div', 'ms-list');
-const foot = mk('div', 'ms-foot');
+// The accuracy note and the CloudCompare link fold into one line under the list, so they never cover measurements
+// (7 Dec: on a 768 px high screen the three lines of text took over most of the panel). Opened, the note scrolls
+// inside the panel instead of growing it.
+const foot = mk('details', 'ms-foot'), footSum = mk('summary', '', 'About accuracy · full-detail cloud');
 panel.append(head, list, foot); document.body.append(panel);
-foot.innerHTML = '';
-foot.append(mk('div', '', `Web cloud on a ${Math.round(GRID * 100)} cm grid: about ±${Math.round(GRID * 100)} cm per measurement, more for far clicks in the 360 view, plus the map's own error (not yet checked against a tape).`),
-  mk('div', '', SOURCE + (INFO.from === 'the mapping run' ? ', not this run: anything built or moved since is not in it.' : '.')));
-if (INFO.las) { const a = mk('a', '', `Full detail: open ${INFO.las.split('/').pop()} in CloudCompare`); a.href = INFO.las; a.download = ''; foot.append(a); }
+const footBody = mk('div', 'ms-foot-body');
+footBody.append(mk('div', '', `Web cloud on a ${Math.round(GRID * 100)} cm grid: about ±${Math.round(GRID * 100)} cm per measurement, more for far clicks in the 360 view, plus the map's own error.`),
+  mk('div', '', SOURCE + (INFO.from === 'the mapping run' ? ', not this run: anything built or moved since (boxes, furniture) is not in it, and a click on it lands on whatever is behind, which reads too long.' : '.')));
+if (INFO.las) { const a = mk('a', '', `Full detail: open ${INFO.las.split('/').pop()} in CloudCompare`); a.href = INFO.las; a.download = ''; footBody.append(a); }
+foot.append(footSum, footBody);
 
 function toast(text, ms = 2800) { toastEl.textContent = text; toastEl.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('on'), ms); }
 function bannerText() {
@@ -90,20 +179,21 @@ function start() {
 function stop() { mode = null; hoverPt = null; btn.classList.remove('on'); document.body.classList.remove('measuring'); bannerText(); redraw(); }
 async function clickAt(x, y, view) {
   if (view === '360') await NT.cloudReady;
-  const h = view === 'cloud' ? hitCloud(x, y) : hit360(x, y);
+  const h = view === 'cloud' ? hitCloud(x, y) : hit360(x, y, mode.a && mode.a.view === '360' ? mode.a : null);
   if (!h) { toast(view === 'cloud' ? 'No point there: click on the cloud itself' : 'No lidar surface there: try a wall, floor or object edge (glass and open air have no points)'); return; }
   if (h.src === 'plane') toast('No lidar points there: that point is on the floor or ceiling height of the map, so it is less certain', 3500);
   if (!mode.a) { mode.a = { ...h, view, frame: st.frame }; bannerText(); redraw(); return; }
   const a = mode.a, m = {
     id: Math.random().toString(36).slice(2, 10), num: (doc.items.reduce((s, q) => Math.max(s, q.num || 0), 0) + 1),
     a: a.p, b: h.p, ea: a.err, eb: h.err, srcA: a.src, srcB: h.src, view: a.view === view ? view : 'both', frame: a.view === '360' ? a.frame : view === '360' ? st.frame : st.frame,
-    label: '', created: new Date().toISOString(),
+    label: '', created: new Date().toISOString(), ...(h.snapped ? { snapB: 'wall' } : {}),
   };
   if (m.view === 'cloud') m.frame = viewFrame(m);   // made in the cloud only: the 360 moment that sees it best
   doc.items.push(m); selected = m.id; save();
   mode.a = null; hoverPt = null; bannerText(); openPanel(); refreshList(); redraw();
   const p = parts(m.a, m.b);
-  toast(`${fmtLen(p.d)} ${plusMinus(m)}  ·  across ${fmtLen(p.h)}, up/down ${fmtLen(p.v)}`, 4000);
+  toast(`${fmtLen(p.d)} ${plusMinus(m)}  ·  across ${fmtLen(p.h)}, up/down ${fmtLen(p.v)}` +
+    (h.snapped ? '  ·  second end put on the same wall as the first (the click went past the wall\'s edge)' : ''), h.snapped ? 6000 : 4000);
 }
 // the video frame whose camera is closest to 2.5 m from the measurement's middle (close enough to see it, not on top of it)
 function viewFrame(m) {
@@ -115,7 +205,7 @@ let hoverRaf = 0, hoverXY = null;
 function hoverAt(x, y, view) {
   hoverXY = { x, y, view };
   if (hoverRaf) return;
-  hoverRaf = requestAnimationFrame(() => { hoverRaf = 0; if (!mode || !hoverXY) return; const h = hoverXY.view === 'cloud' ? hitCloud(hoverXY.x, hoverXY.y) : hit360(hoverXY.x, hoverXY.y); hoverPt = h; redraw(); });
+  hoverRaf = requestAnimationFrame(() => { hoverRaf = 0; if (!mode || !hoverXY) return; const h = hoverXY.view === 'cloud' ? hitCloud(hoverXY.x, hoverXY.y) : hit360(hoverXY.x, hoverXY.y, mode.a && mode.a.view === '360' ? mode.a : null); hoverPt = h; redraw(); });
 }
 
 // ---------------- 360 view ----------------
@@ -365,6 +455,6 @@ async function load() {
 }
 addEventListener('pagehide', () => { if (storage === 'file' && saveTimer) { clearTimeout(saveTimer); fetch('api/measurements', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc), keepalive: true }).catch(() => { }); } });
 
-window.__measure = { get doc() { return doc; }, get mode() { return mode; }, get storage() { return storage; }, get selected() { return selected; }, get dragging() { return !!drag; }, start, stop, clickAt, jump, hit360, hitCloud, parts, resetEnds, endAt };
+window.__measure = { get doc() { return doc; }, get mode() { return mode; }, get storage() { return storage; }, get selected() { return selected; }, get dragging() { return !!drag; }, start, stop, clickAt, jump, hit360, hitCloud, parts, resetEnds, endAt, wallAt, onSameWall, grazes };
 load();
 })();

@@ -16,10 +16,11 @@ body.measuring #pano, body.measuring #cloudCv { cursor: crosshair; }
 body.cloud-on .ms-banner { top: 128px; }
 .ms-toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: rgba(16,18,24,.94); border: 1px solid var(--line); padding: 7px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 8; max-width: 70vw; text-align: center; }
 .ms-toast.on { opacity: 1; }
-#msPanel { right: 12px; bottom: var(--barH, 76px); width: 330px; max-height: calc(100vh - 560px); min-height: 150px; display: flex; flex-direction: column; z-index: 4; }
+/* below the floor plan (top 12 px, about 240 px high) and above the timeline; the list takes whatever is left */
+#msPanel { right: 12px; bottom: var(--barH, 76px); width: 330px; max-height: calc(100vh - var(--barH, 76px) - 270px); min-height: 120px; display: flex; flex-direction: column; z-index: 4; overflow: hidden; }
 #msPanel .ms-hbtns { display: flex; gap: 4px; }
 .ms-small { height: 22px; padding: 0 7px; font-size: 11px; border-radius: 5px; }
-.ms-list { overflow-y: auto; padding: 0 8px; flex: 1; }
+.ms-list { overflow-y: auto; padding: 0 8px; flex: 1 1 auto; min-height: 40px; }
 .ms-empty { color: var(--dim); padding: 8px 2px; }
 .ms-item { border-top: 1px solid var(--line); padding: 6px 2px; cursor: pointer; }
 .ms-item.sel { background: rgba(79,179,255,.10); }
@@ -30,5 +31,8 @@ body.cloud-on .ms-banner { top: 128px; }
 .ms-del { min-width: 22px; }
 .ms-label { width: 100%; margin-top: 4px; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 5px; color: var(--fg); font: inherit; font-size: 12px; padding: 3px 6px; user-select: text; }
 .ms-det { color: var(--dim); font-size: 11px; margin-top: 3px; }
-.ms-foot { color: var(--dim); font-size: 11px; padding: 6px 10px 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; }
+.ms-foot { flex: 0 0 auto; color: var(--dim); font-size: 11px; padding: 5px 10px 6px; border-top: 1px solid var(--line); }
+.ms-foot summary { cursor: pointer; user-select: none; }
+.ms-foot[open] { flex: 0 1 auto; overflow-y: auto; max-height: 45%; }
+.ms-foot-body { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
 .ms-foot a { color: var(--acc); }

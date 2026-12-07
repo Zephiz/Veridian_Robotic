@@ -1,11 +1,13 @@
-// Robot360 capture wizard - "Capture Wizard.cmd". A local page (this laptop only) that walks through a capture run one
-// step at a time, with buttons for the laptop-side jobs: robot check, active map name, new session, pose logger
-// start/stop with a live count, copying the active map into the session, notes and tape files.
+// Robot360 capture wizard - "Capture Wizard.cmd". A local page (this laptop only) that walks through a capture run in a
+// few steps, with buttons for the laptop-side jobs: robot check + active map, new session, the on-board recording on the
+// robot, collecting every file of the run into the session by itself (map, on-board recording, X5 card, ShareMe video,
+// stitched export: found by their times, nothing to rename or move by hand), processing and the viewer.
+// (The laptop pose logger was dropped on 7 Dec: the on-board recording has the whole path without Wi-Fi gaps.)
 //
-// Toward the robot everything here is READ-ONLY: the pose logger and robot check only ask for pose/state, and SSH is
-// used only for readlink/ls/find and scp FROM the robot. Robot motion, routes, mapping and map switches stay with the
-// operator (controller or their own SSH); the wizard shows those as tick boxes and copyable commands only.
-// Nothing touches the robot clock.
+// Toward the robot everything here is READ-ONLY apart from the one approved recording process: the robot check only
+// asks for pose/state, and SSH is used for readlink/ls/find, scp FROM the robot and starting/stopping
+// "ros2 bag record". Robot motion, routes, mapping and map switches stay with the operator (controller or their own
+// SSH); the wizard shows those as tick boxes and copyable commands only. Nothing touches the robot clock.
 //
 //   node pipeline/wizard/server.mjs [--port 8377] [--no-open]
 import http from 'node:http';
@@ -136,8 +138,8 @@ function folderStatus(dir) {
   const row = (name, ok, detail, need = true) => ({ name, ok, detail, need });
   const rows = [
     row('robot\\ map', maps.length > 0 || !!(inp('map') && existsSync(inp('map'))), maps.join(', ') || 'missing: "Copy map into session"'),
-    row('robot\\ path (pose log or on-board recording)', poseLogs.length > 0 || bags.length > 0,
-      [poseLogs.length ? `pose log: ${poseLogs.join(', ')}` : '', bags.length ? `on-board: ${bags.join(', ')} (converter still to come)` : ''].filter(Boolean).join(' · ') || 'missing'),
+    row('robot\\ path (on-board recording)', poseLogs.length > 0 || bags.length > 0,
+      [poseLogs.length ? `pose log: ${poseLogs.join(', ')}` : '', bags.length ? `on-board: ${bags.join(', ')} (used first when it covers the video)` : ''].filter(Boolean).join(' · ') || 'missing'),
     row('x5\\ .insv', insv.length > 0 || !!(inp('insv') && existsSync(inp('insv'))), insv.join(', ') || 'missing: copy from the X5 card'),
     row('x5\\ .lrv', lrv.length > 0 || !!(inp('lrv') && existsSync(inp('lrv'))), lrv.join(', ') || 'missing: copied together with the .insv'),
     row('frontcam\\ .mp4', front.length > 0 || !!(inp('frontcam') && existsSync(inp('frontcam'))), front.join(', ') || 'missing: copy from the controller'),
@@ -146,7 +148,8 @@ function folderStatus(dir) {
     row('extras\\ tape_measurements.txt', files('extras').includes('tape_measurements.txt'), '', false),
     row('session.json site/floor/route', !!(meta.site && meta.floor && meta.route), [meta.site, meta.floor, meta.route].filter(Boolean).join(' / ') || 'missing', false),
   ];
-  return { ok: rows.every(r => r.ok || !r.need), rows, exportFile, dir };
+  const has = { map: rows[0].ok, bag: bags.length > 0, insv: rows[2].ok, front: rows[4].ok, export: !!exportFile };
+  return { ok: rows.every(r => r.ok || !r.need), rows, has, insvName: insv[0] || (inp('insv') ? basename(inp('insv')) : null), exportFile, dir };
 }
 
 // ---------- on-board recording: bash run on the NOS ----------
@@ -186,48 +189,98 @@ esac`;
   return `echo ${Buffer.from(s).toString('base64')} | base64 -d | bash`;
 }
 
-// ---------- pose logger (child process) ----------
-const logger = { proc: null, session: null, text: '', started: null, exit: null, proto: null };
-let lastProto = null;   // 'udp' | 'tcp' from the last robot check
-function loggerView() {
-  // console-like text: each \n line shows only its last \r segment
-  const lines = logger.text.split('\n').map(l => l.split('\r').filter(s => s.trim()).pop() || '').filter((l, i, a) => l || i < a.length - 1);
-  const live = [...lines].reverse().find(l => /poses \(/.test(l) || /no answer/.test(l)) || '';
-  const m = live.match(/(\d+) poses \(([\d.]+)\/s\)/), fin = logger.text.match(/Stopped after [\d.]+ min: (\d+) poses/);
-  return { running: !!logger.proc, session: logger.session, proto: logger.proto, checkProto: lastProto, started: logger.started, exit: logger.exit,
-    poses: fin ? +fin[1] : m ? +m[1] : 0, rate: m ? +m[2] : null, live: live.trim(),
-    lost: /no answer from the robot/.test(live), localised: /localised/.test(live) ? true : / LOST/.test(live) ? false : null,
-    finalPoses: fin ? +fin[1] : null, tail: lines.slice(-14).join('\n') };
+// ---------- the run's time window (session.json "run") ----------
+// Written when the on-board recording starts and stops, so files can be matched to the run by their own times: the X5
+// names its files VID_YYYYMMDD_HHMMSS (X5 clock), the robot app YYYY-MM-DD-HH-MM-SS (controller clock). Device clocks
+// are a minute or two apart at most, so the windows below have slack.
+function setRun(dir, patch) {
+  const f = join(dir, 'session.json'), meta = readJson(f) || {};
+  meta.run = { ...(meta.run || {}), ...patch }; writeFileSync(f, JSON.stringify(meta, null, 1)); return meta.run;
 }
-function startLogger(session, tcp) {
-  if (logger.proc) throw new Error(`The logger is already running for ${logger.session}.`);
-  const dir = sessionDir(session);
-  const args = [join(PIPE, 'pose-logger.mjs'), '--session', dir, '--stdin-stop', ...(tcp ? ['--tcp'] : [])];
-  const p = spawn(process.execPath, args, { windowsHide: true });
-  Object.assign(logger, { proc: p, session, text: '', started: new Date().toISOString(), exit: null, proto: tcp ? 'tcp' : 'udp' });
-  const add = d => { logger.text += d; if (logger.text.length > 200000) logger.text = logger.text.slice(-100000); };
-  p.stdout.on('data', add); p.stderr.on('data', add);
-  p.on('close', code => { logger.exit = code; logger.proc = null; });
+function runWindow(dir) {
+  const meta = readJson(join(dir, 'session.json')) || {}, r = meta.run || {};
+  const from = Date.parse(r.started || meta.created || 0) || statSync(dir).birthtimeMs;
+  const to = Date.parse(r.stopped || 0) || Date.now();
+  return { from, to, known: !!r.started };
 }
-function stopLogger() {
-  if (!logger.proc) return false;
-  try { logger.proc.stdin.write('stop\n'); } catch { }
-  const p = logger.proc;
-  setTimeout(() => { if (logger.proc === p) p.kill(); }, 8000);  // last resort; lines already written stay
-  return true;
+const nameTime = name => {            // VID_20261207_111225 / 2026-12-07-11-12-14 -> ms (this PC's time zone), or null
+  const m = /(\d{4})-?(\d{2})-?(\d{2})[-_ T](\d{2})[-_:]?(\d{2})[-_:]?(\d{2})/.exec(name);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : null;
+};
+const fmtTime = ms => new Date(ms).toLocaleTimeString('en-GB', { hour12: false });
+
+// ---------- collect: everything of the run into the session, by itself ----------
+// One pass per call (the page calls it every few seconds while the step is open). Each pass starts at most one big
+// copy (one job at a time); robot copies are tried at most once a minute so an unplugged laptop doesn't stall the page.
+// Originals are only READ: the X5 card and Downloads keep their files. The one exception is the stitched export when
+// Insta360 Studio saved it inside this session (its default is next to the .insv): that file is ours, so it is moved
+// into export\ instead of being copied (no 2 x 10 GB in Drive).
+const lastRobotTry = new Map();
+function exportCandidates(dir, stem) {
+  const home = os.homedir(), roots = [join(dir, 'x5'), dir, join(home, 'Downloads'), join(home, 'Videos'), join(home, 'Desktop'),
+    join(home, 'Documents'), join(home, 'Documents', 'Insta360'), join(home, 'Videos', 'Insta360'), join(home, 'Documents', 'Insta360', 'Studio')];
+  const out = [], seen = new Set();
+  const look = (d, depth) => { for (const e of safeList(d)) {
+    const p = join(d, e.name);
+    if (e.isDirectory() && depth > 0 && !e.name.startsWith('.')) look(p, depth - 1);
+    else if (e.isFile() && /\.mp4$/i.test(e.name) && !seen.has(p)) {
+      seen.add(p); const st = statSync(p);
+      if (st.size > 3e8 && (stem && e.name.toUpperCase().includes(stem.toUpperCase()) || e.name.toLowerCase().includes(basename(dir).toLowerCase())))
+        out.push({ path: p, name: e.name, size: st.size, mtime: st.mtimeMs, inSession: !relative(dir, p).startsWith('..') });
+    }
+  } };
+  for (const r of roots) look(r, r.includes('Insta360') ? 2 : 0);
+  return out.sort((a, b) => b.mtime - a.mtime);
 }
-const waitLoggerExit = ms => new Promise(res => { const t0 = Date.now(); const iv = setInterval(() => { if (!logger.proc || Date.now() - t0 > ms) { clearInterval(iv); res(); } }, 200); });
+async function collect(dir, { robot = true, parts = ['robot', 'x5', 'front', 'export'] } = {}) {
+  const fs = folderStatus(dir), w = runWindow(dir), log = [], want = k => parts.includes(k);
+  const sess = basename(dir), now = Date.now();
+  // 1. map + on-board recording from the robot (needs the robot Wi-Fi)
+  if (robot && want('robot') && (!fs.has.map || !fs.has.bag) && now - (lastRobotTry.get(sess) || 0) > 60000 && !(job && job.state === 'copying')) {
+    lastRobotTry.set(sess, now);
+    if (!fs.has.map) { const r = await actions.copyMap({ session: sess }); log.push(r.ok ? `map ${r.name}: copied, sizes match` : `map: not copied yet (${(r.out || '').split('\n')[0] || 'robot not reachable'})`); }
+    if (!fs.has.bag) { const r = await actions.bagCopy({ session: sess }); log.push(r.ok ? 'on-board recording: copied, sizes match' : `on-board recording: not copied yet (${(r.out || '').split('\n')[0]})`); }
+  }
+  const busy = job && job.state === 'copying';
+  // 2. X5 originals from the card: the VID whose name time falls in the run (X5 recording starts just after the
+  //    on-board recording; 3 min slack before for clock differences). Several in the window: the longest one.
+  if (want('x5') && !fs.has.insv && !busy) {
+    const x = await actions.findX5(), inRun = x.found.filter(f => { const t = nameTime(f.name); return t && t >= w.from - 180000 && t <= w.to + 60000; });
+    const pick = inRun.sort((a, b) => b.size - a.size)[0];
+    if (pick) { await actions.copyIn({ session: sess, what: 'x5', path: pick.path }); log.push(`X5: copying ${pick.name}${pick.lrv ? ' + ' + pick.lrv : ''} (recorded ${fmtTime(nameTime(pick.name))})`); }
+    else log.push(x.found.length ? `X5: card in, but no recording started between ${fmtTime(w.from - 180000)} and ${fmtTime(w.to)} (newest on the card: ${x.found[0].name})` : 'X5: put the X5 card in a card reader (or connect the X5 by USB)');
+  }
+  // 3. front camera: ShareMe drops the robot app's recording into Downloads; its name is when it started
+  if (want('front') && !fs.has.front && !(job && job.state === 'copying')) {
+    const v = (await actions.recentVideos(30)).list.map(f => ({ ...f, t: nameTime(f.name) ?? Date.parse(f.mtime) }))
+      .filter(f => f.t >= w.from - 300000 && f.t <= w.to + 60000 && !/^VID_|_360_/i.test(f.name)).sort((a, b) => b.size - a.size)[0];
+    if (v) { await actions.copyIn({ session: sess, what: 'frontcam', path: v.path }); log.push(`front camera: copying ${v.name}`); }
+    else log.push(`front camera: send the recording from the controller with ShareMe (it lands in Downloads; looking for one started ${fmtTime(w.from - 300000)}-${fmtTime(w.to)})`);
+  }
+  // 4. stitched export (on whichever PC has it): name holds the VID stem (Studio keeps it) or the session name
+  if (want('export') && !fs.has.export && !(job && job.state === 'copying')) {
+    const stem = (fs.insvName || '').replace(/\.insv$/i, '');
+    const c = exportCandidates(dir, stem).filter(f => now - f.mtime > 20000)[0];      // not still being written
+    if (c && c.inSession) {
+      mkdirSync(join(dir, 'export'), { recursive: true });
+      const to = join(dir, 'export', c.name); (await import('node:fs')).renameSync(c.path, to); log.push(`export: moved ${c.name} into export\\`);
+    } else if (c) { await actions.copyIn({ session: sess, what: 'export', path: c.path }); log.push(`export: copying ${c.name}`); }
+    else log.push('export: not found yet (stitch it in Insta360 Studio; its default folder is fine)');
+  }
+  return { ok: true, window: { from: w.from, to: w.to, known: w.known }, log, status: folderStatus(dir), job: jobView() };
+}
 
 // ---------- actions ----------
 const actions = {
-  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), logger: loggerView(), job: jobView(), processing: procView() }; },
+  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), job: jobView(), processing: procView() }; },
 
+  // robot check: answers on its app port (position, battery, localisation), read-only
   async check() {
     const r = await run(process.execPath, [join(PIPE, 'pose-logger.mjs'), '--check'], { timeoutMs: 90000 });
-    const m = r.out.match(/RESULT: (PASS|WARN|FAIL) - (UDP|TCP) works/) || r.out.match(/RESULT: (PASS|WARN|FAIL)/);
-    if (m && m[2]) lastProto = m[2].toLowerCase();      // the logger uses whatever the check found working
-    return { ok: m && m[1] === 'PASS', result: m ? m[1] : 'FAIL', proto: lastProto, out: r.out };
+    const m = r.out.match(/RESULT: (PASS|WARN|FAIL)/);
+    return { ok: !!m && m[1] === 'PASS', result: m ? m[1] : 'FAIL', out: r.out };
   },
+  async collect({ session, robot = true }) { return collect(sessionDir(session), { robot }); },
 
   async activeMap() {
     const r = await ssh(`readlink -f ${MAPS}/active; echo ---; ls -la ${MAPS}/active/; echo ---; ls -t ${MAPS} | head -n 4`);
@@ -244,18 +297,6 @@ const actions = {
     const m = r.out.match(/New session: (.+)/);
     return { ok: !!m, session: m ? basename(m[1].trim()) : null, out: r.out };
   },
-
-  // Protocol: the one the robot check found working (on 7 Dec UDP got no answers and TCP did). No check yet: run it first.
-  async loggerStart({ session, proto }) {
-    sessionDir(session);
-    if (logger.proc) throw new Error(`The logger is already running for ${logger.session}.`);
-    let chk = null;
-    if (!proto && !lastProto) { chk = await actions.check(); if (!lastProto) return { ok: false, error: 'The robot did not answer the check, so the logger was not started.', out: chk.out }; }
-    const use = proto || lastProto;
-    startLogger(session, use === 'tcp'); await new Promise(r => setTimeout(r, 3000));
-    return { ok: true, proto: use, logger: loggerView(), out: chk && chk.out };
-  },
-  async loggerStop() { const was = stopLogger(); await waitLoggerExit(10000); return { ok: was, logger: loggerView() }; },
 
   async copyMap({ session }) {
     const dir = sessionDir(session), robot = join(dir, 'robot'); mkdirSync(robot, { recursive: true });
@@ -276,12 +317,17 @@ const actions = {
   // ---- on-board pose recording (runbook section 9, approved by Hafiz 7 Dec): ros2 bag record on the NOS, detached so a
   // Wi-Fi drop can't stop it. Only starts/stops that one recording process under ~/robot360_bags; no settings change.
   async bagStart({ session }) {
-    sessionDir(session);
-    const r = await ssh(bagScript('start', session), 60000);
-    return { ok: /^STARTED /m.test(r.out), out: r.out };
+    const dir = sessionDir(session);
+    const r = await ssh(bagScript('start', session), 60000), ok = /^STARTED /m.test(r.out);
+    if (ok) setRun(dir, { started: new Date().toISOString(), stopped: null });   // the run's window: files are matched to it
+    return { ok, out: r.out };
   },
   async bagStatus() { const r = await ssh(bagScript('status'), 40000); return { ok: r.code === 0, running: /^RUNNING /m.test(r.out), out: r.out }; },
-  async bagStop() { const r = await ssh(bagScript('stop'), 90000); return { ok: /^STOPPED /m.test(r.out), out: r.out }; },
+  async bagStop({ session } = {}) {
+    const r = await ssh(bagScript('stop'), 90000), ok = /^STOPPED /m.test(r.out);
+    if (ok && session) setRun(sessionDir(session), { stopped: new Date().toISOString() });
+    return { ok, out: r.out };
+  },
   async bagCopy({ session }) {
     const dir = sessionDir(session), robot = join(dir, 'robot'); mkdirSync(robot, { recursive: true });
     const st = await ssh(bagScript('last'), 40000);
@@ -335,16 +381,18 @@ const actions = {
     return { ok: !!p && existsSync(p), path: p || null };
   },
   // Front camera: the controller sends it with ShareMe; run 003's file (2026-12-03-15-31-41-1.mp4) arrived in Downloads.
-  async recentVideos() {
+  async recentVideos(n = 6) {
+    n = typeof n === 'number' ? n : 6;                 // also called over http with a body object
     const list = safeList(DOWNLOADS).filter(e => e.isFile() && /\.mp4$/i.test(e.name))
       .map(e => { const p = join(DOWNLOADS, e.name), st = statSync(p); return { path: p, name: e.name, size: st.size, mtime: st.mtime.toISOString() }; })
-      .sort((a, b) => Date.parse(b.mtime) - Date.parse(a.mtime)).slice(0, 6);
+      .sort((a, b) => Date.parse(b.mtime) - Date.parse(a.mtime)).slice(0, n);
     return { ok: true, dir: DOWNLOADS, list };
   },
   // ---- processing and viewing (on the PC that has the files and ffmpeg: the gaming PC) ----
   async processStart({ session, redo }) {
     const dir = sessionDir(session);
     if (proc.proc) throw new Error(`Already processing ${proc.session}.`);
+    await collect(dir, { robot: false, parts: ['export'] });      // an export Studio saved next to the .insv goes into export\
     const args = [join(PIPE, 'process-session.mjs'), dir, '--no-wait', ...(redo ? ['--redo', 'all'] : [])];
     const p = spawn(process.execPath, args, { windowsHide: true, cwd: PIPE });
     Object.assign(proc, { proc: p, session, text: '', started: Date.now(), exit: null, result: null });
@@ -427,7 +475,7 @@ server.listen(PORT, '127.0.0.1', () => {
   const url = `http://localhost:${PORT}/`;
   console.log(`Robot360 capture wizard: ${url}`);
   console.log(`  sessions: ${SESSIONS}`);
-  console.log('  Keep this window open while the pose logger runs. Close it when you are done.');
+  console.log('  Keep this window open while the wizard is in use. Close it when you are done.');
   if (!argv.includes('--no-open')) spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 });
 server.on('error', e => {
@@ -438,6 +486,6 @@ server.on('error', e => {
   } else { console.error(e.message); process.exit(1); }
 });
 
-// Closing the window or Ctrl+C: stop the logger cleanly so its file gets its footer.
-const shutdown = async () => { if (logger.proc) { console.log('Stopping the pose logger...'); stopLogger(); await waitLoggerExit(6000); } process.exit(0); };
+// Closing the window or Ctrl+C. The on-board recording runs on the robot and is not affected.
+const shutdown = async () => { process.exit(0); };
 process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown); process.on('SIGBREAK', shutdown); process.on('SIGHUP', shutdown);

@@ -98,20 +98,30 @@ function freeAir(x, y, z) {
   return true;
 }
 // lidar surfaces along a ray (o + t u): runs of >= 3 returns inside a thin cone (a lone stray point is not a surface)
+// Each surface also says whether it is a wall the ray only grazes: all its points on one side of the ray and spread
+// along it (a side wall running beside the line of sight, or the corridor wall next to a corner). On 7 Dec a click on
+// the far corner of a wall 6 m away took its point from the side wall 1.2 m from the camera that way, and the
+// measurement ran diagonally across the floor plan. An edge seen face-on (a box edge) is one-sided too, but compact in
+// depth, so it is not called grazing.
 function rayClusters(o, u, wide) {
   const P = cloud, ox = o.x, oy = o.y, oz = o.z, ux = u[0], uy = u[1], uz = u[2], hits = [], ang = 0.0065 * wide, r0 = 0.035 * wide;
   for (let i = 0; i < P.length; i += 3) {
     const vx = P[i] - ox, vy = P[i + 1] - oy, vz = P[i + 2] - oz, t = vx * ux + vy * uy + vz * uz;
     if (t < 0.3 || t > 45) continue;
     const r = r0 > t * ang ? r0 : t * ang, d2 = vx * vx + vy * vy + vz * vz - t * t;
-    if (d2 < r * r) hits.push(t);
+    if (d2 < r * r) hits.push({ t, px: vx - t * ux, py: vy - t * uy, pz: vz - t * uz, r });
   }
-  hits.sort((a, b) => a - b);
+  hits.sort((a, b) => a.t - b.t);
   const out = [];
   for (let i = 0, j = 0; i < hits.length;) {
-    const win = 0.25 + 0.02 * hits[i]; if (j < i) j = i;
-    while (j + 1 < hits.length && hits[j + 1] - hits[i] <= win) j++;
-    if (j - i + 1 >= 3) { out.push({ t: hits[(i + j) >> 1], n: j - i + 1 }); i = j + 1; } else i++;
+    const win = 0.25 + 0.02 * hits[i].t; if (j < i) j = i;
+    while (j + 1 < hits.length && hits[j + 1].t - hits[i].t <= win) j++;
+    if (j - i + 1 >= 3) {
+      let mx = 0, my = 0, mz = 0, mr = 0; const n = j - i + 1;
+      for (let k = i; k <= j; k++) { mx += hits[k].px; my += hits[k].py; mz += hits[k].pz; mr += hits[k].r; }
+      const side = Math.hypot(mx, my, mz) / mr, spread = (hits[j].t - hits[i].t) / win;
+      out.push({ t: hits[(i + j) >> 1].t, n, graze: side > 0.45 && spread > 0.5 }); i = j + 1;
+    } else i++;
   }
   // keep strong surfaces, and weak ones the floor plan backs up (people walking past during mapping leave thin
   // trails of points in open corridor space)
@@ -122,7 +132,9 @@ function rayClusters(o, u, wide) {
 function raycast(o, u) {
   const c1 = rayClusters(o, u, 1), c3 = c1.length ? [] : rayClusters(o, u, 3), alts = [...c1, ...c3];
   const lazyWide = () => { if (!c3.length && c1.length) c3.push(...rayClusters(o, u, 3)); return [...c1, ...c3]; };
-  if (alts.length) return { t: alts[0].t, n: alts[0].n, src: 'lidar', alts: lazyWide };
+  // a wall the ray only grazes doesn't block the line of sight: take the first surface the ray really meets behind it
+  const hit = alts.find(c => !c.graze) || alts[0];
+  if (alts.length) return { t: hit.t, n: hit.n, graze: !!hit.graze, src: 'lidar', alts: lazyWide };
   const uz = u[2];
   if (uz < -0.03) { const t = (CAM.floorZ - o.z) / uz; if (t > 0.3 && t < 20) return { t, n: 1, src: 'plane', alts: () => [] }; }
   if (uz > 0.03) { const t = (CAM.ceilZ - o.z) / uz; if (t > 0.3 && t < 20) return { t, n: 1, src: 'plane', alts: () => [] }; }
@@ -935,7 +947,11 @@ addEventListener('hashchange', openFromHash);
 
 window.__notes = { get doc() { return doc; }, get wallGrid() { return wallGrid; }, occluded, get storage() { return storage; }, get shown() { return shown; }, get card() { return card; }, get drawing() { return drawing; },
   refresh: refreshAll, listedItems, printReport, get filter() { return filter; }, roomName,
-  cloudReady, camAt, raycast, anchor, startDrawing, finishDrawing, addVertex, jumpTo, openCard, commitCard, toggleList, exportCsv, render, flush,
+  cloudReady, camAt, raycast, anchor,
+  // the lidar cloud (Float32Array x, y, z in metres, map frame) once loaded, for measure.js
+  get cloud() { return cloud; },
+  // lidar points within r of p (measure.js: is there really a surface there?)
+  pointsNear(p, r) { if (!cloud) return 0; let n = 0; const r2 = r * r; for (let k = 0; k < cloud.length; k += 3) { const dx = cloud[k] - p[0], dy = cloud[k + 1] - p[1], dz = cloud[k + 2] - p[2]; if (dx * dx + dy * dy + dz * dz < r2) n++; } return n; }, startDrawing, finishDrawing, addVertex, jumpTo, openCard, commitCard, toggleList, exportCsv, render, flush,
   project(p, i = st.frame) { const P = viewParams(), cam = camAt(i), v = c2v(P, w2c(cam, p[0] - cam.x, p[1] - cam.y, p[2] - cam.z)); return v[2] > ZN ? v2s(P, v) : null; },
   screenToDir(x, y) { return cToDir(s2c(viewParams(), x, y)); } };
 load();

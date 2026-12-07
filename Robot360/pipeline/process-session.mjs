@@ -12,11 +12,12 @@ import os from 'node:os';
 import { FFMPEG, FFPROBE, IS_WIN, log, warn, setLog, readJson, writeJson, fileSig, Steps, probe, ffmpeg, decodeCheck, ffBuffer, ffSync, motionSignal, audioClip, saveImage, progress, wrap180, writeThumbs } from './lib/util.mjs';
 import { findMapDir, readMap, pathOnMap, drawPath } from './lib/map.mjs';
 import { findPoseLogs, readPoseLogs, poseLogStats, keyframesFromLog, navEvents, videoWindow } from './lib/poselog.mjs';
+import { findBags, readBagPoses } from './lib/bag.mjs';
 import { readImu, activity, gyroBias, yawRate } from './lib/insv.mjs';
 import { fitRobot, xcorrMotion, audioLag } from './lib/sync.mjs';
 import { bodyShift, smoothShift } from './lib/bodyshift.mjs';
 import { buildTrack, shiftedHeading, findEvents, tourData } from './lib/track.mjs';
-import { readPcd, floorCeil, voxel, packForViewer, calibrate } from './lib/calib.mjs';
+import { readPcd, floorCeil, voxel, packForViewer, calibrate, yawOffsets, smoothYaw } from './lib/calib.mjs';
 import { writeReport } from './lib/qa.mjs';
 import { writeLas, checkLas, mapTime } from './lib/las.mjs';
 
@@ -82,7 +83,30 @@ function findInputs(sess, cfg) {
   const exp = abs(I.export) || listFiles(join(sess, 'export'), /\.mp4$/i)[0] || null;
   // pose logs from "robot360 log" (route runs on an existing map); session.json inputs.poselog may name one or a list
   const poselog = I.poselog ? [I.poselog].flat().map(abs) : findPoseLogs(join(sess, 'robot'));
-  return { map, insv, lrv, frontcam, export: exp, poselog };
+  // the robot's own recording (ros2 bag from the capture wizard, robot\<session>\*.db3); session.json inputs.bag may name one
+  const bags = I.bag ? [I.bag].flat().map(abs) : findBags(join(sess, 'robot'));
+  return { map, insv, lrv, frontcam, export: exp, poselog, bags };
+}
+
+// Where the robot path of a route run comes from. A session can hold leftovers of an earlier attempt (7 Dec: the laptop
+// log of a 10:40 try that was stopped, next to the 11:12 run's video), so a source is only used if its time span
+// overlaps the X5 recording (10 min slack for clock differences between the robot, the laptop and the X5).
+// The on-board recording wins over laptop logs: it has no Wi-Fi gaps and the two use different clocks, so they are never mixed.
+async function choosePath(inp, x5Start, x5Dur) {
+  const cands = [];
+  for (const f of inp.bags) { const l = await readBagPoses(f); if (l.samples.length) cands.push({ ...l, onboard: true, label: `on-board recording (${l.source})`, clock: 'robot' }); else log(`  on-board recording ${f}: no poses in it, not used`); }
+  for (const f of inp.poselog) { const l = readPoseLogs([f]); if (l.samples.length) cands.push({ ...l, onboard: false, label: 'pose log (robot360 log)', clock: 'laptop' }); else log(`  pose log ${f}: no poses in it, not used`); }
+  if (!cands.length) return null;
+  const when = t => new Date(t * 1000).toLocaleTimeString('en-GB', { hour12: false });
+  const near = c => !x5Start || (c.samples.at(-1).t >= x5Start - 600 && c.samples[0].t <= x5Start + x5Dur + 600);
+  const pick = cands.filter(c => c.onboard && near(c)).sort((a, b) => b.samples.length - a.samples.length).slice(0, 1);
+  if (!pick.length) pick.push(...cands.filter(c => !c.onboard && near(c)));
+  if (!pick.length) { pick.push(...cands.filter(c => !c.onboard)); if (!pick.length) pick.push(cands[0]); log('  no path source overlaps the X5 recording in time; using what there is (check the clocks)'); }
+  const skipped = cands.filter(c => !pick.includes(c));
+  for (const c of skipped) log(`  not used: ${c.files[0]} (${c.label}, ${when(c.samples[0].t)}-${when(c.samples.at(-1).t)}${near(c) ? '' : ', not during the X5 recording'})`);
+  const merged = pick.length === 1 ? pick[0] : { ...readPoseLogs(pick.flatMap(c => c.files)), onboard: false, label: pick[0].label, clock: 'laptop' };
+  log(`  robot path from: ${merged.files.join(', ')} (${merged.label}, ${when(merged.samples[0].t)}-${when(merged.samples.at(-1).t)})`);
+  return { ...merged, skipped: skipped.flatMap(c => c.files) };
 }
 
 async function waitForExport(sess, cfg) {
@@ -150,7 +174,8 @@ async function main() {
   if (!inp.insv) throw new Error(`No X5 video found. Put the VID_..._00_....insv file (and its LRV_ file) into ${join(sess, 'x5')}`);
   const pi = probe(inp.insv);
   log(`  map:          ${inp.map}`);
-  log(`  pose log:     ${inp.poselog.length ? inp.poselog.join(', ') : 'none (fine for a mapping run; a route run on an existing map needs one: robot360 log)'}`);
+  log(`  pose log:     ${inp.poselog.length ? inp.poselog.join(', ') : 'none'}`);
+  log(`  on-board rec: ${inp.bags.length ? inp.bags.join(', ') : 'none (a mapping run needs neither; a route run on an existing map needs one of the two)'}`);
   log(`  X5 original:  ${inp.insv} (${pi.duration.toFixed(1)} s, ${gb(pi.size)})`);
   log(`  X5 preview:   ${inp.lrv || 'none (optional - used to double-check timing)'}`);
   log(`  front camera: ${inp.frontcam || 'none (optional - the viewer then has no front-camera panel)'}`);
@@ -162,14 +187,14 @@ async function main() {
 
   // ---------------------------------------------------------------- 2. map
   head('Reading the robot map');
-  const plog = inp.poselog.length ? readPoseLogs(inp.poselog) : null;
+  const plog = await choosePath(inp, x5Start, pi.duration);
   const map = readMap(inp.map, { needPoses: !plog });
   const KIND = plog ? 'Route' : 'Mapping', mappingPoses = map.poses;
   if (plog) {
     const kf = keyframesFromLog(plog.samples);
-    if (kf.length < 5) throw new Error(`The pose log has only ${kf.length} localised poses (${plog.samples.length} in all) - was the robot localised on its map, and was robot360 log running during the run?`);
-    map.poses = kf; map.posesFile = inp.poselog.join(', '); map.extraSessions = 0;
-    log(`  path from the pose log: ${plog.samples.length} poses -> ${kf.length} keyframes${plog.bad ? ` (${plog.bad} unreadable lines skipped)` : ''}`);
+    if (kf.length < 5) throw new Error(`The ${plog.label} has only ${kf.length} localised poses (${plog.samples.length} in all) - was the robot localised on its map, and was robot360 log running during the run?`);
+    map.poses = kf; map.posesFile = plog.files.join(', '); map.extraSessions = 0;
+    log(`  path from the ${plog.label}: ${plog.samples.length} poses -> ${kf.length} keyframes${plog.bad ? ` (${plog.bad} unreadable lines skipped)` : ''}`);
     if (mappingPoses.length) log(`  (the map's own mapping path, ${mappingPoses.length} keyframes in poses.txt, is not used)`);
   }
   if (!map.cloud) throw new Error(`${inp.map} has no full_cloud.pcd - copy the whole map folder from the robot.`);
@@ -181,8 +206,8 @@ async function main() {
     // A route run on an existing map still carries the old mapping run's poses.txt: catch it being used by mistake.
     const dh = (map.poses[0].t - x5Start) / 3600, when = t => new Date(t * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     if (Math.abs(dh) > 6) check('Robot path is from this run', plog ? 'warn' : 'fail', `path starts ${when(map.poses[0].t)}, X5 recording ${when(x5Start)}`,
-      plog ? 'The laptop clock (pose log) and the X5 clock are far apart; check the X5 date and time.' : 'This map\'s poses.txt is from another run. A route run on an existing map needs a pose log: robot360 log during the run (robot\\pose_log.jsonl).');
-    else check('Robot path is from this run', 'ok', `path starts ${(dh * 60).toFixed(0)} min from the X5 start`, plog ? 'Pose log (laptop clock) against the X5 file name (X5 clock).' : 'Mapping path (robot clock) against the X5 file name (X5 clock).');
+      plog ? `The ${plog.clock} clock (${plog.label}) and the X5 clock are far apart; check the X5 date and time.` : 'This map\'s poses.txt is from another run. A route run on an existing map needs a pose log: robot360 log during the run (robot\\pose_log.jsonl).');
+    else check('Robot path is from this run', 'ok', `path starts ${(dh * 60).toFixed(0)} min from the X5 start`, plog ? `${plog.label} (${plog.clock} clock) against the X5 file name (X5 clock).` : 'Mapping path (robot clock) against the X5 file name (X5 clock).');
   }
   drawPath(map, join(qa, 'path.png'));
   ffSync(['-i', map.pgm, join(viewer, 'data', 'occ_grid.png')]);
@@ -199,7 +224,7 @@ async function main() {
     const vw = videoWindow(map.poses, fit.D, imu.T[imu.n - 1]), kept = vw.kept;
     routeCover = vw.cover;
     if (kept.length >= 5 && kept.length < map.poses.length) {
-      log(`  pose log trimmed to the video: ${kept.length} of ${map.poses.length} keyframes`);
+      log(`  robot path trimmed to the video: ${kept.length} of ${map.poses.length} keyframes`);
       map.poses = kept; fit = fitRobot(imu, W, map.poses);
     }
   }
@@ -212,10 +237,10 @@ async function main() {
   else {
     check('X5 covered the whole route', routeCover >= 0.97 ? 'ok' : 'warn', `${(routeCover * 100).toFixed(0)}% of the robot's logged movement is in the video`, 'Start the X5 before the robot sets off and stop it after the robot has stopped.');
     const r0 = map.poses[0].t, st = poseLogStats(plog, r0 + fit.D, r0 + fit.D + imu.T[imu.n - 1]);
-    log(`  pose log during the video: ${st.n} poses, ${st.rate.toFixed(1)} per s, longest gap ${st.maxGap.toFixed(1)} s, ${st.lost} not localised, reply ${st.rttMedian} ms`);
-    check('Pose log', st.rate >= 8 && st.maxGap <= 2 ? 'ok' : st.rate >= 4 && st.maxGap <= 5 ? 'warn' : 'fail', `${st.rate.toFixed(1)} poses per s during the video, longest gap ${st.maxGap.toFixed(1)} s`,
-      'From robot360 log on the laptop. Gaps mean the Wi-Fi dropped; the track is filled in across them from the X5 gyro.');
-    check('Robot localised', st.lostShare <= 0.01 && st.lostRun <= 2 ? 'ok' : st.lostShare <= 0.05 ? 'warn' : 'fail', `${((1 - st.lostShare) * 100).toFixed(1)}% of poses localised${st.confMedian !== null ? `, confidence median ${st.confMedian}` : ''}`,
+    log(`  ${plog.label} during the video: ${st.n} poses, ${st.rate.toFixed(1)} per s, longest gap ${st.maxGap.toFixed(1)} s, ${st.locKnown ? `${st.lost} not localised` : 'localisation not reported'}${st.rttMedian !== null ? `, reply ${st.rttMedian} ms` : ''}`);
+    check(plog.onboard ? 'On-board recording' : 'Pose log', st.rate >= 8 && st.maxGap <= 2 ? 'ok' : st.rate >= 4 && st.maxGap <= 5 ? 'warn' : 'fail', `${st.rate.toFixed(1)} poses per s during the video, longest gap ${st.maxGap.toFixed(1)} s`,
+      plog.onboard ? 'Recorded on the robot itself (ros2 bag), so Wi-Fi drops leave no gaps.' : 'From robot360 log on the laptop. Gaps mean the Wi-Fi dropped; the track is filled in across them from the X5 gyro.');
+    if (st.locKnown) check('Robot localised', st.lostShare <= 0.01 && st.lostRun <= 2 ? 'ok' : st.lostShare <= 0.05 ? 'warn' : 'fail', `${((1 - st.lostShare) * 100).toFixed(1)}% of poses localised${st.confMedian !== null ? `, confidence median ${st.confMedian}` : ''}`,
       'The robot reports when it has lost its place on the map; those poses are left out.');
   }
   check('Gyro scale', Math.abs(fit.lsbPerDps / 16.4 - 1) <= 0.05 ? 'ok' : 'warn', `${fit.lsbPerDps.toFixed(2)} units per deg/s (nominal 16.4)`, 'A far-off value means the match latched onto the wrong turns.');
@@ -298,7 +323,23 @@ async function main() {
   else {
     const pf = probe(inp.frontcam), fMotion = await cachedMotion('front', inp.frontcam, 80, 60);
     const ref = lrvMotion || expMotion, refOff = lrvMotion ? Ef : 0;
-    fr = xcorrMotion(ref, fMotion);
+    // Both file names carry their start time (X5 VID_YYYYMMDD_HHMMSS, robot app / ShareMe YYYY-MM-DD-HH-MM-SS). Search
+    // near that first: on 7 Dec the robot stood still for a minute at the start and the free search latched onto
+    // -137.7 s (match 0.93 vs 0.87) where the names say about +11 s. Clocks of the phone/robot and the X5 can differ,
+    // so the window is +-45 s; outside it only if nothing inside matches.
+    const fm = /(\d{4})-?(\d{2})-?(\d{2})[-_ T](\d{2})[-_:]?(\d{2})[-_:]?(\d{2})/.exec(basename(inp.frontcam));
+    const fStart = fm ? new Date(+fm[1], +fm[2] - 1, +fm[3], +fm[4], +fm[5], +fm[6]).getTime() / 1000 : null;
+    const prior = x5Start && fStart && Math.abs(x5Start - fStart) < 600 ? Math.round((x5Start - fStart) * fps) - refOff : null;
+    const free = xcorrMotion(ref, fMotion);
+    fr = free;
+    if (prior !== null) {
+      const near = xcorrMotion(ref, fMotion, { range: [prior - Math.round(45 * fps), prior + Math.round(45 * fps)] });
+      log(`  file names: front camera started ${(x5Start - fStart).toFixed(0)} s before the X5; best match near that ${((near.L + refOff) / fps).toFixed(3)} s (${near.r.toFixed(2)}), anywhere ${((free.L + refOff) / fps).toFixed(3)} s (${free.r.toFixed(2)})`);
+      // the free answer on 7 Dec only overlapped the last third of the video (the other two parts had no overlap at all),
+      // the one near the file times agreed in all three parts (499 / 499 / 498 frames): trust whichever agrees with itself
+      const agrees = x => x.windows.every(w => w.r > 0 && Math.abs(w.L - x.L) <= 3);
+      if (near.r >= 0.4 && (agrees(near) || !agrees(free) || near.r >= free.r - 0.1)) fr = { ...near, second: agrees(free) && Math.abs(free.L - near.L) > 90 ? free : near.second };
+    }
     ctrlOffset = (fr.L + refOff) / fps;
     const drift = Math.max(...fr.windows.map(w => Math.abs(w.L - fr.L)));
     log(`  front_t = video_t ${ctrlOffset >= 0 ? '+' : '-'} ${Math.abs(ctrlOffset).toFixed(3)} s (match ${fr.r.toFixed(2)}, next best ${fr.second.r.toFixed(2)}; parts differ by up to ${drift} frames)`);
@@ -379,7 +420,27 @@ async function main() {
   const hOk = camHeight > 0.6 && camHeight < 2.0;
   check('Camera height', hOk ? 'ok' : 'warn', `${camHeight.toFixed(2)} m above the floor`, 'Should match where the X5 is mounted on the robot.');
   if (hOk && ys.ratio >= 1.5) writeJson(MOUNT_FILE, { cz: cal.cz, dfwd: cal.dfwd, dleft: cal.dleft, from: id, at: new Date().toISOString() });
-  const fwd = Array.from(sm, v => v + cal.dyaw);
+  // heading check against the map every 0.5 s: the mount fit is one number for the whole run, but the X5's direction
+  // lock and the robot heading wander a few degrees (7 Dec: 2-5 deg near the fire-exit wall), which moves a click
+  // 20-40 cm sideways at 6 m and makes measurements slip onto nearer surfaces
+  const yawFile = join(work, 'yawfix.json'), yawKey = `${VERSION}|${calKey}|${cal.cz}|${cal.dfwd}|${cal.dleft}|${cal.dyaw}`;
+  let yawS;
+  if (done('yawfix', yawKey, [yawFile])) { yawS = readJson(yawFile); log('  heading check already done'); }
+  else {
+    const t0 = Date.now(), STEP = 15, FS = 1024 * 512;
+    const buf = ffBuffer(['-i', pano, '-vf', `select='not(mod(n\\,${STEP}))',scale=1024:512:flags=area,format=gray`, '-fps_mode', 'passthrough', '-f', 'rawvideo']);
+    const frames = []; for (let j = 0; j * FS < buf.length && j * STEP < N; j++) { const f = j * STEP; frames.push({ f, gray: buf.subarray(j * FS, (j + 1) * FS), r: { x: track.rows[f][0], y: track.rows[f][1], h: heading[f], fwd: sm[f] } }); }
+    yawS = yawOffsets({ cloud: voxel(pcd.xyz, 0.04), frames, floorZ: fc.floorZ, ceilZ: fc.ceilZ, q: { cz: cal.cz, dfwd: cal.dfwd, dleft: cal.dleft, dyaw: cal.dyaw }, maxDeg: 8 })
+      .map(s => ({ ...s, deg: +s.deg.toFixed(2), gain: +s.gain.toFixed(3), sharp: +s.sharp.toFixed(3) }));
+    writeJson(yawFile, yawS); steps.mark('yawfix', yawKey); log(`  heading check: ${frames.length} frames in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  }
+  const yf = smoothYaw(yawS, N, fps);
+  let yss = 0, ymx = 0; for (const v of yf.corr) { yss += v * v; ymx = Math.max(ymx, Math.abs(v)); }
+  const yrms = Math.sqrt(yss / N), yshare = yf.used / Math.max(1, yawS.length);
+  log(`  heading corrected to the map: ${yrms.toFixed(1)} deg rms, max ${ymx.toFixed(1)} deg (${yf.used} of ${yawS.length} checks clear)`);
+  check('Heading matches the map', yshare >= 0.5 && ymx <= 8 ? 'ok' : 'warn', `corrected by ${yrms.toFixed(1)} deg rms (max ${ymx.toFixed(1)}), ${Math.round(yshare * 100)}% of checks clear`,
+    'Every half second the lidar edges are matched with the picture, turning only. Clicks and notes land where the picture shows them.');
+  const fwd = Array.from(sm, (v, i) => v + cal.dyaw + yf.corr[i]);
   images.push(...(cal.overlays || []).map((f, j) => ({ src: `align_${j + 1}.jpg`, wide: true, caption: `Frame at ${fmtT(f / fps)}: red = edges of the lidar map drawn from where the camera is calculated to be. They should sit on walls, doors and floor edges.` })));
 
   const cloudOut = join(viewer, 'data', 'cloud.bin'), cloudKey = `${VERSION}|${fileSig(map.cloud)}|${fit.D.toFixed(2)}|${N}`;
@@ -450,8 +511,8 @@ async function main() {
   } catch (e) { warn('contact sheet skipped: ' + e.message.split('\n')[0]); }
 
   const inputs = [
-    { what: 'Robot map', file: inp.map, details: plog ? 'floor plan and lidar map (path from the pose log)' : `${map.poses.length} keyframes, ${span.toFixed(0)} s` },
-    ...(plog ? [{ what: 'Pose log', file: inp.poselog.join(', '), details: `${plog.samples.length} poses, ${map.poses.length} keyframes in the video` }] : []),
+    { what: 'Robot map', file: inp.map, details: plog ? `floor plan and lidar map (path from the ${plog.label})` : `${map.poses.length} keyframes, ${span.toFixed(0)} s` },
+    ...(plog ? [{ what: plog.onboard ? 'On-board recording' : 'Pose log', file: plog.files.join(', '), details: `${plog.samples.length} poses, ${map.poses.length} keyframes in the video` }] : []),
     { what: 'X5 original', file: inp.insv, details: `${pi.duration.toFixed(1)} s, ${gb(pi.size)}` },
     { what: 'X5 preview (LRV)', file: inp.lrv, details: inp.lrv ? 'used to check the export timing' : 'optional' },
     { what: 'Front camera', file: inp.frontcam, details: inp.frontcam ? `${probe(inp.frontcam).duration.toFixed(1)} s` : 'optional' },
@@ -465,14 +526,14 @@ async function main() {
     ['Robot forward in the export', `${wrap180(cal.dyaw).toFixed(1)} deg at the reference frame (${fmtT(refF / fps)})`],
     ['Floor / ceiling (lidar height)', `${fc.floorZ} m / ${fc.ceilZ} m`],
     [`${KIND} in the video`, `${fmtT(track.keyframes[0].t)} - ${fmtT(track.keyframes.at(-1).t)}`],
-    ['Robot path from', plog ? `pose log (robot360 log), ${inp.poselog.length} file(s)` : 'the map\'s mapping path (poses.txt)'],
+    ['Robot path from', plog ? `${plog.label}, ${plog.files.length} file(s)${plog.skipped.length ? `; not used (not during this video): ${plog.skipped.map(f => basename(f)).join(', ')}` : ''}` : 'the map\'s mapping path (poses.txt)'],
   ] });
   const verdict = writeReport(join(qa, 'report.html'), { title, when: new Date().toLocaleString('en-GB'), checks, inputs, sections, images });
 
-  cfg.processed = { at: new Date().toISOString(), pipeline: VERSION, verdict, viewer: 'viewer', report: 'qa/report.html', path_source: plog ? 'pose_log' : 'mapping',
+  cfg.processed = { at: new Date().toISOString(), pipeline: VERSION, verdict, viewer: 'viewer', report: 'qa/report.html', path_source: plog ? (plog.onboard ? 'onboard_bag' : 'pose_log') : 'mapping',
     sync: { x5_minus_robot_s: +(-fit.D).toFixed(3), export_frame_offset: Ef, front_minus_export_s: hasFront ? +ctrlOffset.toFixed(3) : null },
     camera: { height_above_floor_m: +camHeight.toFixed(3), cz: cal.cz, dfwd: cal.dfwd, dleft: cal.dleft, mount_yaw_deg: +wrap180(cal.dyaw).toFixed(2) },
-    inputs: { map: inp.map, poselog: inp.poselog, insv: inp.insv, lrv: inp.lrv, frontcam: inp.frontcam, export: inp.export } };
+    inputs: { map: inp.map, poselog: plog ? plog.files : [], insv: inp.insv, lrv: inp.lrv, frontcam: inp.frontcam, export: inp.export } };
   writeJson(cfgFile, cfg);
 
   const warns = checks.filter(c => c.status === 'warn').length, fails = checks.filter(c => c.status === 'fail').length;
@@ -521,7 +582,7 @@ How it lines up (worked out by the Robot360 pipeline - see ..\\qa\\report.html)
   - 360 video: ${basename(inp.export)} (${pe.video.width} x ${pe.video.height}); the viewer plays a 4K copy
     (media\\pano_4k.mp4) and shows the full-size frame from the export when paused.
     Export frame n = X5 frame n${Ef ? ` ${Ef > 0 ? '+' : '-'} ${Math.abs(Ef)}` : ''}.
-  - Robot position/heading: ${plog ? 'pose log (robot360 log) on map ' + basename(map.dir) : basename(map.dir) + ' poses'}, synced to the X5 gyro: x5_t = robot_t ${-fit.D >= 0 ? '+' : '-'} ${Math.abs(fit.D).toFixed(3)} s
+  - Robot position/heading: ${plog ? plog.label + ' on map ' + basename(map.dir) : basename(map.dir) + ' poses'}, synced to the X5 gyro: x5_t = robot_t ${-fit.D >= 0 ? '+' : '-'} ${Math.abs(fit.D).toFixed(3)} s
     (turn match ${fit.rms.toFixed(2)} deg per keyframe). The heading is read ${HEADING_SHIFT} s later than the frame.
 ${hasFront ? `  - Front camera: ${basename(inp.frontcam)}, front_t = video_t ${ctrlOffset >= 0 ? '+' : '-'} ${Math.abs(ctrlOffset).toFixed(3)} s.\n` : '  - No front-camera video in this session.\n'}  - 360 camera on the robot (fitted to the lidar): ${camHeight.toFixed(2)} m above the floor, ${cal.dfwd.toFixed(2)} m ahead of and
     ${(-cal.dleft).toFixed(2)} m right of the lidar pose. Floor ${fc.floorZ} m, ceiling ${fc.ceilZ} m (lidar height).
