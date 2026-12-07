@@ -27,8 +27,40 @@ export function readTrailer(file, wanted = [3, 4]) {
   } finally { closeSync(fd); }
 }
 
+// Fallback when the walk above loses step: newer X5 files (7 Dec 2026, VID_20261207_111225_00_006) have zero padding
+// whose length isn't a multiple of 6 plus a few hundred bytes without a footer next to the IMU record, so the walk
+// stops after record 2. Here every byte offset is tried as a footer of record 3 (IMU) or 4 (frame times), and a
+// candidate is only taken if its contents look right: u64 microsecond times that rise by about 1 ms (IMU, 20-byte
+// samples) or about 33 ms (frames, 16-byte entries) all the way through.
+export function scanTrailer(file) {
+  const fd = openSync(file, 'r');
+  try {
+    const size = fstatSync(fd).size, h = Buffer.alloc(72); readSync(fd, h, 0, 72, size - 72);
+    const extra = h.readUInt32LE(32), T = Buffer.alloc(extra); readSync(fd, T, 0, extra, size - extra);
+    const out = new Map(), spec = { 3: [20, 200, 5000], 4: [16, 20000, 50000] };   // [stride, min and max step in us]
+    const looksRight = (b, [stride, lo, hi]) => {
+      const n = Math.floor(b.length / stride); if (n < 100) return false;
+      for (const i of [0, 1, 2, n >> 1, n - 3, n - 2]) {
+        const d = Number(b.readBigUInt64LE((i + 1) * stride) - b.readBigUInt64LE(i * stride));
+        if (!(d >= lo && d <= hi)) return false;
+      }
+      return true;
+    };
+    for (let o = 72; o + 6 <= extra && out.size < 2; o++) {        // o = bytes from the end of the file to the footer's end
+      const p = extra - o - 6, fmt = T[p], id = T[p + 1];          // p = footer start in T; the record is the len bytes before it
+      if (fmt !== 0 || (id !== 3 && id !== 4) || out.has(id)) continue;
+      const len = T.readUInt32LE(p + 2), s = spec[id];
+      if (len % s[0] || len > p) continue;
+      const b = T.subarray(p - len, p);
+      if (looksRight(b, s)) out.set(id, Buffer.from(b));
+    }
+    return out;
+  } finally { closeSync(fd); }
+}
+
 export function readImu(file) {
-  const rec = readTrailer(file, [3, 4]);
+  let rec = readTrailer(file, [3, 4]);
+  if (!rec.get(3) || !rec.get(4)) rec = scanTrailer(file);
   const g = rec.get(3), e = rec.get(4);
   if (!g || !e) throw new Error(`${file}: no gyro data found in the trailer.`);
   const t0 = Number(e.readBigUInt64LE(0)), n = Math.floor(g.length / 20);
