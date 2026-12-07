@@ -17,6 +17,7 @@ import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:pat
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import { SESSIONS, DATA_ROOT } from '../lib/paths.mjs';
+import { withX5 } from '../lib/x5wifi.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PIPE = resolve(HERE, '..');
@@ -48,52 +49,7 @@ const ssh = (cmd, timeoutMs = 60000) => run('ssh', [...SSH_OPTS, `user@${NOS}`, 
 
 const readJson = f => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 
-// ---------- X5 over its own Wi-Fi (OSC), laptop bench option: see docs/X5_OSC.md ----------
-// The laptop has one Wi-Fi adapter, so each command hops: robot Wi-Fi -> X5 Wi-Fi -> command -> back (about 15-20 s).
-// SSID and password live in wizard/x5.local.json (git-ignored): {"ssid": "X5 ….OSC", "password": "…"}.
-const X5_CONF = join(HERE, 'x5.local.json');
-const wlanSsid = async () => ((await run('netsh', ['wlan', 'show', 'interfaces'])).out.match(/^\s*SSID\s*:\s*(.+)$/m) || [])[1]?.trim() || null;
-const wifiIp = async () => (await run('powershell.exe', ['-NoProfile', '-Command',
-  "(Get-NetIPAddress -InterfaceAlias 'Wi-Fi' -AddressFamily IPv4 -ErrorAction SilentlyContinue).IPAddress"])).out.trim();
-async function wlanJoin(ssid, test) {
-  for (let i = 0; i < 4; i++) {
-    // netsh wants name="X5 ….OSC" (quote after the =), which Node's own quoting does not produce
-    await run('netsh', ['wlan', 'connect', `name="${ssid}"`, `ssid="${ssid}"`, 'interface="Wi-Fi"'], { verbatim: true });
-    for (let j = 0; j < 10; j++) { await new Promise(r => setTimeout(r, 2000)); if (await wlanSsid() === ssid && test(await wifiIp())) return true; }
-  }
-  return false;
-}
-async function ensureX5Profile({ ssid, password }) {
-  if ((await run('netsh', ['wlan', 'show', 'profiles', `name="${ssid}"`], { verbatim: true })).code === 0) return;
-  const x = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const xml = `<?xml version="1.0"?><WLANProfile xmlns="http://www.microsoft.com/networking/WLAN/profile/v1"><name>${x(ssid)}</name>` +
-    `<SSIDConfig><SSID><name>${x(ssid)}</name></SSID></SSIDConfig><connectionType>ESS</connectionType><connectionMode>manual</connectionMode>` +
-    `<MSM><security><authEncryption><authentication>WPA2PSK</authentication><encryption>AES</encryption><useOneX>false</useOneX></authEncryption>` +
-    `<sharedKey><keyType>passPhrase</keyType><protected>false</protected><keyMaterial>${x(password)}</keyMaterial></sharedKey></security></MSM></WLANProfile>`;
-  const f = join(os.tmpdir(), 'robot360_x5wifi.xml');
-  writeFileSync(f, xml);
-  try { await run('netsh', ['wlan', 'add', 'profile', `filename="${f}"`, 'user=current'], { verbatim: true }); } finally { try { writeFileSync(f, ''); } catch {} }
-}
-let x5Busy = false;
-async function x5Hop(fn) {
-  const conf = readJson(X5_CONF);
-  if (!conf?.ssid) throw new Error(`No X5 Wi-Fi details: create ${X5_CONF} with {"ssid": "...", "password": "..."} (shown on the X5 under Settings > Wi-Fi Settings).`);
-  if (x5Busy) throw new Error('An X5 command is already running.');
-  x5Busy = true;
-  const back = await wlanSsid();
-  const log = [`laptop Wi-Fi was: ${back || 'not connected'}`];
-  try {
-    if (conf.password) await ensureX5Profile(conf);
-    if (!await wlanJoin(conf.ssid, ip => ip.startsWith('192.168.42.'))) throw new Error(`Could not join "${conf.ssid}": is the X5 on with Wi-Fi switched on?`);
-    log.push(`joined ${conf.ssid}`);
-    const osc = await import('../lib/x5osc.mjs');
-    const out = await fn(osc);
-    return { ok: true, out, log };
-  } finally {
-    if (back && back !== conf.ssid) log.push(await wlanJoin(back, ip => !!ip && !ip.startsWith('192.168.42.')) ? `back on ${back}` : `NOT back on ${back}: reconnect the laptop Wi-Fi by hand`);
-    x5Busy = false;
-  }
-}
+// X5 over its own Wi-Fi (OSC): lib/x5wifi.mjs hops the laptop Wi-Fi to the camera and back, one hop at a time.
 const localStamp = () => new Date().toLocaleString('en-GB', { hour12: false });
 
 function sessionDir(name) {
@@ -463,14 +419,14 @@ const actions = {
   async x5({ op }) {
     const t0 = Date.now();
     try {
-      const r = await x5Hop(async (osc) => {
+      const r = await withX5(async (osc) => {
         if (op === 'start') { await osc.startVideo(); return 'X5 recording started'; }
         if (op === 'stop') { const s = await osc.stopVideo(); return `X5 stopped: ${(s?.results?._localFileUrls || s?.results?.fileUrls || []).join(', ') || 'no file named'}`; }
         const [i, st] = [await osc.info(), await osc.state()];
         return `${i.model} ${i.serialNumber} firmware ${i.firmwareVersion} · battery ${Math.round((st.state?.batteryLevel ?? 0) * 100)}% · card ${st.state?._cardState}`;
       });
-      return { ...r, out: `${r.out}\n${r.log.join('\n')}\n(${((Date.now() - t0) / 1000).toFixed(0)} s)` };
-    } catch (e) { return { ok: false, error: e.message }; }
+      return { ok: true, ...r, out: `${r.out}\n${r.log.join('\n')}\n(${((Date.now() - t0) / 1000).toFixed(0)} s)` };
+    } catch (e) { return { ok: false, error: e.message + (e.log ? '\n' + e.log.join('\n') : '') }; }
   },
   async checkFolders({ session }) { return folderStatus(sessionDir(session)); },
   async checkExport({ session }) {
