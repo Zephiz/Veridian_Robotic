@@ -108,6 +108,9 @@ start and one at the end. Slow or shallow turns make sync fail.
       `00:12  121 poses (10.0/s)  x 3.41 y -1.07 hdg 87  localised 0.95`. Leave it open for the whole run.
 - [ ] Start the front-camera recording on the controller.
 - [ ] Press record on the X5. Write the time: `____:____`
+      (Or use **Start X5** in the wizard, which works over the X5's Wi-Fi and takes about 20 s. See
+      `docs/X5_OSC.md`. Those clips come out as .mp4, and stitching them is not tested yet, so press the camera's
+      button for real runs.)
 - [ ] Robot stands still **10 s**.
 - [ ] **Sync turn** with the controller: on the spot, about 90 deg left, then back. Stand **2 s**.
 - [ ] Start the saved route on the controller. The robot walks it by itself. Keep people out of the X5's view at

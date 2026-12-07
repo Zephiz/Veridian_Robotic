@@ -100,3 +100,10 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   so "reset" in the list puts them back; Esc cancels a drag, a plain click on an end shows it, panning a zoomed plan still works,
   works with a finger on tablets. New check `test/measure-drag-check.mjs` (any session) 18/18 and `viewer-check.mjs` 17/17
   on the public-dataset synthetic session (run 003 fixtures were not reachable from the cloud; run it there next).
+- 2026-12-07 16:05 (laptop): The X5 records when told to over its own Wi-Fi (OSC, `lib/x5osc.mjs`, `docs/X5_OSC.md`).
+  The 10 s bench test passed: start, stop and download, with sizes matching and a clean decode. Copies are in
+  `Robot360_Data\tests\2026-12-07_x5_osc\`. These clips are .mp4 (two 3840x3840 HEVC streams), not .insv, and
+  stitching them is not tested yet. Downloads take about 30 s per GB. The wizard has Start/Stop X5 buttons that hop
+  the laptop's Wi-Fi to the camera and back; that end-to-end hop is not yet tested, because the X5 Wi-Fi had turned
+  itself off. USB from the robot only shows mass storage and keeps dropping, so that route is paused. A robot-side
+  controller needs an RTL8821CU USB Wi-Fi dongle on gos (neither gos nor nos has Wi-Fi).

@@ -271,11 +271,11 @@ function body(s) {
         <div class="label">Or continue a session made earlier</div><div id="sessList"></div>`;
     case 'staged': return `${noSess}<div class="row"><button class="b" onclick="openF('staged')">Open staged_changes.txt</button></div>`;
     case 'ready': return `<div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button></div>${outBox('ready')}`;
-    case 'record': return `${noSess}<div class="row"><button class="b primary" onclick="doBag(this,'bagStart','bag')">Start on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bag')">Is it recording?</button></div>${outBox('bag')}`;
+    case 'record': return `${noSess}<div class="row"><button class="b primary" onclick="doBag(this,'bagStart','bag')">Start on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bag')">Is it recording?</button></div>${outBox('bag')}${x5Row('start')}`;
     case 'live': return `<div class="warnbox"><b>Had to stop the robot?</b> Keep the X5${P().onboard ? ' and the on-board recording' : ''} running. This notes the time and takes you back to the 10 s stand-still to restart the route.
         <div class="row"><button class="b stop" onclick="redoWalk(this)">Route interrupted – restart</button></div>
         ${(S.interruptions || []).length ? `<div class="note">Interrupted at: ${esc(S.interruptions.join(', '))}</div>` : ''}</div>`;
-    case 'stop': return P().onboard ? `<div class="row"><button class="b stop" onclick="doBag(this,'bagStop','bagstop')">Stop on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bagstop')">Is it recording?</button></div>${outBox('bagstop')}` : '';
+    case 'stop': return (P().onboard ? `<div class="row"><button class="b stop" onclick="doBag(this,'bagStop','bagstop')">Stop on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bagstop')">Is it recording?</button></div>${outBox('bagstop')}` : '') + x5Row('stop');
     case 'collect': return `${noSess}<div id="collectBox"></div>
         <div class="row"><button class="b" onclick="COL=null;drawCollect();collectPass()">Look again now</button><button class="b" onclick="openF('folder')">Open session folder</button></div>
         <div class="label">Notes for this run (optional)</div>
@@ -348,10 +348,24 @@ async function doBag(b, action, box) {
     setOut(box, r.error ? r.error : first.startsWith('ssh:') ? 'Robot not reachable: is the laptop on the robot Wi-Fi?' : first, good ? 'ok' : 'bad', r.out || r.error);
   });
 }
+// X5 over its own Wi-Fi (bench option): the laptop hops to the X5 Wi-Fi and back, about 20 s, so press it while standing still.
+function x5Row(op) {
+  return `<div class="label">X5 by Wi-Fi (optional, instead of the camera button)</div><div class="row">
+    <button class="b${op === 'stop' ? ' stop' : ''}" onclick="doX5(this,'${op}')">${op === 'start' ? 'Start X5' : 'Stop X5'}</button>
+    <button class="b" onclick="doX5(this,'status')">X5 battery and card</button></div>
+    <div class="note">The laptop leaves the robot Wi-Fi for about 20 s and comes back by itself.</div>${outBox('x5' + op)}`;
+}
+async function doX5(b, op) {
+  const box = 'x5' + ((cur() || {}).kind === 'stop' ? 'stop' : 'start');
+  await busy(b, 'Talking to the X5… (about 20 s)', async () => {
+    const r = await api('x5', { op });
+    setOut(box, r.ok ? (r.out || '').split('\n')[0] : r.error, r.ok ? 'ok' : 'bad', r.out || r.error);
+  });
+}
 function clearFromHere() {
   const list = steps(), later = list.slice(S.step).map(s => s.id);
   if (!confirm(`Untick step ${S.step + 1} and every later step (for a retake)? Files are not touched.`)) return;
-  const boxes = { record: ['bag'], stop: ['bagstop'], stitch: ['export'] };
+  const boxes = { record: ['bag', 'x5start'], stop: ['bagstop', 'x5stop'], stitch: ['export'] };
   for (const id of later) { delete S.checks[id]; for (const k of boxes[id] || [id]) delete S.outputs[k]; }
   if (later.includes('walk')) S.interruptions = [];
   save(); render();
