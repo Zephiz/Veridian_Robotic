@@ -61,12 +61,13 @@ export function findEvents(rows, heading, keyframes, fps, kind = 'Mapping') {
 }
 
 // window.TOUR for the viewer. rows are packed per frame: x cm, y cm, heading 0.1 deg, robot-forward longitude 0.1 deg.
-export function tourData({ id, title, fps, rows, heading, fwd, keyframes, events, map, camera, ctrlOffset, robotOffset, hasFront, sync, kind = 'Mapping', cloudInfo = null, thumbs = null }) {
+export function tourData({ id, title, fps, rows, heading, fwd, keyframes, events, map, camera, ctrlOffset, robotOffset, hasFront, rearOffset = null, sync, kind = 'Mapping', cloudInfo = null, thumbs = null }) {
   const packed = []; for (let i = 0; i < rows.length; i++) packed.push(Math.round(rows[i][0] * 100), Math.round(rows[i][1] * 100), Math.round(heading[i] * 10), Math.round(fwd[i] * 10));
   return {
     id, title, kind, fps, frames: rows.length, duration: rows.length / fps,
     video: 'media/pano_4k.mp4', controller: hasFront ? 'media/controller.mp4' : null,
-    ctrlOffset, robotOffset, mountYaw: camera.mountYaw,
+    rear: rearOffset !== null ? 'media/rear.mp4' : null,   // robot rear camera (recorded on the robot), rear_t = video_t + rearOffset
+    ctrlOffset, rearOffset, robotOffset, mountYaw: camera.mountYaw,
     map: { png: 'data/occ_grid.png', res: map.res, origin: map.origin, w: map.W, h: map.H },
     rows: packed, keyframes: keyframes.map(k => ({ k: k.k, t: +k.t.toFixed(3), x: +k.x.toFixed(3), y: +k.y.toFixed(3), yaw: +k.yaw.toFixed(2) })), events,
     camera: { cz: camera.cz, dfwd: camera.dfwd, dleft: camera.dleft, dyaw: 0, floorZ: camera.floorZ, ceilZ: camera.ceilZ },

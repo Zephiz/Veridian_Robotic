@@ -31,8 +31,10 @@
   .mapBtns button.on { background: var(--acc); color: #001522; }
   .mapBtns button:disabled { opacity: .35; cursor: default; }
   #camPanel { left: 12px; bottom: var(--barH, 76px); width: 300px; overflow: hidden; }
-  #ctrl { display: block; width: 100%; aspect-ratio: 4 / 3; background: #000; }
-  #camNote { position: absolute; left: 0; right: 0; top: 50%; text-align: center; color: var(--dim); font-size: 12px; }
+  #ctrl, #rearVid { display: block; width: 100%; aspect-ratio: 4 / 3; background: #000; }
+  .camNote { position: absolute; left: 0; right: 0; top: 50%; text-align: center; color: var(--dim); font-size: 12px; }
+  #camPanel .hdr { display: flex; align-items: center; gap: 6px; }
+  #camBtns { margin-left: auto; }
   #bar { left: 12px; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; transition: opacity .25s; }
   #barTop { display: flex; align-items: center; gap: 8px; }
   #barBtns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 4px; }
@@ -100,8 +102,10 @@
 <div id="mapTip"></div>
 
 <div id="camPanel" class="panel">
-  <div class="hdr">Robot front camera <span class="hint">synced · C hides</span></div>
-  <div style="position:relative"><video id="ctrl" muted playsinline preload="auto"></video><div id="camNote"></div></div>
+  <div class="hdr"><span id="camTitle">Robot front camera</span> <span class="hint">synced · C hides</span>
+    <span class="mapBtns" id="camBtns" style="display:none"><button data-cam="front" title="Front camera">Front</button><button data-cam="rear" title="Rear camera">Rear</button><button data-cam="both" title="Both, one above the other">Both</button></span></div>
+  <div id="ctrlBox" style="position:relative"><video id="ctrl" muted playsinline preload="auto"></video><div id="camNote" class="camNote"></div></div>
+  <div id="rearBox" style="position:relative;display:none"><video id="rearVid" class="camVid" muted playsinline preload="auto"></video><div id="rearNote" class="camNote"></div></div>
 </div>
 
 <div id="bar" class="panel">
@@ -272,7 +276,23 @@ function draw() {
 // ---------------- video ----------------
 const pv = $('pv'), ctrl = $('ctrl');
 pv.src = T.video; pv.muted = true;
-if (T.controller) ctrl.src = T.controller; else { st.camOn = false; $('camPanel').classList.add('hidden'); }   // no front-camera video in this session
+// robot cameras: front (T.controller, front_t = video_t + T.ctrlOffset) and rear (T.rear, rear_t = video_t + T.rearOffset)
+const rearV = $('rearVid'), CAMS = [];
+if (T.controller) { ctrl.src = T.controller; CAMS.push({ name: 'front', el: ctrl, off: () => T.ctrlOffset, note: $('camNote'), box: $('ctrlBox') }); }
+if (T.rear) { rearV.src = T.rear; CAMS.push({ name: 'rear', el: rearV, off: () => T.rearOffset, note: $('rearNote'), box: $('rearBox') }); }
+st.camShow = T.controller ? 'front' : 'rear';
+function showCams() {
+  for (const c of CAMS) c.box.style.display = st.camShow === 'both' || st.camShow === c.name ? '' : 'none';
+  $('camTitle').textContent = st.camShow === 'both' ? 'Robot cameras' : `Robot ${st.camShow} camera`;
+  for (const b of document.querySelectorAll('#camBtns button')) b.classList.toggle('on', b.dataset.cam === st.camShow);
+  for (const c of CAMS) if (c.box.style.display === 'none' && !c.el.paused) c.el.pause();
+}
+if (!CAMS.length) { st.camOn = false; $('camPanel').classList.add('hidden'); }   // no robot-camera video in this session
+else {
+  if (CAMS.length === 2) $('camBtns').style.display = '';
+  for (const b of document.querySelectorAll('#camBtns button')) b.onclick = () => { st.camShow = b.dataset.cam; showCams(); syncCtrl(); };
+  showCams();
+}
 let lastVFC = 0, useRAFUpload = false;
 function uploadVideo() {
   if (pv.readyState < 2) return;
@@ -306,17 +326,20 @@ function seekTime(t) { seekFrame(Math.round(t * FPS)); }
 // front camera
 function syncCtrl() {
   if (!st.camOn) return;
-  const ct = st.frame / FPS + T.ctrlOffset, dur = ctrl.duration || 1e9, ok = ct >= 0 && ct <= dur;
-  $('camNote').textContent = ok ? '' : 'no front-camera footage at this moment';
-  ctrl.style.visibility = ok ? 'visible' : 'hidden';
-  if (!ok) { if (!ctrl.paused) ctrl.pause(); return; }
-  ctrl.playbackRate = pv.playbackRate;
+  for (const c of CAMS) if (st.camShow === 'both' || st.camShow === c.name) syncCam(c);
+}
+function syncCam({ name, el, off, note }) {
+  const ct = st.frame / FPS + off(), dur = el.duration || 1e9, ok = ct >= 0 && ct <= dur;
+  note.textContent = ok ? '' : `no ${name}-camera footage at this moment`;
+  el.style.visibility = ok ? 'visible' : 'hidden';
+  if (!ok) { if (!el.paused) el.pause(); return; }
+  el.playbackRate = pv.playbackRate;
   if (!pv.paused) {
-    if (ctrl.paused) ctrl.play().catch(() => { });
-    if (Math.abs(ctrl.currentTime - ct) > 0.15) ctrl.currentTime = ct;
+    if (el.paused) el.play().catch(() => { });
+    if (Math.abs(el.currentTime - ct) > 0.15) el.currentTime = ct;
   } else {
-    if (!ctrl.paused) ctrl.pause();
-    if (Math.abs(ctrl.currentTime - ct) > 0.02) ctrl.currentTime = ct;
+    if (!el.paused) el.pause();
+    if (Math.abs(el.currentTime - ct) > 0.02) el.currentTime = ct;
   }
 }
 
@@ -666,7 +689,7 @@ $('mute').onclick = () => { pv.muted = !pv.muted; $('mute').textContent = pv.mut
 const help = on => $('helpBox').classList.toggle('hidden', !on);
 $('helpBtn').onclick = () => help($('helpBox').classList.contains('hidden')); $('helpClose').onclick = () => help(false);
 function toggleMap() { st.mapOn = !st.mapOn; $('mapPanel').classList.toggle('hidden', !st.mapOn); drawMap(); }
-function toggleCam() { if (!T.controller) return; st.camOn = !st.camOn; $('camPanel').classList.toggle('hidden', !st.camOn); if (!st.camOn) ctrl.pause(); else syncCtrl(); }
+function toggleCam() { if (!CAMS.length) return; st.camOn = !st.camOn; $('camPanel').classList.toggle('hidden', !st.camOn); if (!st.camOn) CAMS.forEach(c => c.el.pause()); else syncCtrl(); }
 
 document.addEventListener('keydown', ev => {
   const tg = ev.target.tagName; if (tg === 'SELECT' || tg === 'INPUT' || tg === 'TEXTAREA' || ev.target.isContentEditable) return;
@@ -708,7 +731,7 @@ sizeTl(); updateHud(); requestAnimationFrame(loop);
 // hooks for tests and scripted demos: page coordinates of a moment on the floor plan / timeline
 const mapXY = t => { const i = clampF(Math.round(t * FPS)), r = mapCv.getBoundingClientRect(); return { x: r.left + msx(fx(i)), y: r.top + msy(fy(i)) }; };
 const timelineXY = t => { const r = tl.getBoundingClientRect(); return { x: r.left + tlX(t), y: r.top + tl.clientHeight / 2 + 4 }; };
-window.__viewer = { st, pv, ctrl, seekTime, setMode, setSpeed, mapXY, timelineXY, get stillAvail() { return stillAvail; }, get stillTexFrame() { return stillTexFrame; }, viewLon, viewMapHeading,
+window.__viewer = { st, pv, ctrl, rearV, seekTime, setMode, setSpeed, mapXY, timelineXY, get stillAvail() { return stillAvail; }, get stillTexFrame() { return stillTexFrame; }, viewLon, viewMapHeading,
   // used by notes.js
   T, N, FPS, D2R, fx, fy, fh, ffwd, fmt, wrap180, clampF, hooks, cv, mapCv, tl, msx, msy, tlX, kfs, nearestKf,
   get mScale() { return mScale; }, get occRaw() { return occRaw; }, get crop() { return crop; },

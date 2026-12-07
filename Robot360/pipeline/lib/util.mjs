@@ -98,7 +98,8 @@ export function decodeCheck(file) {
     let err = ''; p.stderr.on('data', d => { err += d; });
     p.on('error', reject);
     p.on('close', code => {
-      const lines = err.split(/\r?\n/).filter(l => l.trim() && !/non monotonically increasing dts/.test(l));
+      // "Last message repeated N times" follows those dts lines (robot camera .mkv files, 7 Dec), so it is not damage either
+      const lines = err.split(/\r?\n/).filter(l => l.trim() && !/non monotonically increasing dts|Last message repeated \d+ times/.test(l));
       resolve({ ok: code === 0 && lines.length === 0, errors: lines.length, first: lines[0] || (code ? `ffmpeg exit code ${code}` : '') });
     });
   });

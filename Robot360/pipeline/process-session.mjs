@@ -6,7 +6,7 @@ import { existsSync, readdirSync, statSync, mkdirSync, copyFileSync, writeFileSy
 import { join, dirname, basename, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import { FFMPEG, FFPROBE, IS_WIN, log, warn, setLog, readJson, writeJson, fileSig, Steps, probe, ffmpeg, decodeCheck, ffBuffer, ffSync, motionSignal, audioClip, saveImage, progress, wrap180, writeThumbs } from './lib/util.mjs';
@@ -73,19 +73,37 @@ function findInputs(sess, cfg) {
   const I = cfg.inputs || {}, abs = p => p && (isAbsolute(p) ? p : join(sess, p));
   for (const [k, p] of Object.entries(I)) if (p && !existsSync(abs(p))) throw new Error(`session.json inputs.${k} not found: ${abs(p)}`);
   const map = findMapDir(abs(I.map) || join(sess, 'robot'));
-  const insv = abs(I.insv) || listFiles(join(sess, 'x5'), /^VID_.*_00_.*\.insv$/i)[0] || listFiles(join(sess, 'x5'), /\.insv$/i)[0] || null;
+  // an X5 recording started over Wi-Fi (lib/x5osc.mjs) is VID_..._00_NNN.mp4: the same two lens streams and the same
+  // motion trailer as an .insv (7 Dec: 9536 gyro samples read from the 9 s test clip)
+  const insv = abs(I.insv) || listFiles(join(sess, 'x5'), /^VID_.*_00_.*\.insv$/i)[0] || listFiles(join(sess, 'x5'), /\.insv$/i)[0]
+    || listFiles(join(sess, 'x5'), /^VID_.*_00_.*\.mp4$/i)[0] || null;
   let lrv = abs(I.lrv) || null;
   if (!lrv && insv) {
-    const stem = basename(insv).replace(/\.insv$/i, '').replace(/^VID_/i, 'LRV_').replace(/_00_/, '_01_').toUpperCase();
+    const stem = basename(insv).replace(/\.(insv|mp4)$/i, '').replace(/^VID_/i, 'LRV_').replace(/_00_/, '_01_').toUpperCase();
     lrv = [...listFiles(join(sess, 'x5'), /\.lrv$/i), ...listFiles(dirname(insv), /\.lrv$/i)].find(f => basename(f).toUpperCase().startsWith(stem)) || null;
   }
   const frontcam = abs(I.frontcam) || listFiles(join(sess, 'frontcam'), /\.(mp4|mov|mkv)$/i)[0] || null;
+  // rear camera: only recorded on the robot (lib/frontcam.mjs), so it is always a .mkv with robot-clock times
+  const rearcam = abs(I.rearcam) || listFiles(join(sess, 'rearcam'), /\.mkv$/i)[0] || null;
+  // robot\cams.json (lib/frontcam.mjs copy): first-frame time of each robot-camera file on the robot clock
+  const camsJson = existsSync(join(sess, 'robot', 'cams.json')) ? readJson(join(sess, 'robot', 'cams.json')) : null;
   const exp = abs(I.export) || listFiles(join(sess, 'export'), /\.mp4$/i)[0] || null;
   // pose logs from "robot360 log" (route runs on an existing map); session.json inputs.poselog may name one or a list
   const poselog = I.poselog ? [I.poselog].flat().map(abs) : findPoseLogs(join(sess, 'robot'));
   // the robot's own recording (ros2 bag from the capture wizard, robot\<session>\*.db3); session.json inputs.bag may name one
   const bags = I.bag ? [I.bag].flat().map(abs) : findBags(join(sess, 'robot'));
-  return { map, insv, lrv, frontcam, export: exp, poselog, bags };
+  return { map, insv, lrv, frontcam, rearcam, camsJson, export: exp, poselog, bags };
+}
+
+// The cams.json entry for a robot-camera file, matched by file name. Its robot-clock time of the first frame (UTC epoch s)
+// plus the file's own start_time gives: robot clock = epoch0 + t, with t the time inside the file as players count it.
+function robotCamClock(inp, file) {
+  if (!file || !inp.camsJson) return null;
+  const e = (inp.camsJson.files || []).find(f => f.file && basename(f.file) === basename(file));
+  if (!e || !Number.isFinite(e.first_frame_epoch)) return null;
+  const st = Number(spawnSync(FFPROBE, ['-v', 'error', '-show_entries', 'format=start_time', '-of', 'csv=p=0', file], { encoding: 'utf8' }).stdout.trim()) || 0;
+  // a player counts from the first frame, so t = pts - start_time; robot clock = first_frame_epoch + pts
+  return { epoch0: e.first_frame_epoch + st, entry: e };
 }
 
 // Where the robot path of a route run comes from. A session can hold leftovers of an earlier attempt (7 Dec: the laptop
@@ -179,6 +197,7 @@ async function main() {
   log(`  X5 original:  ${inp.insv} (${pi.duration.toFixed(1)} s, ${gb(pi.size)})`);
   log(`  X5 preview:   ${inp.lrv || 'none (optional - used to double-check timing)'}`);
   log(`  front camera: ${inp.frontcam || 'none (optional - the viewer then has no front-camera panel)'}`);
+  log(`  rear camera:  ${inp.rearcam || 'none (optional, recorded on the robot)'}${inp.camsJson ? ' (times from robot\\cams.json)' : ''}`);
   log(`  360 export:   ${inp.export || 'not there yet'}`);
   const dateM = /(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})?/.exec(basename(inp.insv));
   const x5Start = dateM ? new Date(+dateM[1], +dateM[2] - 1, +dateM[3], +dateM[4], +dateM[5], +(dateM[6] || 0)).getTime() / 1000 : null; // X5 clock, this PC's time zone
@@ -319,7 +338,40 @@ async function main() {
   // ---------------------------------------------------------------- 7. front camera
   head('Syncing the front camera');
   let ctrlOffset = 0, hasFront = false, fr = null;
-  if (!inp.frontcam) log('  no front-camera video - skipped');
+  // Robot cameras recorded on the robot (lib/frontcam.mjs) carry robot-clock times, the clock of the on-board pose
+  // recording. Then robot clock at video_t = R0 + robotOffset + video_t (R0 = first keyframe), so
+  // cam_t = video_t + R0 + D + E - epoch0, with no picture matching needed. Picture motion is still compared near that
+  // offset, as a check only.
+  const R0 = map.poses[0].t, onRobotClock = !!(plog && plog.clock === 'robot');
+  const robotCam = async (name, file, outName) => {
+    const clk = robotCamClock(inp, file);
+    if (!clk) return null;
+    if (!onRobotClock) { warn(`${name} camera: ${basename(file)} has robot-clock times, but the robot path is not from the on-board recording - matched by picture instead`); return null; }
+    const off = R0 + fit.D + E - clk.epoch0, pf = probe(file);
+    const m = await cachedMotion(name, file, 80, 60), ref = lrvMotion || expMotion, refOff = lrvMotion ? Ef : 0;
+    const L0 = Math.round(off * fps) - refOff, near = xcorrMotion(ref, m, { range: [L0 - Math.round(2 * fps), L0 + Math.round(2 * fps)] });
+    const dm = (near.L - L0) / fps;
+    log(`  ${name} camera (${basename(file)}, robot clock): cam_t = video_t ${off >= 0 ? '+' : '-'} ${Math.abs(off).toFixed(3)} s; picture motion agrees within ${dm.toFixed(2)} s (match ${near.r.toFixed(2)})`);
+    check(`${name[0].toUpperCase() + name.slice(1)} camera timing`, Math.abs(dm) <= 0.2 && near.r >= 0.4 ? 'ok' : Math.abs(dm) <= 0.5 || near.r < 0.4 ? 'warn' : 'fail',
+      `${off >= 0 ? '+' : '-'}${Math.abs(off).toFixed(3)} s from the robot clock; picture says ${dm >= 0 ? '+' : ''}${dm.toFixed(2)} s more (match ${near.r.toFixed(2)})`,
+      'Recorded on the robot with the robot clock, the same clock as the on-board pose recording. The picture comparison is only a check; a still robot gives a weak match.');
+    const out = join(viewer, 'media', outName), key = `${VERSION}|${fileSig(file)}|vfr`;
+    // frames keep their own times (passthrough): the rear camera runs at ~13 fps with gaps, and the robot-clock offset
+    // only holds if no frame is added or dropped
+    await videoStep(`${name}_video`, key, [out], () => ffmpeg(['-y', '-i', file, '-map', '0:v:0', '-an', '-fps_mode', 'passthrough', '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', part(out)], { total: pf.duration, label: `${name}-camera copy` }));
+    return off;
+  };
+  let rearOffset = null;
+  if (inp.frontcam && /\.mkv$/i.test(inp.frontcam)) {
+    const off = await robotCam('front', inp.frontcam, 'controller.mp4');
+    if (off !== null) { ctrlOffset = off; hasFront = true; }
+  }
+  if (inp.rearcam) {
+    rearOffset = await robotCam('rear', inp.rearcam, 'rear.mp4');
+    if (rearOffset === null) log(`  rear camera ${basename(inp.rearcam)}: no robot-clock time for it (robot\\cams.json) - not shown`);
+  }
+  if (hasFront) { /* front camera already placed from the robot clock */ }
+  else if (!inp.frontcam) log('  no front-camera video - skipped');
   else {
     const pf = probe(inp.frontcam), fMotion = await cachedMotion('front', inp.frontcam, 80, 60);
     const ref = lrvMotion || expMotion, refOff = lrvMotion ? Ef : 0;
@@ -482,7 +534,7 @@ async function main() {
   head('Writing the viewer and the QA report');
   for (const f of TEMPLATE_FILES) copyFileSync(join(TEMPLATE, f), join(viewer, f));
   const robotOffset = fit.D + E;
-  const tour = tourData({ id, title, fps, rows: track.rows, heading, fwd, keyframes: track.keyframes, events, map, camera, ctrlOffset, robotOffset, hasFront, kind: KIND, cloudInfo, thumbs,
+  const tour = tourData({ id, title, fps, rows: track.rows, heading, fwd, keyframes: track.keyframes, events, map, camera, ctrlOffset, robotOffset, hasFront, rearOffset, kind: KIND, cloudInfo, thumbs,
     sync: `x5_t = robot_t ${-fit.D >= 0 ? '+' : '-'} ${Math.abs(fit.D).toFixed(3)} s; export frame n = X5 frame n${Ef ? (Ef > 0 ? ' + ' : ' - ') + Math.abs(Ef) : ''}${hasFront ? `; front_t = export_t ${ctrlOffset >= 0 ? '+' : '-'} ${Math.abs(ctrlOffset).toFixed(3)} s` : ''}` });
   writeFileSync(join(viewer, 'data', 'track.js'), '// generated by Robot360 process-session.mjs\nwindow.TOUR = ' + JSON.stringify(tour) + ';\n');
   const insideSess = !relative(sess, inp.export).startsWith('..') && !isAbsolute(relative(sess, inp.export));
@@ -531,9 +583,9 @@ async function main() {
   const verdict = writeReport(join(qa, 'report.html'), { title, when: new Date().toLocaleString('en-GB'), checks, inputs, sections, images });
 
   cfg.processed = { at: new Date().toISOString(), pipeline: VERSION, verdict, viewer: 'viewer', report: 'qa/report.html', path_source: plog ? (plog.onboard ? 'onboard_bag' : 'pose_log') : 'mapping',
-    sync: { x5_minus_robot_s: +(-fit.D).toFixed(3), export_frame_offset: Ef, front_minus_export_s: hasFront ? +ctrlOffset.toFixed(3) : null },
+    sync: { x5_minus_robot_s: +(-fit.D).toFixed(3), export_frame_offset: Ef, front_minus_export_s: hasFront ? +ctrlOffset.toFixed(3) : null, rear_minus_export_s: rearOffset !== null ? +rearOffset.toFixed(3) : null },
     camera: { height_above_floor_m: +camHeight.toFixed(3), cz: cal.cz, dfwd: cal.dfwd, dleft: cal.dleft, mount_yaw_deg: +wrap180(cal.dyaw).toFixed(2) },
-    inputs: { map: inp.map, poselog: plog ? plog.files : [], insv: inp.insv, lrv: inp.lrv, frontcam: inp.frontcam, export: inp.export } };
+    inputs: { map: inp.map, poselog: plog ? plog.files : [], insv: inp.insv, lrv: inp.lrv, frontcam: inp.frontcam, rearcam: inp.rearcam, export: inp.export } };
   writeJson(cfgFile, cfg);
 
   const warns = checks.filter(c => c.status === 'warn').length, fails = checks.filter(c => c.status === 'fail').length;
