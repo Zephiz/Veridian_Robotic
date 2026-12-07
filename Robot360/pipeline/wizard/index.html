@@ -236,7 +236,9 @@ function body(s) {
         <span>Site / floor / route</span><span><input type="text" id="sSite" value="${esc(P().site)}" size="8"> <input type="text" id="sFloor" value="${esc(P().floor)}" size="4"> <input type="text" id="sRoute" value="${esc(P().route)}" size="11"></span></div>
         <div class="row"><button class="b primary" onclick="doNew(this)">Create session</button></div>${outBox('session')}
         <div class="label">Or pick an existing session</div><div id="sessList"></div>`;
-    case 'loggerStart': return `<div class="row"><button class="b primary" onclick="doLogStart(this,false)">Start logger</button><button class="b" onclick="doLogStart(this,true)">Start over TCP (if UDP failed in the check)</button></div>
+    case 'loggerStart': return `<div class="row"><button class="b primary" onclick="doLogStart(this,null)">Start logger${(ST.logger || {}).checkProto ? ` (${ST.logger.checkProto.toUpperCase()}, as the check found)` : ' (runs the check first)'}</button>
+        <button class="b" onclick="doLogStart(this,'tcp')">Force TCP</button><button class="b" onclick="doLogStart(this,'udp')">Force UDP</button></div>
+        <div class="note">If the count stays at 0: Stop logger (step "Stop the pose logger"), come back and try the other one.</div>
         ${S.session ? '' : '<div class="warnbox">Pick a session first (step "Session folder").</div>'}<div id="liveBox"></div>`;
     case 'live': return P().logger ? '<div class="label">Pose logger</div><div id="liveBox"></div>' : '';
     case 'loggerStop': return `<div class="row"><button class="b stop" onclick="doLogStop(this)">Stop logger</button></div>
@@ -278,7 +280,7 @@ async function doNew(b) { await busy(b, 'Creating…', async () => {
   const r = await api('newSession', { name: sName.value, site: sSite.value, floor: sFloor.value, route: sRoute.value });
   if (r.session) { S.session = r.session; } await refresh();
   setOut('session', r.session ? `Created ${r.session}` : (r.error || 'Failed'), r.session ? 'ok' : 'bad', r.out || r.error); }); }
-async function doLogStart(b, tcp) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Starting…', async () => { const r = await api('loggerStart', { session: S.session, tcp }); if (!r.ok) alert(r.error); await refresh(); }); }
+async function doLogStart(b, proto) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Starting… (up to 15 s)', async () => { const r = await api('loggerStart', { session: S.session, proto }); if (!r.ok) alert(r.error + (r.out ? '\n\n' + r.out : '')); await refresh(); }); }
 async function doLogStop(b) { await busy(b, 'Stopping…', async () => { const r = await api('loggerStop'); const L = r.logger || {}; if (L.finalPoses != null) S.poseCount = String(L.finalPoses); else if (!r.ok) alert(r.error || 'The logger was not running.'); save(); await refresh(); render(); }); }
 async function doCopy(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Copying… (up to a minute)', async () => { const r = await api('copyMap', { session: S.session }); if (r.name) S.mapName = r.name; setOut('copy', r.error || (r.ok ? `Copied ${r.name}` : 'Copy not complete'), r.ok ? 'ok' : 'bad', r.out || r.error); await refresh(); }); }
 async function doNotes(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Saving…', async () => {

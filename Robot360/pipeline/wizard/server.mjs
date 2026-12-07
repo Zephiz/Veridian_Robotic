@@ -78,13 +78,14 @@ function walk(dir) {           // [count, bytes] of all files below dir
 }
 
 // ---------- pose logger (child process) ----------
-const logger = { proc: null, session: null, text: '', started: null, exit: null };
+const logger = { proc: null, session: null, text: '', started: null, exit: null, proto: null };
+let lastProto = null;   // 'udp' | 'tcp' from the last robot check
 function loggerView() {
   // console-like text: each \n line shows only its last \r segment
   const lines = logger.text.split('\n').map(l => l.split('\r').filter(s => s.trim()).pop() || '').filter((l, i, a) => l || i < a.length - 1);
   const live = [...lines].reverse().find(l => /poses \(/.test(l) || /no answer/.test(l)) || '';
   const m = live.match(/(\d+) poses \(([\d.]+)\/s\)/), fin = logger.text.match(/Stopped after [\d.]+ min: (\d+) poses/);
-  return { running: !!logger.proc, session: logger.session, started: logger.started, exit: logger.exit,
+  return { running: !!logger.proc, session: logger.session, proto: logger.proto, checkProto: lastProto, started: logger.started, exit: logger.exit,
     poses: fin ? +fin[1] : m ? +m[1] : 0, rate: m ? +m[2] : null, live: live.trim(),
     lost: /no answer from the robot/.test(live), localised: /localised/.test(live) ? true : / LOST/.test(live) ? false : null,
     finalPoses: fin ? +fin[1] : null, tail: lines.slice(-14).join('\n') };
@@ -94,7 +95,7 @@ function startLogger(session, tcp) {
   const dir = sessionDir(session);
   const args = [join(PIPE, 'pose-logger.mjs'), '--session', dir, '--stdin-stop', ...(tcp ? ['--tcp'] : [])];
   const p = spawn(process.execPath, args, { windowsHide: true });
-  Object.assign(logger, { proc: p, session, text: '', started: new Date().toISOString(), exit: null });
+  Object.assign(logger, { proc: p, session, text: '', started: new Date().toISOString(), exit: null, proto: tcp ? 'tcp' : 'udp' });
   const add = d => { logger.text += d; if (logger.text.length > 200000) logger.text = logger.text.slice(-100000); };
   p.stdout.on('data', add); p.stderr.on('data', add);
   p.on('close', code => { logger.exit = code; logger.proc = null; });
@@ -114,8 +115,9 @@ const actions = {
 
   async check() {
     const r = await run(process.execPath, [join(PIPE, 'pose-logger.mjs'), '--check'], { timeoutMs: 90000 });
-    const m = r.out.match(/RESULT: (PASS|WARN|FAIL)/);
-    return { ok: m && m[1] === 'PASS', result: m ? m[1] : 'FAIL', out: r.out };
+    const m = r.out.match(/RESULT: (PASS|WARN|FAIL) - (UDP|TCP) works/) || r.out.match(/RESULT: (PASS|WARN|FAIL)/);
+    if (m && m[2]) lastProto = m[2].toLowerCase();      // the logger uses whatever the check found working
+    return { ok: m && m[1] === 'PASS', result: m ? m[1] : 'FAIL', proto: lastProto, out: r.out };
   },
 
   async activeMap() {
@@ -134,7 +136,16 @@ const actions = {
     return { ok: !!m, session: m ? basename(m[1].trim()) : null, out: r.out };
   },
 
-  async loggerStart({ session, tcp }) { startLogger(session, !!tcp); await new Promise(r => setTimeout(r, 2500)); return { ok: true, logger: loggerView() }; },
+  // Protocol: the one the robot check found working (on 7 Dec UDP got no answers and TCP did). No check yet: run it first.
+  async loggerStart({ session, proto }) {
+    sessionDir(session);
+    if (logger.proc) throw new Error(`The logger is already running for ${logger.session}.`);
+    let chk = null;
+    if (!proto && !lastProto) { chk = await actions.check(); if (!lastProto) return { ok: false, error: 'The robot did not answer the check, so the logger was not started.', out: chk.out }; }
+    const use = proto || lastProto;
+    startLogger(session, use === 'tcp'); await new Promise(r => setTimeout(r, 3000));
+    return { ok: true, proto: use, logger: loggerView(), out: chk && chk.out };
+  },
   async loggerStop() { const was = stopLogger(); await waitLoggerExit(10000); return { ok: was, logger: loggerView() }; },
 
   async copyMap({ session }) {
