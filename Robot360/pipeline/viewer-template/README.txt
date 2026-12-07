@@ -9,7 +9,7 @@ data\ and media\ are written for that run).
   cloudview.js   P: the point cloud in 3D (data\cloud.bin, 3 cm grid), linked to the path and the 360 view;
                  K cycles ceiling hidden / everything / a 1.0-1.5 m slice; "Download LAS" = data\cloud_full.las
   measure.js     D: point-to-point measuring in the 360 view or the cloud, with the precision next to the number
-                 (data\measurements.json)
+                 (data\measurements.json); on the floor plan either end can be dragged flat (height kept, "reset" undoes)
   notes.js also  assigned to and due date (typed, never filled in), filters by category / severity / room, sort,
                  Print = report of the listed notes (browser Print / Save as PDF)
   tools.js       Share menu: link to this exact view (#view=time,direction,pitch,zoom,mode), S = picture of the
@@ -51,6 +51,7 @@ Test without recordings (run 003 fixtures):
   node ..\test\viewer-run003.mjs <Robot360_Data\fixtures\run003> <out folder>
   node serve.mjs --session <out folder>
   node ..\test\measure-check.cjs        (browser check: needs Playwright + Chromium)
+  node ..\test\measure-drag-check.mjs  (browser check, any session: dragging a measurement's end on the floor plan)
   node ..\test\viewer-browser.mjs --shots <folder>   (35 checks of the tools above, desktop and tablet; adds a test
                                                       note and room to that scratch viewer)
   BIM compare: node ..\test\bim-run003.mjs, then ..\test\bim-browser.mjs (see docs/BIM_COMPARE_PLAN.md)

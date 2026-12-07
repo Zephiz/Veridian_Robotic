@@ -93,3 +93,10 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 - 2026-12-05 18:10 (gaming PC): Phase A done. Run 003 processes (1.2 min, cached steps reused; calib re-ran: yaw -84.38 deg vs -84.73 on the laptop; verdict warn; front-camera QA pictures still skipped, controller.mp4 fails decode = issue 9a). Test fixtures made in Drive `Robot360_Data\fixtures\` (125 MB, README inside): 20 s 4K pano cut, full 2K pano, matching front-camera clip, the .insv metadata trailer (IMU), map folder with poses.txt and full_cloud.pcd, and reference outputs.
 
 - 2026-12-05 18:40 (gaming PC): Phase B item 2 done (issues 9a-9d, 9g). controller.mp4 had two moov boxes from an in-Drive +faststart write; every video step now decode-checks before moving into place. Export start: sound decides, allowing for the 1024-sample AAC delay (ffmpeg 9.1 reads -23 ms, laptop -1.6 ms). Split sync turns merged. Run 003 now verdict ok, all checks pass: export frame 0, front -3.237 s, mount yaw -84.58. Track vs hand-built: 1.4 cm, 0.2 deg heading, view -0.8 deg (mount yaw). Browser checks pass. Fixture references refreshed.
+
+- 2026-12-07 (cloud): Floor plan ruler ends are draggable. Drag either end of a measurement on the plan to where it should be
+  (flat move, height kept); the distance updates live on the plan, the list, the 360 view and the point cloud, the moved end is
+  marked `plan` (precision widened to the plan's cell) and saved to `measurements.json`; the clicked ends stay in `picked`
+  so "reset" in the list puts them back; Esc cancels a drag, a plain click on an end shows it, panning a zoomed plan still works,
+  works with a finger on tablets. New check `test/measure-drag-check.mjs` (any session) 18/18 and `viewer-check.mjs` 17/17
+  on the public-dataset synthetic session (run 003 fixtures were not reachable from the cloud; run it there next).

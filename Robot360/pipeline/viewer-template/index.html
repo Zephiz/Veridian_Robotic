@@ -156,7 +156,7 @@
     <tr><td>M / C</td><td>show / hide floor plan, front camera (also in the Display menu)</td></tr>
     <tr><td>N</td><td>new note: click around the thing, double-click or Enter to finish (one click + Enter = pin); Ctrl+Enter saves the card</td></tr>
     <tr><td>L</td><td>show / hide the notes list (click a note's time to jump to it)</td></tr>
-    <tr><td>D</td><td>measure: click two points (360 view or point cloud); Backspace redoes the first, Esc stops</td></tr>
+    <tr><td>D</td><td>measure: click two points (360 view or point cloud); Backspace redoes the first, Esc stops. On the floor plan, drag either end of a measurement to move it (height kept; "reset" in the list puts it back)</td></tr>
     <tr><td>P</td><td>switch between the 360 view and the point cloud (in the cloud: K ceiling, G go to robot, T top view)</td></tr>
     <tr><td>Rooms</td><td>on the plan's header: click the corners, double-click or Enter, type the name (Backspace removes a corner)</td></tr>
     <tr><td>Esc</td><td>close this help, a menu, or stop drawing / measuring</td></tr>
@@ -417,7 +417,7 @@ function resetMap() { mv.z = 1; clampPan(); drawMap(); updateMapBtns(); }
 function enlargeMap(on = !mv.big) { const r = mv.z; mv.big = on; sizeMap(); mv.z = 1; mv.ox = mv.oy = 0; if (r > 1) zoomMap(r); drawMap(); updateMapBtns(); if (hooks.resize) hooks.resize(); }
 function updateMapBtns() { const b = $('mapBig'); if (b) { b.classList.toggle('on', mv.big); b.title = mv.big ? 'Make the plan small again' : 'Enlarge the plan'; } const r = $('mapReset'); if (r) r.disabled = mv.z <= 1; }
 function keepRobotInView() {   // while zoomed in, follow the robot when it walks off the visible part
-  if (mv.z <= 1 || !mv.follow || mapPtrs.size) return;
+  if (mv.z <= 1 || !mv.follow || mapPtrs.size || mapDrag) return;
   const X = msx(fx(st.frame)), Y = msy(fy(st.frame)), W = mapCv.clientWidth, H = mapCv.clientHeight, m = 24;
   if (X < m || Y < m || X > W - m || Y > H - m) { mv.ox += W / 2 - X; mv.oy += H / 2 - Y; clampPan(); }
 }
@@ -484,6 +484,8 @@ function showMapTip(ev, tip) {
   mapTip.style.left = x + 'px'; mapTip.style.top = Math.max(8, y) + 'px';
 }
 function mapHoverAt(ev) {
+  const grabTip = hooks.mapGrab ? hooks.mapGrab(ev, true) : null;   // something on the plan that can be dragged (measure.js: a measurement's end)
+  if (grabTip) { mapHover = -1; mapCv.style.cursor = 'move'; showMapTip(ev, grabTip); drawMap(); return; }
   const noteTip = hooks.mapTip ? hooks.mapTip(ev) : null;
   const f = noteTip ? -1 : pickPath(ev); mapHover = f;
   mapCv.style.cursor = noteTip || f >= 0 ? 'pointer' : mv.z > 1 ? 'grab' : '';
@@ -492,14 +494,21 @@ function mapHoverAt(ev) {
   else showMapTip(ev, { text: `${fmt(f / FPS)} · keyframe ${kfs[nearestKf(f / FPS)].k}${hooks.roomAt ? hooks.roomAt(fx(f), fy(f), ' · ') : ''}`, canvas: hooks.pathPreview ? hooks.pathPreview(f) : null });
   drawMap();
 }
-// pointers on the plan: click jumps, drag pans (when zoomed in), wheel / pinch zooms
-const mapPtrs = new Map(); let mapGesture = null;
+// pointers on the plan: click jumps, drag pans (when zoomed in), wheel / pinch zooms;
+// hooks.mapGrab(ev) can take a press instead (it returns { move(ev), end(ev, done) }: measure.js drags a measurement's end)
+const mapPtrs = new Map(); let mapGesture = null, mapDrag = null;
 mapCv.addEventListener('pointerdown', ev => {
+  if (mapDrag) return;
+  if (!mapPtrs.size && hooks.mapGrab) {
+    const d = hooks.mapGrab(ev, false);
+    if (d) { mapDrag = { id: ev.pointerId, ...d }; try { mapCv.setPointerCapture(ev.pointerId); } catch { } showMapTip(ev, null); mapCv.style.cursor = 'grabbing'; return; }
+  }
   mapPtrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); try { mapCv.setPointerCapture(ev.pointerId); } catch { }
   if (mapPtrs.size === 1) mapGesture = { moved: 0, x: ev.clientX, y: ev.clientY };
   else { const [a, b] = [...mapPtrs.values()]; mapGesture = { pinch: Math.hypot(a.x - b.x, a.y - b.y), moved: 99 }; }
 });
 mapCv.addEventListener('pointermove', ev => {
+  if (mapDrag) { if (ev.pointerId === mapDrag.id) mapDrag.move(ev); return; }
   const p = mapPtrs.get(ev.pointerId);
   if (!p) { if (ev.pointerType === 'mouse') mapHoverAt(ev); return; }
   const dx = ev.clientX - p.x, dy = ev.clientY - p.y; p.x = ev.clientX; p.y = ev.clientY;
@@ -512,6 +521,7 @@ mapCv.addEventListener('pointermove', ev => {
   if (mapGesture.moved > 5 && mv.z > 1) { mv.ox += dx; mv.oy += dy; clampPan(); mapCv.style.cursor = 'grabbing'; showMapTip(ev, null); drawMap(); }
 });
 const mapUp = ev => {
+  if (mapDrag && ev.pointerId === mapDrag.id) { const d = mapDrag; mapDrag = null; mapCv.style.cursor = ''; d.end(ev, ev.type === 'pointerup'); return; }
   const g = mapGesture; mapPtrs.delete(ev.pointerId);
   if (!mapPtrs.size) mapGesture = null;
   if (ev.type !== 'pointerup' || !g || g.moved > 5 || mapPtrs.size) return;
@@ -519,7 +529,7 @@ const mapUp = ev => {
   const f = pickPath(ev); if (f >= 0) { pv.pause(); seekFrame(f); if (ev.pointerType !== 'mouse') showMapTip(ev, null); }
 };
 mapCv.addEventListener('pointerup', mapUp); mapCv.addEventListener('pointercancel', mapUp);
-mapCv.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && !mapPtrs.size) { mapHover = -1; showMapTip(ev, null); drawMap(); } });
+mapCv.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && !mapPtrs.size && !mapDrag) { mapHover = -1; showMapTip(ev, null); drawMap(); } });
 mapCv.addEventListener('wheel', ev => { ev.preventDefault(); const r = mapCv.getBoundingClientRect(); zoomMap(ev.deltaY > 0 ? 1 / 1.2 : 1.2, ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
 mapCv.addEventListener('dblclick', ev => { if (hooks.mapDblClick && hooks.mapDblClick(ev)) return; });
 $('mapIn').onclick = () => zoomMap(1.5); $('mapOut').onclick = () => zoomMap(1 / 1.5); $('mapReset').onclick = resetMap; $('mapBig').onclick = () => enlargeMap();
