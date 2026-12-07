@@ -39,6 +39,18 @@ Arrival stamps include the network's jitter: on 7 Dec the front frame gaps had a
 that arrive in one burst can share a millisecond, so ffmpeg prints "non monotonically increasing dts" when decoding.
 That is harmless: every packet decoded to a frame.
 
+### X5 against the robot clock (test on 7 Dec)
+
+During a robot-camera recording, the X5 was started and stopped over its Wi-Fi with `withX5` (lib/x5wifi.mjs). Its file
+`VID_20261207_162940_00_012.mp4` is named 08:29:40 UTC (X5 clock, +08). The start call left the laptop at
+08:29:39.79, so the X5 clock agrees with the laptop clock to within about 1 s. That gives:
+
+    robot clock = X5 time + (robot minus laptop)      (95.76 s on 7 Dec, steady over 20 min)
+
+The X5 file name only has whole seconds and recording starts up to about 1 s after the call, so this lines the X5 up
+with the robot to about 1 s. For frame-level sync, match motion between the X5 and the front camera, whose frames carry
+robot-clock times. Details: `Robot360_Data\tests\2026-12-07_robotcams_x5_sync\sync.json`.
+
 ## Measured on 7 Dec (108.6 s run, front + rear together)
 
 | | Front | Rear |
