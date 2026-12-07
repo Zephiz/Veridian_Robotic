@@ -24,6 +24,11 @@
   nav button.done .n::after { content:" ✓"; color:var(--ok) }
   .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px 24px }
   .where { display:inline-block; font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:3px 8px; border-radius:6px; background:var(--chip); color:var(--muted) }
+  .where.other { background:#e0f4f4; color:#11605f } .where.gaming { background:#e8e8e8; color:#333 }
+  .bar { height:10px; background:var(--chip); border-radius:5px; overflow:hidden; margin:6px 0 } .bar > div { height:100%; background:var(--accent) }
+  table.st { border-collapse:collapse; margin:8px 0; width:100% } table.st td { padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top }
+  table.st td.mk { width:28px; font-weight:700 } .yes { color:var(--ok) } .no { color:var(--bad) } .opt { color:var(--muted) }
+  img.frame { max-width:100%; border-radius:6px; margin:8px 0 }
   .where.laptop { background:#e3eefc; color:#1a4d8f } .where.controller { background:#fdf0d9; color:#8a5300 } .where.x5 { background:#f0e5fb; color:#6a2fa0 } .where.robot { background:#fbe3e1; color:#8f1d16 }
   h2 { margin:8px 0 10px; font-size:22px }
   .label { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:16px 0 4px }
@@ -161,10 +166,47 @@ const STEPS = [
     cmds: [{ label: 'Manual (password is a single quote)', cmd: () => `scp -r user@10.21.31.106:/var/opt/robot/data/maps/${S.mapName || '<map name>'} "${sessDir()}\\robot\\"` }] },
   { id: 'notes', where: 'laptop', title: 'Notes for this run', kind: 'notes',
     what: 'Saved into the session\'s <code>extras\\notes.txt</code>.', expect: 'Saved.' },
+  { id: 'x5copy', where: 'laptop', title: 'Copy the X5 originals', kind: 'x5copy',
+    what: () => `Take the card out of the X5 and put it in a card reader on this laptop (or connect the X5 by USB if it shows up as a drive). ` +
+      `Press <b>Find on X5 card</b>, pick this run's <code>VID_…_00_….insv</code>${S.x5time ? ` (recorded at about <b>${esc(S.x5time)}</b>)` : ''} and press <b>Copy</b>. ` +
+      `The matching <code>LRV_…_01_….lrv</code> comes with it. The originals are only read: nothing on the card is moved, renamed or changed. Keep the card's files until processing has passed.`,
+    expect: '<b>MATCH - copy complete</b>: both files in <code>x5\\</code> with the same sizes as on the card (about 1.5 GB per minute of recording; a few minutes to copy).' },
+  { id: 'frontcopy', where: 'controller', title: 'Copy the front-camera recording', kind: 'frontcopy',
+    what: 'Get the controller\'s screen recording of the front camera onto this laptop, the same way as for run 003 (a file like <code>2026-12-03-15-31-41-1.mp4</code>), e.g. USB cable to the laptop. Then press <b>Pick the .mp4…</b>, choose it, and it is copied into <code>frontcam\\</code> (the file you pick is only read).',
+    expect: 'One <code>.mp4</code> in <code>frontcam\\</code> covering the whole run.' },
   { id: 'tape', where: 'robot', title: 'Tape measurements', kind: 'tape', only: ['l3'],
     what: 'About five distances: a door width, a corridor width, a room length, a floor-to-ceiling height, one long diagonal. Ends you can click in the viewer (corners, door frames, skirting edges). Mark each end with masking tape and a number (1a/1b…), phone photo of each, measure each twice. Leave the marks on until after Tuesday.',
     checks: ['Door width', 'Corridor width', 'Room length', 'Floor-to-ceiling height', 'Long diagonal', 'Written in tape_measurements.txt'],
     expect: 'Five lines in <code>extras\\tape_measurements.txt</code>, like <code>1 | door width, plant room | left frame - right frame, at 1.0 m | 0.915 | tape | stop 4</code>' },
+  { id: 'upload', where: 'laptop', title: 'Let Google Drive upload', kind: 'status',
+    what: 'Put this laptop back on the office Wi-Fi (internet). Google Drive uploads the session folder by itself; the X5 file is large, so give it time. Press <b>Check folders</b> to see what is in the session so far.',
+    checks: ['Laptop on the office Wi-Fi', 'Google Drive icon says it is up to date'],
+    expect: 'Map, path, X5 .insv and .lrv and front camera show as present. Export is still missing (next step).' },
+  { id: 'stitch', where: 'other', title: 'Stitch the 360 video (8K laptop)', kind: 'stitch',
+    what: () => `On the <b>other laptop</b> (this one can't export 8K). Insta360 Studio only reads the originals.`,
+    checks: () => [
+      `Google Drive for desktop on that laptop is signed in to the same account; open My Drive\\Sync_Workspace\\Robot360_Data\\sessions\\${S.session || '<session>'}\\x5`,
+      'Both files are downloaded there (if Drive streams: right-click the x5 folder > Available offline, wait for the tick)',
+      'Insta360 Studio: open the VID_…_00_….insv (the LRV stays next to it in the same folder)',
+      'Do NOT trim the start (trimming the end is fine)',
+      'FlowState Stabilization ON · Direction Lock on or off · Tilt Recovery / Jitter restoration OFF',
+      'Export: 360 Video, 8K 7680 x 3840 (5.7K 5760 x 2880 also works), frame rate "match source", H.265, default bitrate',
+      'Save into the session\'s export folder with the name below, then wait until Drive has uploaded it',
+    ],
+    expect: 'One <code>.mp4</code> in the session\'s <code>export\\</code>, about the length of the recording. Export can take a long time at 8K.',
+    cmds: [
+      { label: 'Export folder (in Google Drive)', cmd: () => `My Drive\\Sync_Workspace\\Robot360_Data\\sessions\\${S.session || '<session>'}\\export` },
+      { label: 'File name', cmd: () => `${S.session || 'session'}_360_8k.mp4` },
+      { label: 'Only if the export must stay outside Drive: put its path in session.json', cmd: () => `"inputs": { "export": "D:/Exports/${S.session || 'session'}_360_8k.mp4" }` }] },
+  { id: 'checkexport', where: 'laptop', title: 'Check the stitched export', kind: 'checkexport',
+    what: 'Once Drive has brought the export to this laptop (or on the gaming PC): decode-checks it with ffprobe and pulls one frame at 10 s.',
+    expect: '<b>hevc</b>, <b>7680x3840</b>, <b>30000/1001</b> fps, a duration close to the recording, and a sensible 360 picture.',
+    cmds: [{ label: 'Same check by hand', cmd: () => `ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames -show_entries format=duration -of compact "${sessDir()}\\export\\<export>.mp4"` }] },
+  { id: 'process', where: 'gaming', title: 'Process on the gaming PC', kind: 'status',
+    what: 'Final check of every folder, then processing on the gaming PC. <span class="note">The path from the on-board recording needs a converter we still have to write: if <b>robot\\ path</b> shows only "on-board", tell us before processing. Sync without the start turn is untested, so look at the X5 ↔ robot timing row in the QA report.</span>',
+    checks: ['Gaming PC: git pull in Desktop\\Veridian_Robotic', 'Gaming PC: Google Drive shows the session fully downloaded', 'Double-click Process Session.cmd and pick this session (about 15-25 min)', 'QA report opened: green fine, yellow look, red redo'],
+    expect: 'All required rows present (✓). After processing: <code>viewer\\Open 360 Viewer.cmd</code>, or <b>Open Site.cmd</b> for the site.',
+    cmds: [{ label: 'Gaming PC, PowerShell in Desktop\\Veridian_Robotic\\Robot360 (if not using the .cmd)', cmd: () => `.\\robot360 process "<that PC's sessions folder>\\${S.session || '<session>'}"` }] },
   { id: 'done', where: 'laptop', title: 'Run done', kind: 'done',
     what: 'Everything for this run is in the session folder. Start the next run when ready.', expect: '' },
 ];
@@ -193,6 +235,9 @@ function header() {
   else { lp.textContent = L.finalPoses != null ? `logger stopped: ${L.finalPoses} poses` : 'logger off'; lp.className = 'pill'; }
 }
 function liveUpdate() {
+  const jb = document.getElementById('jobBox'), J = ST.job;
+  if (jb) jb.innerHTML = J && J.what === jb.dataset.what ? `<div class="label">Copy</div><div>${esc(J.files.join(' + '))}: ${J.state === 'copying' ? `${J.pct}% of ${(J.total / 1e9).toFixed(1)} GB, ${J.secs} s` : J.state}</div>
+      <div class="bar"><div style="width:${J.pct}%"></div></div>${J.out ? `<pre class="out">${esc(J.out)}</pre>` : ''}` : '';
   const sl = document.getElementById('sessList'); if (sl && sl.dataset.n !== JSON.stringify((ST.sessions || []).map(s => s.name))) renderSessions();
   const el = document.getElementById('liveBox'); if (!el) return;
   const L = ST.logger || {};
@@ -221,7 +266,7 @@ function setOut(id, verdict, cls, out) { S.outputs[id] = { verdict, cls, out }; 
 function render() {
   renderNav(); header();
   const list = steps(), s = list[S.step], ch = val(s.checks) || [], c = S.checks[s.id] || {};
-  let h = `<span class="where ${s.where}">${{ laptop: 'Laptop – this page', controller: 'Controller', x5: 'X5 camera', robot: 'At the robot' }[s.where]}</span>
+  let h = `<span class="where ${s.where}">${{ laptop: 'Laptop – this page', controller: 'Controller', x5: 'X5 camera', robot: 'At the robot', other: 'Other laptop (8K)', gaming: 'Gaming PC' }[s.where]}</span>
     <h2>${S.step + 1}. ${esc(val(s.title))}</h2>
     <div class="label">What</div><div>${val(s.what)}</div>`;
   h += body(s);
@@ -272,6 +317,13 @@ function body(s) {
         <span>Anything odd</span><textarea id="nOdd"></textarea></div>
         <div class="row"><button class="b primary" onclick="doNotes(this)">Save to notes.txt</button><button class="b" onclick="openF('notes')">Open notes.txt</button><button class="b" onclick="openF('folder')">Open session folder</button></div>${outBox('notes')}`;
     case 'tape': return `<div class="row"><button class="b primary" onclick="openF('tape')">Open tape_measurements.txt</button></div>`;
+    case 'x5copy': return `<div class="row"><button class="b primary" onclick="findX5(this)">Find on X5 card</button><button class="b" onclick="pickCopy(this,'insv','x5')">Pick the .insv…</button><button class="b" onclick="openF('x5')">Open x5 folder</button></div>
+        <div id="x5list">${x5ListHtml()}</div><div id="jobBox" data-what="x5"></div>`;
+    case 'frontcopy': return `<div class="row"><button class="b primary" onclick="pickCopy(this,'mp4','frontcam')">Pick the .mp4…</button><button class="b" onclick="openF('frontcam')">Open frontcam folder</button></div><div id="jobBox" data-what="frontcam"></div>`;
+    case 'stitch': return `<div class="row"><button class="b" onclick="openF('export')">Open export folder (this laptop)</button></div>`;
+    case 'checkexport': return `<div class="row"><button class="b primary" onclick="doExport(this)">Check export</button><button class="b" onclick="pickCopy(this,'mp4','export')">Copy an export in from elsewhere…</button></div><div id="jobBox" data-what="export"></div>
+        ${outBox('export')}${EXPORT_FRAME ? `<img class="frame" src="data:image/jpeg;base64,${EXPORT_FRAME}" alt="frame at 10 s">` : ''}`;
+    case 'status': return `<div class="row"><button class="b primary" onclick="doFolders(this)">Check folders</button><button class="b" onclick="openF('folder')">Open session folder</button></div><div id="stBox">${S.folderHtml || ''}</div>`;
     case 'staged': return `<div class="row"><button class="b" onclick="openF('staged')">Open staged_changes.txt</button></div>`;
     case 'done': return `<div class="row"><button class="b primary" onclick="nextRun()">Start another run</button><button class="b" onclick="openF('folder')">Open session folder</button></div>`;
   }
@@ -304,6 +356,37 @@ async function doCopy(b) { if (!S.session) return alert('Pick a session first.')
 async function doNotes(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Saving…', async () => {
   const r = await api('saveNotes', { session: S.session, fields: { 'Run': P().label, 'X5 start time': nX5.value, 'Pose count': nPoses.value, 'Map': nMap.value, 'Stops missed/skipped': nMissed.value, 'Anything odd': nOdd.value } });
   setOut('notes', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad', r.file || r.error); }); }
+let X5 = null, EXPORT_FRAME = null;
+function x5ListHtml() {
+  if (!X5) return '';
+  if (!X5.found.length) return `<div class="warnbox">No VID_…_00_….insv found on ${X5.drives.length ? esc(X5.drives.join(' ')) : 'any drive (is the card in?)'}. Use <b>Pick the .insv…</b> instead.</div>`;
+  return `<div class="label">On the card (newest first) · ${X5.free != null ? (X5.free / 1e9).toFixed(0) + ' GB free here' : ''}</div>` + X5.found.map((f, i) =>
+    `<label class="sess"><input type="radio" name="x5f" value="${i}" ${i === 0 ? 'checked' : ''}> <b>${esc(f.name)}</b>
+     <span class="note">${(f.size / 1e9).toFixed(1)} GB · ${new Date(f.mtime).toLocaleTimeString('en-GB')} · ${f.lrv ? 'with ' + esc(f.lrv) : '<span style="color:var(--bad)">no matching LRV</span>'}</span></label>`).join('') +
+    `<div class="row"><button class="b primary" onclick="copyX5(this)">Copy selected into x5\\</button></div>`;
+}
+async function findX5(b) { await busy(b, 'Looking…', async () => { X5 = await api('findX5'); document.getElementById('x5list').innerHTML = x5ListHtml(); }); }
+async function copyX5(b) {
+  if (!S.session) return alert('Pick a session first.');
+  const i = +(document.querySelector('input[name=x5f]:checked') || {}).value, f = X5.found[i]; if (!f) return;
+  if (!f.lrv && !confirm('No matching LRV next to it. Copy the .insv alone?')) return;
+  const r = await api('copyIn', { session: S.session, what: 'x5', path: f.path }); if (!r.ok) alert(r.error); refresh();
+}
+async function pickCopy(b, kind, what) {
+  if (!S.session) return alert('Pick a session first.');
+  await busy(b, 'A file dialog is open…', async () => {
+    const p = await api('pickFile', { kind }); if (!p.path) return;
+    const r = await api('copyIn', { session: S.session, what, path: p.path }); if (!r.ok) alert(r.error); refresh();
+  });
+}
+async function doExport(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Checking… (up to a minute)', async () => {
+  const r = await api('checkExport', { session: S.session }); EXPORT_FRAME = r.frame || null;
+  setOut('export', r.error || (r.ok ? 'Export OK' : 'Export not OK yet'), r.ok ? 'ok' : 'bad', r.out || r.error); }); }
+async function doFolders(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Checking…', async () => {
+  const r = await api('checkFolders', { session: S.session }); if (r.error) return alert(r.error);
+  S.folderHtml = `<div class="verdict ${r.ok ? 'ok' : 'bad'}">${r.ok ? 'Everything needed is there' : 'Something is still missing'}</div><table class="st">` + r.rows.map(x =>
+    `<tr><td class="mk ${x.ok ? 'yes' : x.need ? 'no' : 'opt'}">${x.ok ? '✓' : x.need ? '✗' : '–'}</td><td><b>${esc(x.name)}</b>${x.need ? '' : ' <span class="note">(optional)</span>'}</td><td class="note">${esc(x.detail)}</td></tr>`).join('') + '</table>';
+  save(); render(); }); }
 async function doBag(b, action, box) {
   if (action !== 'bagStatus' && action !== 'bagStop' && !S.session) return alert('Pick a session first.');
   await busy(b, 'Talking to the robot… (up to 30 s)', async () => {
@@ -337,7 +420,7 @@ async function redoWalk(b) {
   go(steps().findIndex(s => s.id === 'hold10'));
 }
 async function openF(what) { if (!S.session) return alert('Pick a session first.'); const r = await api('open', { session: S.session, what }); if (!r.ok) alert(r.error); }
-function nextRun() { if (!confirm('Start another run? Ticks and notes on this page are cleared (files stay).')) return; Object.assign(S, { step: 0, session: null, checks: {}, x5time: '', poseCount: '', mapName: '', outputs: {}, interruptions: [] }); save(); render(); }
+function nextRun() { if (!confirm('Start another run? Ticks and notes on this page are cleared (files stay).')) return; Object.assign(S, { step: 0, session: null, checks: {}, x5time: '', poseCount: '', mapName: '', outputs: {}, interruptions: [], folderHtml: '' }); X5 = null; EXPORT_FRAME = null; save(); render(); }
 
 let timerIv = null, actx = null;
 function beep(f = 880, ms = 250) { try { actx ||= new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + ms / 1000); } catch { } }

@@ -77,6 +77,65 @@ function walk(dir) {           // [count, bytes] of all files below dir
   return [n, b];
 }
 
+// ---------- after-run copies and folder checks ----------
+const safeList = d => { try { return readdirSync(d, { withFileTypes: true }); } catch { return []; } };
+const gb = b => `${(b / 1e9).toFixed(1)} GB`;
+async function freeBytes(p) { try { const s = await (await import('node:fs/promises')).statfs(p); return s.bavail * s.bsize; } catch { return null; } }
+function lrvFor(insv) {           // VID_20261203_162252_00_003.insv -> LRV_20261203_162252_01_003.lrv in the same folder
+  const m = basename(insv).match(/^VID_(\d{8}_\d{6})_00_(\d+)\.insv$/i); if (!m) return null;
+  const want = `LRV_${m[1]}_01_${m[2]}.lrv`.toLowerCase();
+  const e = safeList(dirname(insv)).find(e => e.name.toLowerCase() === want);
+  return e ? join(dirname(insv), e.name) : null;
+}
+let job = null;
+const jobView = () => job && { state: job.state, what: job.what, files: job.files, done: job.done, total: job.total,
+  pct: job.total ? Math.round(100 * job.done / job.total) : 0, secs: Math.round((Date.now() - job.started) / 1000), out: job.out };
+async function copyFiles(files, destDir, j) {
+  const { createReadStream, createWriteStream } = await import('node:fs');
+  const { pipeline } = await import('node:stream/promises');
+  try {
+    mkdirSync(destDir, { recursive: true });
+    for (const f of files) {
+      const to = join(destDir, basename(f)), size = statSync(f).size;
+      if (existsSync(to) && statSync(to).size === size) { j.done += size; j.out += `${basename(f)}: already there (same size), skipped\n`; continue; }
+      const part = to + '.part';
+      const rs = createReadStream(f, { highWaterMark: 4 << 20 }); rs.on('data', c => { j.done += c.length; });
+      await pipeline(rs, createWriteStream(part));      // original opened read-only
+      const got = statSync(part).size;
+      if (got !== size) throw new Error(`${basename(f)}: copied ${got} of ${size} bytes`);
+      (await import('node:fs')).renameSync(part, to);
+      j.out += `${basename(f)}: ${gb(size)} copied, size matches\n`;
+    }
+    j.state = 'done'; j.out += 'MATCH - copy complete.';
+  } catch (e) { j.state = 'failed'; j.out += `FAILED: ${e.message}`; }
+}
+function folderStatus(dir) {
+  const meta = readJson(join(dir, 'session.json')) || {}, inputs = meta.inputs || {};
+  const files = sub => safeList(join(dir, sub)).filter(e => e.isFile() && !/^README\.txt$|\.part$/i.test(e.name)).map(e => e.name);
+  const dirs = sub => safeList(join(dir, sub)).filter(e => e.isDirectory()).map(e => e.name);
+  const inp = k => inputs[k] ? (isAbsolute(inputs[k]) ? inputs[k] : join(dir, inputs[k])) : null;
+  const robotDirs = dirs('robot'), maps = robotDirs.filter(d => existsSync(join(dir, 'robot', d, 'occ_grid.yaml')));
+  const bags = robotDirs.filter(d => safeList(join(dir, 'robot', d)).some(e => e.name.endsWith('.db3')));
+  const poseLogs = files('robot').filter(f => /^pose_log.*\.jsonl$/.test(f));
+  const insv = files('x5').filter(f => /\.insv$/i.test(f)), lrv = files('x5').filter(f => /\.lrv$/i.test(f));
+  const front = files('frontcam').filter(f => /\.mp4$/i.test(f)), exp = files('export').filter(f => /\.mp4$/i.test(f));
+  const exportFile = exp.length ? join(dir, 'export', exp[0]) : inp('export') && existsSync(inp('export')) ? inp('export') : null;
+  const row = (name, ok, detail, need = true) => ({ name, ok, detail, need });
+  const rows = [
+    row('robot\\ map', maps.length > 0 || !!(inp('map') && existsSync(inp('map'))), maps.join(', ') || 'missing: "Copy map into session"'),
+    row('robot\\ path (pose log or on-board recording)', poseLogs.length > 0 || bags.length > 0,
+      [poseLogs.length ? `pose log: ${poseLogs.join(', ')}` : '', bags.length ? `on-board: ${bags.join(', ')} (converter still to come)` : ''].filter(Boolean).join(' · ') || 'missing'),
+    row('x5\\ .insv', insv.length > 0 || !!(inp('insv') && existsSync(inp('insv'))), insv.join(', ') || 'missing: copy from the X5 card'),
+    row('x5\\ .lrv', lrv.length > 0 || !!(inp('lrv') && existsSync(inp('lrv'))), lrv.join(', ') || 'missing: copied together with the .insv'),
+    row('frontcam\\ .mp4', front.length > 0 || !!(inp('frontcam') && existsSync(inp('frontcam'))), front.join(', ') || 'missing: copy from the controller'),
+    row('export\\ stitched .mp4', !!exportFile, exportFile ? basename(exportFile) : 'missing: stitch on the 8K laptop'),
+    row('extras\\ notes.txt', files('extras').includes('notes.txt'), files('extras').join(', ') || 'none', false),
+    row('extras\\ tape_measurements.txt', files('extras').includes('tape_measurements.txt'), '', false),
+    row('session.json site/floor/route', !!(meta.site && meta.floor && meta.route), [meta.site, meta.floor, meta.route].filter(Boolean).join(' / ') || 'missing', false),
+  ];
+  return { ok: rows.every(r => r.ok || !r.need), rows, exportFile, dir };
+}
+
 // ---------- on-board recording: bash run on the NOS ----------
 // Pose candidates from the 7 Dec topic list (which one is the map-frame pose is settled when the converter is written),
 // plus tf so odometry can be put in the map frame. No point clouds or images: the bag stays a few MB.
@@ -148,7 +207,7 @@ const waitLoggerExit = ms => new Promise(res => { const t0 = Date.now(); const i
 
 // ---------- actions ----------
 const actions = {
-  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), logger: loggerView() }; },
+  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), logger: loggerView(), job: jobView() }; },
 
   async check() {
     const r = await run(process.execPath, [join(PIPE, 'pose-logger.mjs'), '--check'], { timeoutMs: 90000 });
@@ -221,6 +280,62 @@ const actions = {
     return { ok, out: `On-board recording: ${m[1]}\nRobot:  ${m[2]} files, ${m[3]} bytes\nLaptop: ${ln} files, ${lb} bytes  (${local})\n${ok ? 'MATCH - copy complete.' : 'MISMATCH or error - press Copy again.'}\n${scp.out}` };
   },
 
+  // ---- after the run: fill x5\ frontcam\ export\ (originals are only READ and copied, never moved or changed) ----
+  async findX5() {
+    const drives = [], found = [];
+    for (const L of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
+      const root = `${L}:\\`; if (!existsSync(root)) continue;
+      if (L === 'G' && !existsSync(join(root, 'DCIM'))) continue;      // Google Drive
+      drives.push(root);
+      const dcim = join(root, 'DCIM'); if (!existsSync(dcim)) continue;
+      for (const d of [dcim, ...safeList(dcim).filter(e => e.isDirectory()).map(e => join(dcim, e.name))])
+        for (const e of safeList(d)) if (e.isFile() && /^VID_\d{8}_\d{6}_00_\d+\.insv$/i.test(e.name)) {
+          const p = join(d, e.name), st = statSync(p), lrv = lrvFor(p);
+          found.push({ path: p, name: e.name, size: st.size, mtime: st.mtime.toISOString(), lrv: lrv && basename(lrv), lrvSize: lrv && statSync(lrv).size });
+        }
+    }
+    found.sort((a, b) => b.name.localeCompare(a.name));
+    return { ok: true, drives, found, free: await freeBytes(SESSIONS) };
+  },
+  async copyIn({ session, what, path }) {             // what: x5 (insv + matching lrv) | frontcam | export
+    const dir = sessionDir(session);
+    if (job && job.state === 'copying') throw new Error('A copy is already running.');
+    if (!path || !existsSync(path) || !statSync(path).isFile()) throw new Error(`No such file: ${path}`);
+    const dest = join(dir, { x5: 'x5', frontcam: 'frontcam', export: 'export' }[what] || 'extras');
+    const files = [path]; if (what === 'x5') { const l = lrvFor(path); if (l) files.push(l); }
+    const total = files.reduce((s, f) => s + statSync(f).size, 0), free = await freeBytes(SESSIONS);
+    if (free !== null && free < total + 2e9) throw new Error(`Not enough disk space: need ${gb(total)} plus 2 GB, ${gb(free)} free.`);
+    job = { state: 'copying', what, files: files.map(f => basename(f)), done: 0, total, started: Date.now(), out: '' };
+    copyFiles(files, dest, job);                       // runs in the background; the page polls status
+    return { ok: true, job: jobView() };
+  },
+  // Windows "Open file" dialog on this laptop, so a file anywhere (phone, controller, Downloads) can be picked by clicking.
+  async pickFile({ kind }) {
+    const filter = { insv: '360 originals (VID_*.insv)|VID_*.insv|All files|*.*', mp4: 'Video (*.mp4)|*.mp4|All files|*.*' }[kind] || 'All files|*.*';
+    const ps = `Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.OpenFileDialog; $d.Filter = '${filter}'; ` +
+      `$d.Title = 'Robot360 wizard: pick the file to copy (it is only read, never changed)'; $f = New-Object System.Windows.Forms.Form; $f.TopMost = $true; ` +
+      `if ($d.ShowDialog($f) -eq 'OK') { [Console]::Out.Write($d.FileName) }`;
+    const r = await run('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { timeoutMs: 600000 });
+    const p = r.out.trim();
+    return { ok: !!p && existsSync(p), path: p || null };
+  },
+  async checkFolders({ session }) { return folderStatus(sessionDir(session)); },
+  async checkExport({ session }) {
+    const dir = sessionDir(session), fs = folderStatus(dir), f = fs.exportFile;
+    if (!f) return { ok: false, out: `No .mp4 in ${join(dir, 'export')} (or session.json inputs.export).` };
+    const p = await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,width,height,r_frame_rate,nb_frames', '-show_entries', 'format=duration', '-of', 'compact', f], { timeoutMs: 120000 });
+    const jpg = join(os.tmpdir(), 'export_check.jpg');
+    const d = await run('ffmpeg', ['-v', 'error', '-ss', '10', '-i', f, '-frames:v', '1', '-vf', 'scale=1600:-2', '-y', jpg], { timeoutMs: 300000 });
+    const v = Object.fromEntries((p.out.match(/(\w+)=([^|\n]+)/g) || []).map(s => s.split('=')));
+    const okCodec = v.codec_name === 'hevc', okSize = (v.width === '7680' && v.height === '3840') || (v.width === '5760' && v.height === '2880');
+    const frameOk = d.code === 0 && existsSync(jpg) && statSync(jpg).size > 10000;
+    const ok = p.code === 0 && okCodec && okSize && frameOk;
+    return { ok, file: f, frame: frameOk ? readFileSync(jpg).toString('base64') : null,
+      out: `${f}\n${p.out.trim()}\n\ncodec ${v.codec_name} ${okCodec ? 'OK' : '(expected hevc)'} · ${v.width}x${v.height} ${okSize ? 'OK' : '(expected 7680x3840)'} · ` +
+        `fps ${v.r_frame_rate}${v.r_frame_rate === '30000/1001' ? ' OK' : ' (expected 30000/1001)'} · ${(+v.duration / 60).toFixed(1)} min\n` +
+        `frame at 10 s: ${frameOk ? 'decodes OK' : 'FAILED ' + d.out.trim()}` };
+  },
+
   async open({ session, what }) {
     const dir = sessionDir(session), extras = join(dir, 'extras'); mkdirSync(extras, { recursive: true });
     const files = {
@@ -229,6 +344,7 @@ const actions = {
       staged: ['staged_changes.txt', '# what | where | nearest stop | photo\n'],
     };
     if (what === 'folder') { spawn('explorer.exe', [dir], { detached: true, stdio: 'ignore' }).unref(); return { ok: true }; }
+    if (['x5', 'frontcam', 'export'].includes(what)) { const p = join(dir, what); mkdirSync(p, { recursive: true }); spawn('explorer.exe', [p], { detached: true, stdio: 'ignore' }).unref(); return { ok: true }; }
     const f = files[what]; if (!f) throw new Error('unknown file');
     const p = join(extras, f[0]); if (!existsSync(p)) writeFileSync(p, f[1]);
     spawn('notepad.exe', [p], { detached: true, stdio: 'ignore' }).unref();
