@@ -9,6 +9,8 @@ path). Repeat runs of the same route become a site: compare at stops, issues acr
   New Session.cmd ...... makes sessions\<date>_<name>\ from the template, with a folder for each recording
   Process Session.cmd .. processes a session (pick from the list, or drag a session folder onto it)
   CHECKLIST.txt ........ what to do in the field and afterwards, Studio export settings, what the QA colours mean
+  Capture Wizard.cmd ... capture day, one step at a time with buttons: robot check, session, pose logger, copy map,
+                         notes (pipeline\wizard\; read-only toward the robot; keep its window open while logging)
   Robot Check.cmd ...... checks the robot answers pose requests (laptop on the robot Wi-Fi; read-only)
   Pose Logger.cmd ...... logs the robot path during a route run into the newest session (docs\POSE_LOGGER.md)
   Open Site.cmd ........ opens the site viewer (every run of a site; pipeline\site-viewer\README.txt)

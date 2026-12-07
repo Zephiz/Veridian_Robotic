@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot360 capture wizard</title>
+<style>
+  :root { --bg:#f5f6f4; --card:#fff; --ink:#1d2320; --muted:#5d6762; --line:#dde2de; --accent:#1f7a52; --accent-ink:#fff;
+          --ok:#1f7a52; --warn:#a86a00; --bad:#b3261e; --chip:#eef3f0; }
+  * { box-sizing:border-box }
+  body { margin:0; font:15px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:12px; padding:10px 18px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5 }
+  header img { height:26px }
+  header h1 { font-size:17px; margin:0; font-weight:600 }
+  header .sp { flex:1 }
+  .pill { padding:4px 10px; border-radius:999px; background:var(--chip); font-size:13px; white-space:nowrap }
+  .pill.on { background:#dff3e8; color:var(--ok); font-weight:600 }
+  .pill.bad { background:#fbe3e1; color:var(--bad); font-weight:600 }
+  main { display:grid; grid-template-columns:270px 1fr; gap:18px; padding:18px; max-width:1200px; margin:auto }
+  nav { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px; align-self:start; position:sticky; top:66px; max-height:calc(100vh - 84px); overflow:auto }
+  nav button { display:flex; gap:8px; width:100%; text-align:left; border:0; background:none; padding:6px 8px; border-radius:6px; font:inherit; font-size:14px; color:var(--muted); cursor:pointer }
+  nav button.cur { background:var(--chip); color:var(--ink); font-weight:600 }
+  nav button .n { width:20px; text-align:right; flex:none }
+  nav button.done .n::after { content:" ✓"; color:var(--ok) }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px 24px }
+  .where { display:inline-block; font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:3px 8px; border-radius:6px; background:var(--chip); color:var(--muted) }
+  .where.laptop { background:#e3eefc; color:#1a4d8f } .where.controller { background:#fdf0d9; color:#8a5300 } .where.x5 { background:#f0e5fb; color:#6a2fa0 } .where.robot { background:#fbe3e1; color:#8f1d16 }
+  h2 { margin:8px 0 10px; font-size:22px }
+  .label { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:16px 0 4px }
+  .expect { background:#f3f8f5; border-left:3px solid var(--ok); padding:8px 12px; border-radius:4px }
+  .cmd { display:flex; gap:8px; align-items:stretch; margin:6px 0 }
+  .cmd code { flex:1; background:#1d2320; color:#e8efe9; padding:8px 10px; border-radius:6px; font:13px/1.4 Consolas, monospace; white-space:pre-wrap; word-break:break-all }
+  button.b { font:inherit; padding:9px 16px; border-radius:8px; border:1px solid var(--line); background:var(--card); cursor:pointer }
+  button.b:hover { border-color:var(--accent) }
+  button.b.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:600 }
+  button.b.stop { background:var(--bad); color:#fff; border-color:var(--bad); font-weight:600 }
+  button.b:disabled { opacity:.5; cursor:wait }
+  button.copy { font:13px system-ui; padding:0 12px; border-radius:6px; border:1px solid var(--line); background:var(--card); cursor:pointer }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:10px 0 }
+  .checks label { display:flex; gap:10px; align-items:flex-start; padding:7px 0; font-size:16px; cursor:pointer }
+  .checks input { width:20px; height:20px; margin-top:2px; flex:none }
+  pre.out { background:#f4f5f4; border:1px solid var(--line); border-radius:6px; padding:10px; font:12.5px/1.4 Consolas, monospace; white-space:pre-wrap; max-height:340px; overflow:auto; margin:8px 0 }
+  .verdict { font-weight:700; font-size:18px; margin:8px 0 } .verdict.ok { color:var(--ok) } .verdict.warn { color:var(--warn) } .verdict.bad { color:var(--bad) }
+  .timer { font:700 64px/1 system-ui; font-variant-numeric:tabular-nums; margin:10px 0 }
+  .timer.go { color:var(--ok) }
+  .live { font:600 20px/1.3 system-ui; font-variant-numeric:tabular-nums }
+  .big { font:700 40px/1 system-ui; font-variant-numeric:tabular-nums }
+  input[type=text], select, textarea { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:#fff }
+  textarea { width:100%; min-height:60px }
+  .grid2 { display:grid; grid-template-columns:150px 1fr; gap:8px 12px; align-items:center; max-width:640px }
+  .foot { display:flex; justify-content:space-between; margin-top:24px; padding-top:14px; border-top:1px solid var(--line) }
+  .note { color:var(--muted); font-size:13.5px }
+  .sess { padding:8px 12px; border:1px solid var(--line); border-radius:8px; margin:4px 0; cursor:pointer; display:flex; gap:10px; align-items:center }
+  .sess.sel { border-color:var(--accent); background:#f3f8f5 }
+  .warnbox { background:#fff6e5; border:1px solid #f0d49b; border-radius:8px; padding:8px 12px; margin:10px 0 }
+</style>
+</head>
+<body>
+<header>
+  <img src="/logo.svg" alt="" onerror="this.remove()">
+  <h1>Robot360 capture wizard</h1>
+  <span class="pill" id="presetPill"></span>
+  <span class="sp"></span>
+  <span class="pill" id="sessPill">no session</span>
+  <span class="pill" id="logPill">logger off</span>
+</header>
+<main>
+  <nav id="nav"></nav>
+  <section class="card" id="card"></section>
+</main>
+<script>
+const ROBOT_MAP_L3 = 'map-20261203-162418';
+const PRESETS = {
+  l3:      { label: 'Level 3 route run (Monday)',     name: 'office L3 route',   site: 'office', floor: 'L3', route: 'l3-loop',    map: ROBOT_MAP_L3, logger: true },
+  l2map:   { label: 'Level 2 mapping run',            name: 'office L2 mapping', site: 'office', floor: 'L2', route: 'l2-mapping', map: null, logger: false },
+  l2route: { label: 'Level 2 route run',              name: 'office L2 route',   site: 'office', floor: 'L2', route: 'l2-loop',    map: 'office-L2-…', logger: true },
+  l3b:     { label: 'Level 3 route run 2 (Tuesday)',  name: 'office L3 route 2', site: 'office', floor: 'L3', route: 'l3-loop',    map: ROBOT_MAP_L3, logger: true },
+};
+const LS = 'robot360_wizard_v1';
+let S = Object.assign({ preset: 'l3', step: 0, session: null, checks: {}, x5time: '', poseCount: '', mapName: '', outputs: {} }, JSON.parse(localStorage.getItem(LS) || '{}'));
+const save = () => localStorage.setItem(LS, JSON.stringify(S));
+let ST = { sessions: [], logger: {} };
+const P = () => PRESETS[S.preset];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sessDir = () => (ST.sessions.find(s => s.name === S.session) || {}).dir || '<session folder>';
+
+// ---------- steps ----------
+// where: laptop | controller | x5 | robot ; kind adds the buttons ; only = presets the step applies to
+const STEPS = [
+  { id: 'preset', where: 'laptop', title: 'Which run is this?', kind: 'preset',
+    what: 'Pick the run. This fills in the session name, the expected map and which steps apply.',
+    expect: 'The run you are about to record is selected.' },
+  { id: 'check', where: 'laptop', title: 'Robot check', kind: 'check', only: ['l3', 'l2route', 'l3b'],
+    what: 'Robot on, standing, on the right map; laptop on the robot Wi-Fi (CA9B_NO…). Press <b>Run robot check</b> (read-only, about 10 s).',
+    expect: '<b>RESULT: PASS</b>, localisation <b>OK</b>, confidence near 1. FAIL: check the Wi-Fi, allow Node.js through the firewall, run again. LOST: relocalise on the map first.',
+    cmds: [{ label: 'Same check in PowerShell (only if the button fails)', cmd: () => '.\\robot360 log --check --heartbeat' }] },
+  { id: 'map', where: 'laptop', title: 'Active map name', kind: 'map', only: ['l3', 'l2route', 'l3b'],
+    what: 'Reads which map the robot is using (read-only SSH to the NOS).',
+    expect: () => `Map name <b>${esc(P().map)}</b>, with one <code>occ_grid.pgm</code>.`,
+    cmds: [{ label: 'Manual', cmd: () => 'ssh user@10.21.31.106 "readlink -f /var/opt/robot/data/maps/active"' }] },
+  { id: 'staged', where: 'robot', title: 'Stage the changes (Tuesday)', kind: 'staged', only: ['l3b'],
+    what: 'Before the run, at or near stops. Write each one in the session\'s <code>staged_changes.txt</code> (button below, after the session exists) and take a phone photo.',
+    checks: ['Moved a box (about 0.5 m or more)', 'Added a tagged "defect" (e.g. taped sign "DEFECT 1")', 'Opened a door that was closed on Monday (or the other way round)'],
+    expect: 'Three changes staged and written down.' },
+  { id: 'route', where: 'controller', title: 'Set and save the route', only: ['l3', 'l2route'],
+    what: () => `Set the route with <b>task points (stops)</b> where the robot holds still: doors, plant room, a corridor junction, where Tuesday's changes go, and one stop with a tape distance in clear view. <b>Save it.</b> Route name for our files: <code>${esc(P().route)}</code>.`,
+    checks: ['Stops set at places worth comparing', 'One stop sees a tape-measure distance', 'Route saved on the controller'],
+    expect: 'The saved route is on the controller.' },
+  { id: 'session', where: 'laptop', title: 'Session folder', kind: 'session',
+    what: 'Create the session for this run, or pick one you already made today. Works offline; Drive uploads later.',
+    expect: 'A session is selected (top right shows its name).',
+    cmds: [{ label: 'Manual', cmd: () => `.\\robot360 new "${P().name}" --site ${P().site} --floor ${P().floor} --route ${P().route}` }] },
+  { id: 'logstart', where: 'laptop', title: 'Start the pose logger', kind: 'loggerStart', only: ['l3', 'l2route', 'l3b'],
+    what: 'Starts logging where the robot is, about 10 times a second, into the session\'s <code>robot\\pose_log.jsonl</code>. Read-only. Keep the black wizard window open until you stop it.',
+    expect: 'The count climbs at about <b>10/s</b> and says <b>localised</b>.',
+    cmds: [{ label: 'Manual (only if the button fails)', cmd: () => `.\\robot360 log --session ${S.session || '<session>'}` }] },
+  { id: 'mapstart', where: 'robot', title: 'Start mapping (your SSH)', only: ['l2map'],
+    what: 'Bring the robot to level 2. Start the front camera, then press record on the X5 <b>first</b> (next two steps), then start mapping in your own SSH window. Mapping makes the new map active.',
+    cmds: [{ label: '1. connect', cmd: () => 'ssh user@10.21.31.106' }, { label: '2. start mapping', cmd: () => 'sudo drmap mapping -n office-L2' }],
+    expect: 'It prints <b>Building map</b>.' },
+  { id: 'front', where: 'controller', title: 'Start the front-camera recording',
+    what: 'Start the front-camera recording on the controller.', checks: ['Front camera recording'], expect: 'Recording indicator on.' },
+  { id: 'x5', where: 'x5', title: 'Press record on the X5', kind: 'x5',
+    what: 'The X5 must be recording <b>before the robot moves</b>. Press record, then press <b>Now</b> to note the time.',
+    checks: ['X5 recording'], expect: 'X5 shows the record timer; the start time is filled in.' },
+  { id: 'hold10', where: 'robot', title: 'Stand still 10 s', timer: 10,
+    what: 'Robot stands completely still. Press <b>Start</b> and wait for the beep.', expect: 'Timer reaches zero with the robot still.' },
+  { id: 'sync1', where: 'controller', title: 'Sync turn, then stand 2 s', timer: 2,
+    what: 'With the controller: turn <b>on the spot about 90° left, then back</b>. A clear, quick turn; slow or shallow turns make sync fail. Then press <b>Start</b> and stand 2 s.',
+    checks: ['Sync turn done (90° left and back)'], expect: 'Turn done, 2 s still.' },
+  { id: 'walk', where: 'controller', title: () => S.preset === 'l2map' ? 'Walk the mapping route' : 'Start the saved route', kind: 'live',
+    what: () => S.preset === 'l2map'
+      ? 'Walk the mapping route with the controller: smooth, no sharp turns, make loops (come back through places already seen), doors open, few people walking about.'
+      : `Start the saved route (<code>${esc(P().route)}</code>) on the controller. The robot walks it by itself. Keep people out of the X5's view at the stops where you can.`,
+    checks: () => S.preset === 'l2map' ? ['Mapping route walked'] : ['Route started', 'Route finished'],
+    expect: () => P().logger ? 'The pose count keeps climbing and stays localised. Note any stop it missed.' : 'The whole floor covered, with loops.' },
+  { id: 'sync2', where: 'controller', title: 'Sync turn again, then stand 5 s', timer: 5,
+    what: 'Turn <b>on the spot about 90° left, then back</b>. Then press <b>Start</b> and stand 5 s.',
+    checks: ['Sync turn done (90° left and back)'], expect: 'Turn done, 5 s still.' },
+  { id: 'mapstop', where: 'robot', title: 'Stop mapping (your SSH)', only: ['l2map'],
+    what: 'In your SSH window. Run it again if it stutters; wait for the end message.',
+    cmds: [{ label: 'stop mapping', cmd: () => 'sudo drmap stop_mapping' }], expect: 'The end message; the new map is now active.' },
+  { id: 'stoprec', where: 'x5', title: 'Stop the X5, then the front camera',
+    what: 'Stop the X5 first, then stop the front-camera recording on the controller.', checks: ['X5 stopped', 'Front camera stopped'], expect: 'Both stopped.' },
+  { id: 'logstop', where: 'laptop', title: 'Stop the pose logger', kind: 'loggerStop', only: ['l3', 'l2route', 'l3b'],
+    what: 'Press <b>Stop logger</b>. The pose count is noted for you.',
+    expect: 'It prints <b>Stopped after … poses</b> and <b>Saved: …pose_log.jsonl</b>. A copy is also in <code>%TEMP%\\robot360_poselog\\</code>.' },
+  { id: 'copymap', where: 'laptop', title: 'Copy the map into the session', kind: 'copy',
+    what: () => `Copies the robot's <b>active</b> map folder into the session's <code>robot\\</code> folder (read-only SSH, no password typing).${S.preset === 'l2map' ? ' After mapping, the active map is the new level-2 map.' : ''}`,
+    expect: () => `<b>MATCH - copy complete</b>, map ${S.preset === 'l2map' ? '<code>office-L2-…</code>' : `<code>${esc(P().map)}</code>`}. Keep <code>robot\\pose_log.jsonl</code>: it is this run's path.`,
+    cmds: [{ label: 'Manual (password is a single quote)', cmd: () => `scp -r user@10.21.31.106:/var/opt/robot/data/maps/${S.mapName || '<map name>'} "${sessDir()}\\robot\\"` }] },
+  { id: 'notes', where: 'laptop', title: 'Notes for this run', kind: 'notes',
+    what: 'Saved into the session\'s <code>extras\\notes.txt</code>.', expect: 'Saved.' },
+  { id: 'tape', where: 'robot', title: 'Tape measurements', kind: 'tape', only: ['l3'],
+    what: 'About five distances: a door width, a corridor width, a room length, a floor-to-ceiling height, one long diagonal. Ends you can click in the viewer (corners, door frames, skirting edges). Mark each end with masking tape and a number (1a/1b…), phone photo of each, measure each twice. Leave the marks on until after Tuesday.',
+    checks: ['Door width', 'Corridor width', 'Room length', 'Floor-to-ceiling height', 'Long diagonal', 'Written in tape_measurements.txt'],
+    expect: 'Five lines in <code>extras\\tape_measurements.txt</code>, like <code>1 | door width, plant room | left frame - right frame, at 1.0 m | 0.915 | tape | stop 4</code>' },
+  { id: 'done', where: 'laptop', title: 'Run done', kind: 'done',
+    what: 'Everything for this run is in the session folder. Start the next run when ready.', expect: '' },
+];
+const val = v => typeof v === 'function' ? v() : v;
+const steps = () => STEPS.filter(s => !s.only || s.only.includes(S.preset));
+
+// ---------- api ----------
+async function api(name, body) {
+  const r = await fetch('/api/' + name, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+  return r.json();
+}
+async function refresh() {
+  try { ST = await api('status'); } catch { ST.offline = true; }
+  header(); liveUpdate();
+}
+setInterval(refresh, 1000);
+
+// ---------- ui ----------
+function header() {
+  document.getElementById('presetPill').textContent = P().label;
+  const sp = document.getElementById('sessPill'); sp.textContent = S.session ? 'session: ' + S.session : 'no session'; sp.className = 'pill' + (S.session ? ' on' : '');
+  const L = ST.logger || {}, lp = document.getElementById('logPill');
+  if (ST.offline) { lp.textContent = 'wizard window closed?'; lp.className = 'pill bad'; return; }
+  if (L.running) { lp.textContent = L.lost ? `● NO ANSWER from robot – ${L.poses} poses` : `● logging ${L.poses} poses ${L.rate ? `(${L.rate}/s)` : ''} ${L.localised === false ? 'LOST' : ''}`; lp.className = 'pill ' + (L.lost || L.localised === false ? 'bad' : 'on'); }
+  else { lp.textContent = L.finalPoses != null ? `logger stopped: ${L.finalPoses} poses` : 'logger off'; lp.className = 'pill'; }
+}
+function liveUpdate() {
+  const sl = document.getElementById('sessList'); if (sl && sl.dataset.n !== JSON.stringify((ST.sessions || []).map(s => s.name))) renderSessions();
+  const el = document.getElementById('liveBox'); if (!el) return;
+  const L = ST.logger || {};
+  el.innerHTML = L.running || L.tail
+    ? `<div class="live">${L.running ? (L.lost ? '<span style="color:var(--bad)">No answer from the robot – check the Wi-Fi (still logging)</span>' : `${L.poses} poses ${L.rate ? `· ${L.rate}/s` : ''} · ${L.localised === false ? '<span style="color:var(--bad)">LOST</span>' : L.localised ? 'localised' : '…'}`) : 'Logger stopped'}</div><pre class="out">${esc(L.tail)}</pre>`
+    : '<div class="note">Logger not running.</div>';
+}
+function renderNav() {
+  const list = steps(); if (S.step >= list.length) S.step = list.length - 1;
+  document.getElementById('nav').innerHTML = list.map((s, i) => {
+    const ch = val(s.checks) || [], c = S.checks[s.id] || {}, done = i < S.step || (ch.length && ch.every((_, k) => c[k]));
+    return `<button class="${i === S.step ? 'cur' : ''} ${done ? 'done' : ''}" onclick="go(${i})"><span class="n">${i + 1}</span><span>${esc(val(s.title))}</span></button>`;
+  }).join('');
+}
+function go(i) { S.step = Math.max(0, Math.min(steps().length - 1, i)); save(); render(); window.scrollTo(0, 0); }
+function copyText(t, btn) {
+  const done = () => { const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1200); };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, () => fallback());
+  else fallback();
+  function fallback() { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); done(); }
+}
+function outBox(id) { const o = S.outputs[id]; return o ? `<div class="verdict ${o.cls}">${esc(o.verdict)}</div><pre class="out">${esc(o.out)}</pre>` : ''; }
+async function busy(btn, label, fn) { const o = btn.textContent; btn.disabled = true; btn.textContent = label; try { await fn(); } catch (e) { alert(e.message); } finally { btn.disabled = false; btn.textContent = o; } }
+function setOut(id, verdict, cls, out) { S.outputs[id] = { verdict, cls, out }; save(); render(); }
+
+function render() {
+  renderNav(); header();
+  const list = steps(), s = list[S.step], ch = val(s.checks) || [], c = S.checks[s.id] || {};
+  let h = `<span class="where ${s.where}">${{ laptop: 'Laptop – this page', controller: 'Controller', x5: 'X5 camera', robot: 'At the robot' }[s.where]}</span>
+    <h2>${S.step + 1}. ${esc(val(s.title))}</h2>
+    <div class="label">What</div><div>${val(s.what)}</div>`;
+  h += body(s);
+  if (ch.length) h += `<div class="label">Tick when done</div><div class="checks">${ch.map((t, k) => `<label><input type="checkbox" ${c[k] ? 'checked' : ''} onchange="tick('${s.id}',${k},this.checked)"> ${esc(t)}</label>`).join('')}</div>`;
+  if (s.timer) h += `<div class="label">Hold</div><div class="timer" id="timer">${s.timer}</div><div class="row"><button class="b primary" onclick="startTimer(${s.timer}, this)">Start ${s.timer} s</button></div>`;
+  if (val(s.expect)) h += `<div class="label">Expected</div><div class="expect">${val(s.expect)}</div>`;
+  for (const cm of (s.cmds || [])) h += `<div class="label">${esc(cm.label)}</div><div class="cmd"><code>${esc(cm.cmd())}</code><button class="copy" onclick="copyText(this.previousElementSibling.textContent, this)">Copy</button></div>`;
+  h += `<div class="foot"><button class="b" onclick="go(${S.step - 1})" ${S.step ? '' : 'disabled'}>← Back</button>
+        ${S.step < list.length - 1 ? `<button class="b primary" onclick="go(${S.step + 1})">Next: ${esc(val(list[S.step + 1].title))} →</button>` : ''}</div>`;
+  document.getElementById('card').innerHTML = h;
+  liveUpdate();
+}
+function tick(id, k, v) { (S.checks[id] ||= {})[k] = v; save(); renderNav(); }
+
+function body(s) {
+  switch (s.kind) {
+    case 'preset': return `<div class="label">Run</div><div>${Object.entries(PRESETS).map(([k, p]) =>
+        `<label class="sess ${S.preset === k ? 'sel' : ''}"><input type="radio" name="pr" ${S.preset === k ? 'checked' : ''} onchange="S.preset='${k}';save();render()"> ${esc(p.label)} <span class="note">session "${esc(p.name)}", ${p.logger ? 'with pose logger' : 'no pose logger (mapping writes its own path)'}</span></label>`).join('')}</div>`;
+    case 'check': return `<div class="row"><button class="b primary" onclick="doCheck(this)">Run robot check</button></div>${outBox('check')}`;
+    case 'map': return `<div class="row"><button class="b primary" onclick="doMap(this)">Read active map</button></div>${outBox('map')}`;
+    case 'session': return `<div class="label">New session</div>
+        <div class="grid2"><span>Name</span><input type="text" id="sName" value="${esc(P().name)}">
+        <span>Site / floor / route</span><span><input type="text" id="sSite" value="${esc(P().site)}" size="8"> <input type="text" id="sFloor" value="${esc(P().floor)}" size="4"> <input type="text" id="sRoute" value="${esc(P().route)}" size="11"></span></div>
+        <div class="row"><button class="b primary" onclick="doNew(this)">Create session</button></div>${outBox('session')}
+        <div class="label">Or pick an existing session</div><div id="sessList"></div>`;
+    case 'loggerStart': return `<div class="row"><button class="b primary" onclick="doLogStart(this,false)">Start logger</button><button class="b" onclick="doLogStart(this,true)">Start over TCP (if UDP failed in the check)</button></div>
+        ${S.session ? '' : '<div class="warnbox">Pick a session first (step "Session folder").</div>'}<div id="liveBox"></div>`;
+    case 'live': return P().logger ? '<div class="label">Pose logger</div><div id="liveBox"></div>' : '';
+    case 'loggerStop': return `<div class="row"><button class="b stop" onclick="doLogStop(this)">Stop logger</button></div>
+        <div class="grid2" style="margin-top:8px"><span>Pose count</span><span class="big">${esc(S.poseCount || '–')}</span></div><div id="liveBox"></div>`;
+    case 'copy': return `${(ST.logger || {}).running ? '<div class="warnbox">The pose logger is still running. Stop it first (previous step) unless you mean to keep logging.</div>' : ''}
+        <div class="row"><button class="b primary" onclick="doCopy(this)">Copy map into session</button><button class="b" onclick="api('open',{session:S.session,what:'folder'})">Open session folder</button></div>${outBox('copy')}`;
+    case 'x5': return `<div class="grid2"><span>X5 start time</span><span><input type="text" id="x5t" value="${esc(S.x5time)}" size="10" onchange="S.x5time=this.value;save()"> <button class="b" onclick="S.x5time=new Date().toLocaleTimeString('en-GB');save();render()">Now</button></span></div>`;
+    case 'notes': return `<div class="grid2" style="margin-top:10px">
+        <span>X5 start time</span><input type="text" id="nX5" value="${esc(S.x5time)}">
+        <span>Pose count</span><input type="text" id="nPoses" value="${esc(S.poseCount)}">
+        <span>Map</span><input type="text" id="nMap" value="${esc(S.mapName)}">
+        <span>Stops missed / skipped</span><input type="text" id="nMissed">
+        <span>Anything odd</span><textarea id="nOdd"></textarea></div>
+        <div class="row"><button class="b primary" onclick="doNotes(this)">Save to notes.txt</button><button class="b" onclick="openF('notes')">Open notes.txt</button><button class="b" onclick="openF('folder')">Open session folder</button></div>${outBox('notes')}`;
+    case 'tape': return `<div class="row"><button class="b primary" onclick="openF('tape')">Open tape_measurements.txt</button></div>`;
+    case 'staged': return `<div class="row"><button class="b" onclick="openF('staged')">Open staged_changes.txt</button></div>`;
+    case 'done': return `<div class="row"><button class="b primary" onclick="nextRun()">Start another run</button><button class="b" onclick="openF('folder')">Open session folder</button></div>`;
+  }
+  return '';
+}
+function renderSessions() {
+  const el = document.getElementById('sessList'); if (!el) return;
+  const list = ST.sessions || [];
+  el.dataset.n = JSON.stringify(list.map(s => s.name));
+  el.innerHTML = list.length ? list.map(x => `<div class="sess ${x.name === S.session ? 'sel' : ''}" onclick="pickSession('${esc(x.name)}')">
+      <input type="radio" ${x.name === S.session ? 'checked' : ''}> <b>${esc(x.name)}</b>
+      <span class="note">${esc([x.site, x.floor, x.route].filter(Boolean).join(' / '))}${x.poseLogs.length ? ` · ${x.poseLogs.length} pose log(s)` : ''}${x.maps.length ? ` · map ${esc(x.maps.join(', '))}` : ''}</span></div>`).join('')
+    : '<div class="note">No sessions yet.</div>';
+}
+function pickSession(n) { S.session = n; save(); render(); }
+
+// ---------- actions ----------
+async function doCheck(b) { await busy(b, 'Checking… (about 10 s)', async () => { const r = await api('check'); setOut('check', r.error || `RESULT: ${r.result}`, r.result === 'PASS' ? 'ok' : r.result === 'WARN' ? 'warn' : 'bad', r.out || r.error); }); }
+async function doMap(b) { await busy(b, 'Reading…', async () => {
+  const r = await api('activeMap'); if (r.name) S.mapName = r.name;
+  const exp = P().map, match = exp && !exp.includes('…') ? r.name === exp : exp ? (r.name || '').startsWith('office-L2') : true;
+  setOut('map', r.ok ? `${r.name} – ${match ? 'as expected' : 'NOT the expected map'}; ${r.grids.length} occupancy grid(s)` : (r.error || 'Could not read the map'), r.ok && match ? 'ok' : 'bad', r.out || r.error); }); }
+async function doNew(b) { await busy(b, 'Creating…', async () => {
+  const r = await api('newSession', { name: sName.value, site: sSite.value, floor: sFloor.value, route: sRoute.value });
+  if (r.session) { S.session = r.session; } await refresh();
+  setOut('session', r.session ? `Created ${r.session}` : (r.error || 'Failed'), r.session ? 'ok' : 'bad', r.out || r.error); }); }
+async function doLogStart(b, tcp) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Starting…', async () => { const r = await api('loggerStart', { session: S.session, tcp }); if (!r.ok) alert(r.error); await refresh(); }); }
+async function doLogStop(b) { await busy(b, 'Stopping…', async () => { const r = await api('loggerStop'); const L = r.logger || {}; if (L.finalPoses != null) S.poseCount = String(L.finalPoses); else if (!r.ok) alert(r.error || 'The logger was not running.'); save(); await refresh(); render(); }); }
+async function doCopy(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Copying… (up to a minute)', async () => { const r = await api('copyMap', { session: S.session }); if (r.name) S.mapName = r.name; setOut('copy', r.error || (r.ok ? `Copied ${r.name}` : 'Copy not complete'), r.ok ? 'ok' : 'bad', r.out || r.error); await refresh(); }); }
+async function doNotes(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Saving…', async () => {
+  const r = await api('saveNotes', { session: S.session, fields: { 'Run': P().label, 'X5 start time': nX5.value, 'Pose count': nPoses.value, 'Map': nMap.value, 'Stops missed/skipped': nMissed.value, 'Anything odd': nOdd.value } });
+  setOut('notes', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad', r.file || r.error); }); }
+async function openF(what) { if (!S.session) return alert('Pick a session first.'); const r = await api('open', { session: S.session, what }); if (!r.ok) alert(r.error); }
+function nextRun() { if (!confirm('Start another run? Ticks and notes on this page are cleared (files stay).')) return; Object.assign(S, { step: 0, session: null, checks: {}, x5time: '', poseCount: '', mapName: '', outputs: {} }); save(); render(); }
+
+let timerIv = null, actx = null;
+function beep(f = 880, ms = 250) { try { actx ||= new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + ms / 1000); } catch { } }
+function startTimer(sec, btn) {
+  clearInterval(timerIv); const end = Date.now() + sec * 1000, el = document.getElementById('timer'); el.classList.remove('go'); beep(660, 120);
+  timerIv = setInterval(() => { const left = Math.max(0, (end - Date.now()) / 1000); el.textContent = left.toFixed(left < 10 ? 1 : 0);
+    if (!left) { clearInterval(timerIv); el.textContent = 'Done'; el.classList.add('go'); beep(); setTimeout(() => beep(1100), 300); } }, 100);
+}
+refresh().then(render);
+</script>
+</body>
+</html>

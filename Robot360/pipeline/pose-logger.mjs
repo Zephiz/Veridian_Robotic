@@ -12,6 +12,7 @@
 //            --heartbeat              also send the 100/100 heartbeat once a second, so the robot streams its status
 //                                     reports (1002/x) to this laptop; they are logged too. Off by default.
 //            --seconds <n>            stop by itself after n seconds
+//            --stdin-stop             also stop when "stop" arrives on stdin (used by the capture wizard)
 //
 // Nothing here moves the robot, changes its settings or touches its clock. Works with no internet: the session
 // folder is in Google Drive's mirror, which uploads once the laptop is back online.
@@ -138,6 +139,8 @@ async function main() {
   };
   const stop = () => { stopping = true; };
   process.on('SIGINT', stop); process.on('SIGTERM', stop); process.on('SIGBREAK', stop);
+  // --stdin-stop: the capture wizard stops the logger by writing "stop" to its stdin (Windows has no SIGINT for child processes)
+  if (flag('--stdin-stop')) process.stdin.on('data', d => { if (String(d).includes('stop')) stop(); });
   const until = opt('--seconds') ? nowS() + Number(opt('--seconds')) : Infinity;
 
   const tStart = nowS(); let k = 0, lastPrint = 0;
@@ -183,6 +186,7 @@ async function main() {
   if (clock !== null) console.log(`Robot clock = laptop ${fmtOff(clock)} (logged only).`);
   console.log(`Saved: ${file}`);
   if (!n) { console.log('WARNING: no poses were logged. Run  robot360 log --check  to see why.'); process.exitCode = 1; }
+  if (flag('--stdin-stop')) process.stdin.destroy();
 }
 
-main().catch(e => { console.error(`\nERROR: ${e.message}`); process.exitCode = 1; });
+main().catch(e => { console.error(`\nERROR: ${e.message}`); process.exitCode = 1; if (flag('--stdin-stop')) process.stdin.destroy(); });
