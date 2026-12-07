@@ -172,8 +172,10 @@ const STEPS = [
       `The matching <code>LRV_…_01_….lrv</code> comes with it. The originals are only read: nothing on the card is moved, renamed or changed. Keep the card's files until processing has passed.`,
     expect: '<b>MATCH - copy complete</b>: both files in <code>x5\\</code> with the same sizes as on the card (about 1.5 GB per minute of recording; a few minutes to copy).' },
   { id: 'frontcopy', where: 'controller', title: 'Copy the front-camera recording', kind: 'frontcopy',
-    what: 'Get the controller\'s screen recording of the front camera onto this laptop, the same way as for run 003 (a file like <code>2026-12-03-15-31-41-1.mp4</code>), e.g. USB cable to the laptop. Then press <b>Pick the .mp4…</b>, choose it, and it is copied into <code>frontcam\\</code> (the file you pick is only read).',
-    expect: 'One <code>.mp4</code> in <code>frontcam\\</code> covering the whole run.' },
+    what: 'On the controller, send the screen recording (a file like <code>2026-12-03-15-31-41-1.mp4</code>) to this laptop with <b>ShareMe</b>, as for run 003; it lands in <b>Downloads</b>. ' +
+      '<span class="note">If ShareMe shows an <code>ftp://…</code> address instead, open that address in File Explorer and drag the .mp4 into Downloads.</span> ' +
+      'Then press <b>Newest videos in Downloads</b>, pick the one whose time matches the run, and press <b>Copy</b>. The file is only read and copied into <code>frontcam\\</code>.',
+    expect: 'One <code>.mp4</code> in <code>frontcam\\</code>, named with today\'s date and the time the recording started, covering the whole run.' },
   { id: 'tape', where: 'robot', title: 'Tape measurements', kind: 'tape', only: ['l3'],
     what: 'About five distances: a door width, a corridor width, a room length, a floor-to-ceiling height, one long diagonal. Ends you can click in the viewer (corners, door frames, skirting edges). Mark each end with masking tape and a number (1a/1b…), phone photo of each, measure each twice. Leave the marks on until after Tuesday.',
     checks: ['Door width', 'Corridor width', 'Room length', 'Floor-to-ceiling height', 'Long diagonal', 'Written in tape_measurements.txt'],
@@ -319,7 +321,7 @@ function body(s) {
     case 'tape': return `<div class="row"><button class="b primary" onclick="openF('tape')">Open tape_measurements.txt</button></div>`;
     case 'x5copy': return `<div class="row"><button class="b primary" onclick="findX5(this)">Find on X5 card</button><button class="b" onclick="pickCopy(this,'insv','x5')">Pick the .insv…</button><button class="b" onclick="openF('x5')">Open x5 folder</button></div>
         <div id="x5list">${x5ListHtml()}</div><div id="jobBox" data-what="x5"></div>`;
-    case 'frontcopy': return `<div class="row"><button class="b primary" onclick="pickCopy(this,'mp4','frontcam')">Pick the .mp4…</button><button class="b" onclick="openF('frontcam')">Open frontcam folder</button></div><div id="jobBox" data-what="frontcam"></div>`;
+    case 'frontcopy': return `<div class="row"><button class="b primary" onclick="findVids(this)">Newest videos in Downloads</button><button class="b" onclick="pickCopy(this,'mp4','frontcam')">Pick the .mp4…</button><button class="b" onclick="openF('frontcam')">Open frontcam folder</button></div><div id="vidList">${vidListHtml()}</div><div id="jobBox" data-what="frontcam"></div>`;
     case 'stitch': return `<div class="row"><button class="b" onclick="openF('export')">Open export folder (this laptop)</button></div>`;
     case 'checkexport': return `<div class="row"><button class="b primary" onclick="doExport(this)">Check export</button><button class="b" onclick="pickCopy(this,'mp4','export')">Copy an export in from elsewhere…</button></div><div id="jobBox" data-what="export"></div>
         ${outBox('export')}${EXPORT_FRAME ? `<img class="frame" src="data:image/jpeg;base64,${EXPORT_FRAME}" alt="frame at 10 s">` : ''}`;
@@ -356,7 +358,21 @@ async function doCopy(b) { if (!S.session) return alert('Pick a session first.')
 async function doNotes(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Saving…', async () => {
   const r = await api('saveNotes', { session: S.session, fields: { 'Run': P().label, 'X5 start time': nX5.value, 'Pose count': nPoses.value, 'Map': nMap.value, 'Stops missed/skipped': nMissed.value, 'Anything odd': nOdd.value } });
   setOut('notes', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad', r.file || r.error); }); }
-let X5 = null, EXPORT_FRAME = null;
+let X5 = null, EXPORT_FRAME = null, VIDS = null;
+function vidListHtml() {
+  if (!VIDS) return '';
+  if (!VIDS.list.length) return `<div class="warnbox">No .mp4 in ${esc(VIDS.dir)} yet. Send it with ShareMe, or use <b>Pick the .mp4…</b>.</div>`;
+  return `<div class="label">In ${esc(VIDS.dir)} (newest first)</div>` + VIDS.list.map((f, i) =>
+    `<label class="sess"><input type="radio" name="vid" value="${i}" ${i === 0 ? 'checked' : ''}> <b>${esc(f.name)}</b>
+     <span class="note">${(f.size / 1e6).toFixed(0)} MB · arrived ${new Date(f.mtime).toLocaleString('en-GB')}</span></label>`).join('') +
+    `<div class="row"><button class="b primary" onclick="copyVid(this)">Copy selected into frontcam\\</button></div>`;
+}
+async function findVids(b) { await busy(b, 'Looking…', async () => { VIDS = await api('recentVideos'); document.getElementById('vidList').innerHTML = vidListHtml(); }); }
+async function copyVid(b) {
+  if (!S.session) return alert('Pick a session first.');
+  const f = VIDS.list[+(document.querySelector('input[name=vid]:checked') || {}).value]; if (!f) return;
+  const r = await api('copyIn', { session: S.session, what: 'frontcam', path: f.path }); if (!r.ok) alert(r.error); refresh();
+}
 function x5ListHtml() {
   if (!X5) return '';
   if (!X5.found.length) return `<div class="warnbox">No VID_…_00_….insv found on ${X5.drives.length ? esc(X5.drives.join(' ')) : 'any drive (is the card in?)'}. Use <b>Pick the .insv…</b> instead.</div>`;

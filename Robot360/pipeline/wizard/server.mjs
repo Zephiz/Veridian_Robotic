@@ -78,6 +78,7 @@ function walk(dir) {           // [count, bytes] of all files below dir
 }
 
 // ---------- after-run copies and folder checks ----------
+const DOWNLOADS = join(os.homedir(), 'Downloads');
 const safeList = d => { try { return readdirSync(d, { withFileTypes: true }); } catch { return []; } };
 const gb = b => `${(b / 1e9).toFixed(1)} GB`;
 async function freeBytes(p) { try { const s = await (await import('node:fs/promises')).statfs(p); return s.bavail * s.bsize; } catch { return null; } }
@@ -312,12 +313,21 @@ const actions = {
   // Windows "Open file" dialog on this laptop, so a file anywhere (phone, controller, Downloads) can be picked by clicking.
   async pickFile({ kind }) {
     const filter = { insv: '360 originals (VID_*.insv)|VID_*.insv|All files|*.*', mp4: 'Video (*.mp4)|*.mp4|All files|*.*' }[kind] || 'All files|*.*';
+    const start = kind === 'mp4' ? DOWNLOADS : '';
     const ps = `Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.OpenFileDialog; $d.Filter = '${filter}'; ` +
+      (start ? `$d.InitialDirectory = '${start.replace(/'/g, "''")}'; ` : '') +
       `$d.Title = 'Robot360 wizard: pick the file to copy (it is only read, never changed)'; $f = New-Object System.Windows.Forms.Form; $f.TopMost = $true; ` +
       `if ($d.ShowDialog($f) -eq 'OK') { [Console]::Out.Write($d.FileName) }`;
     const r = await run('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { timeoutMs: 600000 });
     const p = r.out.trim();
     return { ok: !!p && existsSync(p), path: p || null };
+  },
+  // Front camera: the controller sends it with ShareMe; run 003's file (2026-12-03-15-31-41-1.mp4) arrived in Downloads.
+  async recentVideos() {
+    const list = safeList(DOWNLOADS).filter(e => e.isFile() && /\.mp4$/i.test(e.name))
+      .map(e => { const p = join(DOWNLOADS, e.name), st = statSync(p); return { path: p, name: e.name, size: st.size, mtime: st.mtime.toISOString() }; })
+      .sort((a, b) => Date.parse(b.mtime) - Date.parse(a.mtime)).slice(0, 6);
+    return { ok: true, dir: DOWNLOADS, list };
   },
   async checkFolders({ session }) { return folderStatus(sessionDir(session)); },
   async checkExport({ session }) {
