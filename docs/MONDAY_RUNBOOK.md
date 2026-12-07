@@ -97,8 +97,9 @@ These only read. They decide whether per-stop lidar scans (change flags) are pos
 
 ## 4. Monday run 1: level-3 route run (X5 + pose logger)
 
-Sync rule: the X5 must be recording before the robot moves, and the run needs one clear on-the-spot turn at the
-start and one at the end. Slow or shallow turns make sync fail.
+Sync rule: the X5 must be recording before the robot moves. Route runs need no sync turns (dropped 7 Dec, Hafiz):
+the X5 is timed against the route's own turns, which on the 7 Dec run fitted 9x better than any other offset. The
+QA check "Timing is unambiguous" says so if a route is too straight. The level-2 mapping walk keeps its turns.
 
 - [ ] New session (works offline; Drive uploads later):
 
@@ -115,10 +116,9 @@ start and one at the end. Slow or shallow turns make sync fail.
       the robot's own front and rear cameras and the X5 in one press, and **Stop all recording** stops them. Copy
       then pulls the robot camera files in and deletes the robot copies once each is checked. Same .mp4 caveat.)
 - [ ] Robot stands still **10 s**.
-- [ ] **Sync turn** with the controller: on the spot, about 90 deg left, then back. Stand **2 s**.
 - [ ] Start the saved route on the controller. The robot walks it by itself. Keep people out of the X5's view at
       the stops where you can.
-- [ ] Route done: **sync turn** again (90 deg left and back), stand **5 s**.
+- [ ] Route done: stand **5 s**.
 - [ ] Stop the X5, then stop the front-camera recording.
 - [ ] **Ctrl+C** in the logger window. Note the pose count it prints: `________`
       (Closed it by mistake? A copy is in `%TEMP%\robot360_poselog\`.)
@@ -182,7 +182,7 @@ the one we've tested (run 003).
 - [ ] `Robot Check.cmd`: PASS and localised on the level-2 map (`readlink` from step 1 shows the `office-L2-...` map).
 - [ ] Set and save a level-2 route with a few stops (route name for our files: `l2-loop`).
 - [ ] New session: `.\robot360 new "office L2 route" --site office --floor L2 --route l2-loop`
-- [ ] Then exactly as run 1 (section 4): Pose Logger, front camera, X5, 10 s, sync turn, route, sync turn, stop
+- [ ] Then exactly as run 1 (section 4): Pose Logger, front camera, X5, 10 s, route, 5 s still, stop
       X5 and front camera, Ctrl+C, copy the **level-2** map into `robot\`.
 
 ### 6c. Switch the active map back to level 3 (Monday evening, before Tuesday)
@@ -213,8 +213,8 @@ Mapping made level 2 the active map. Tuesday's run needs level 3.
 
       .\robot360 new "office L3 route 2" --site office --floor L3 --route l3-loop
 
-- [ ] Then exactly as run 1 (section 4), with the same saved route: Pose Logger, front camera, X5, 10 s, sync turn,
-      route, sync turn, stop X5 and front camera, Ctrl+C, copy the level-3 map into `robot\`.
+- [ ] Then exactly as run 1 (section 4), with the same saved route: Pose Logger, front camera, X5, 10 s,
+      route, 5 s still, stop X5 and front camera, Ctrl+C, copy the level-3 map into `robot\`.
 - [ ] Undo the staged changes afterwards (or leave them for the rehearsal; note which).
 
 ## 8. Afterwards: processing on the gaming PC

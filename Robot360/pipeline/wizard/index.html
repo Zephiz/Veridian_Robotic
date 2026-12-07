@@ -122,11 +122,14 @@ const STEPS = [
   { id: 'walk', where: 'controller', title: () => S.preset === 'l2map' ? 'Walk the mapping route' : 'Run the route', kind: 'live', timer: 5,
     what: () => (S.preset === 'l2map'
       ? 'Walk the mapping route with the controller: smooth, no sharp turns, loops back through places already seen, doors open.'
-      : `With the controller: turn <b>on the spot about 90° left and back</b> (sync turn), then start the saved route (<code>${esc(P().route)}</code>). The robot walks it by itself; keep people out of the X5's view at the stops. ` +
+      : `Start the saved route (<code>${esc(P().route)}</code>) on the controller. The robot walks it by itself; keep people out of the X5's view at the stops. ` +
         `The laptop loses the robot once it walks off: that is normal, and the top bar shows <b>robot out of range – still recording on the robot</b> until it is back.`) +
-      ' At the end: turn <b>on the spot about 90° left and back</b>, then press <b>Start 5 s</b> and stand still.',
-    checks: () => S.preset === 'l2map' ? ['Mapping route walked', 'End turn done'] : ['Start turn done', 'Route finished', 'End turn done (90° left and back)'],
-    expect: 'Route done, turn done, 5 s still.' },
+      // route runs: the X5 is timed against the route's own turns (7 Dec run: next-best offset fitted 9x worse), so no
+      // sync turns; the QA check "Timing is unambiguous" flags a route too straight to time. A mapping walk is smooth
+      // with no sharp turns, so it keeps its end turn.
+      (S.preset === 'l2map' ? ' At the end: turn <b>on the spot about 90° left and back</b>, then press <b>Start 5 s</b> and stand still.' : ' When the robot is back and stops, press <b>Start 5 s</b> and let it stand still.'),
+    checks: () => S.preset === 'l2map' ? ['Mapping route walked', 'End turn done'] : ['Route finished', 'Robot back and standing still'],
+    expect: () => S.preset === 'l2map' ? 'Route done, turn done, 5 s still.' : 'Route done, 5 s still.' },
   { id: 'stop', where: 'laptop', title: () => P().onboard ? 'Stop all recording' : 'Stop recording', kind: 'stop',
     what: () => P().onboard ? 'With the laptop near the dog on the robot Wi-Fi, press <b>Stop all recording</b>: it stops the X5 first (Wi-Fi hop, about 15 s), then the robot cameras and the path recording.'
       : 'Stop the X5, then the front camera. Then stop mapping in your SSH window (run it again if it stutters).',
