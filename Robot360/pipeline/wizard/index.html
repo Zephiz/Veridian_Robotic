@@ -220,7 +220,8 @@ function render() {
   if (s.timer) h += `<div class="label">Hold</div><div class="timer" id="timer">${s.timer}</div><div class="row"><button class="b primary" onclick="startTimer(${s.timer}, this)">Start ${s.timer} s</button></div>`;
   if (val(s.expect)) h += `<div class="label">Expected</div><div class="expect">${val(s.expect)}</div>`;
   for (const cm of (s.cmds || [])) h += `<div class="label">${esc(cm.label)}</div><div class="cmd"><code>${esc(cm.cmd())}</code><button class="copy" onclick="copyText(this.previousElementSibling.textContent, this)">Copy</button></div>`;
-  h += `<div class="foot"><button class="b" onclick="go(${S.step - 1})" ${S.step ? '' : 'disabled'}>← Back</button>
+  h += `<div class="foot"><span class="row" style="margin:0"><button class="b" onclick="go(${S.step - 1})" ${S.step ? '' : 'disabled'}>← Back</button>
+        <button class="b" onclick="clearFromHere()" title="For a retake: unticks this step and every later one">Clear ticks from here on</button></span>
         ${S.step < list.length - 1 ? `<button class="b primary" onclick="go(${S.step + 1})">Next: ${esc(val(list[S.step + 1].title))} →</button>` : ''}</div>`;
   document.getElementById('card').innerHTML = h;
   liveUpdate();
@@ -291,6 +292,15 @@ async function doCopy(b) { if (!S.session) return alert('Pick a session first.')
 async function doNotes(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Saving…', async () => {
   const r = await api('saveNotes', { session: S.session, fields: { 'Run': P().label, 'X5 start time': nX5.value, 'Pose count': nPoses.value, 'Map': nMap.value, 'Stops missed/skipped': nMissed.value, 'Anything odd': nOdd.value } });
   setOut('notes', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad', r.file || r.error); }); }
+function clearFromHere() {
+  const list = steps(), later = list.slice(S.step).map(s => s.id);
+  if (!confirm(`Untick step ${S.step + 1} and every later step (for a retake)? Files are not touched.`)) return;
+  for (const id of later) { delete S.checks[id]; delete S.outputs[id === 'copymap' ? 'copy' : id]; }
+  if (later.includes('x5')) S.x5time = '';
+  if (later.includes('logstop')) S.poseCount = '';
+  if (later.includes('walk')) S.interruptions = [];
+  save(); render();
+}
 async function hdrStop(b) {
   if (!confirm('Stop the pose logger now?')) return;
   await doLogStop(b);
