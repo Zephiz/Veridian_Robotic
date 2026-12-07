@@ -88,6 +88,18 @@ function lrvFor(insv) {           // VID_20261203_162252_00_003.insv -> LRV_2026
   const e = safeList(dirname(insv)).find(e => e.name.toLowerCase() === want);
   return e ? join(dirname(insv), e.name) : null;
 }
+const proc = { proc: null, session: null, text: '', started: null, exit: null, result: null };
+function lastResult(dir) {      // written by process-session at the end: verdict, report, viewer
+  const f = join(dir, 'work', 'last_result.txt'); if (!existsSync(f)) return null;
+  const [verdict, report, viewer] = readFileSync(f, 'utf8').split(/\r?\n/);
+  const meta = readJson(join(dir, 'session.json')) || {};
+  return { verdict, report, viewer, at: (meta.processed || {}).at || null, path_source: (meta.processed || {}).path_source || null };
+}
+const procView = () => {
+  if (!proc.session) return null;
+  const lines = proc.text.split('\n').map(l => l.split('\r').filter(s => s.trim()).pop() || '').filter(Boolean);
+  return { running: !!proc.proc, session: proc.session, secs: Math.round((Date.now() - proc.started) / 1000), exit: proc.exit, result: proc.result, tail: lines.slice(-18).join('\n') };
+};
 let job = null;
 const jobView = () => job && { state: job.state, what: job.what, files: job.files, done: job.done, total: job.total,
   pct: job.total ? Math.round(100 * job.done / job.total) : 0, secs: Math.round((Date.now() - job.started) / 1000), out: job.out };
@@ -208,7 +220,7 @@ const waitLoggerExit = ms => new Promise(res => { const t0 = Date.now(); const i
 
 // ---------- actions ----------
 const actions = {
-  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), logger: loggerView(), job: jobView() }; },
+  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), logger: loggerView(), job: jobView(), processing: procView() }; },
 
   async check() {
     const r = await run(process.execPath, [join(PIPE, 'pose-logger.mjs'), '--check'], { timeoutMs: 90000 });
@@ -328,6 +340,29 @@ const actions = {
       .map(e => { const p = join(DOWNLOADS, e.name), st = statSync(p); return { path: p, name: e.name, size: st.size, mtime: st.mtime.toISOString() }; })
       .sort((a, b) => Date.parse(b.mtime) - Date.parse(a.mtime)).slice(0, 6);
     return { ok: true, dir: DOWNLOADS, list };
+  },
+  // ---- processing and viewing (on the PC that has the files and ffmpeg: the gaming PC) ----
+  async processStart({ session, redo }) {
+    const dir = sessionDir(session);
+    if (proc.proc) throw new Error(`Already processing ${proc.session}.`);
+    const args = [join(PIPE, 'process-session.mjs'), dir, '--no-wait', ...(redo ? ['--redo', 'all'] : [])];
+    const p = spawn(process.execPath, args, { windowsHide: true, cwd: PIPE });
+    Object.assign(proc, { proc: p, session, text: '', started: Date.now(), exit: null, result: null });
+    const add = d => { proc.text += d; if (proc.text.length > 400000) proc.text = proc.text.slice(-200000); };
+    p.stdout.on('data', add); p.stderr.on('data', add);
+    p.on('close', code => { proc.exit = code; proc.proc = null; proc.result = lastResult(dir); });
+    return { ok: true };
+  },
+  async processStop() { if (proc.proc) proc.proc.kill(); return { ok: true }; },
+  async lastResult({ session }) { return { ok: true, result: lastResult(sessionDir(session)) }; },
+  async openResult({ session, what }) {
+    const dir = sessionDir(session), r = lastResult(dir), meta = readJson(join(dir, 'session.json')) || {};
+    const start = (...a) => spawn('cmd', ['/c', 'start', '', ...a], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    if (what === 'report') { const f = join(dir, 'qa', 'report.html'); if (!existsSync(f)) throw new Error('No QA report yet: process first.'); start(f); }
+    else if (what === 'viewer') { const f = join(dir, 'viewer', 'Open 360 Viewer.cmd'); if (!existsSync(f)) throw new Error('No viewer yet: process first.'); start(f); }
+    else if (what === 'site') { if (!meta.site) throw new Error('session.json has no "site".'); start(join(PIPE, '..', 'Open Site.cmd'), meta.site); }
+    else if (what === 'viewerFolder') { const f = join(dir, 'viewer'); if (!existsSync(f)) throw new Error('No viewer yet.'); spawn('explorer.exe', [f], { detached: true, stdio: 'ignore' }).unref(); }
+    return { ok: true, result: r };
   },
   async checkFolders({ session }) { return folderStatus(sessionDir(session)); },
   async checkExport({ session }) {

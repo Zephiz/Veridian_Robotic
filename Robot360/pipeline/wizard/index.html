@@ -204,11 +204,23 @@ const STEPS = [
     what: 'Once Drive has brought the export to this laptop (or on the gaming PC): decode-checks it with ffprobe and pulls one frame at 10 s.',
     expect: '<b>hevc</b>, <b>7680x3840</b>, <b>30000/1001</b> fps, a duration close to the recording, and a sensible 360 picture.',
     cmds: [{ label: 'Same check by hand', cmd: () => `ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames -show_entries format=duration -of compact "${sessDir()}\\export\\<export>.mp4"` }] },
-  { id: 'process', where: 'gaming', title: 'Process on the gaming PC', kind: 'status',
-    what: 'Final check of every folder, then processing on the gaming PC. <span class="note">The path from the on-board recording needs a converter we still have to write: if <b>robot\\ path</b> shows only "on-board", tell us before processing. Sync without the start turn is untested, so look at the X5 ↔ robot timing row in the QA report.</span>',
-    checks: ['Gaming PC: git pull in Desktop\\Veridian_Robotic', 'Gaming PC: Google Drive shows the session fully downloaded', 'Double-click Process Session.cmd and pick this session (about 15-25 min)', 'QA report opened: green fine, yellow look, red redo'],
-    expect: 'All required rows present (✓). After processing: <code>viewer\\Open 360 Viewer.cmd</code>, or <b>Open Site.cmd</b> for the site.',
-    cmds: [{ label: 'Gaming PC, PowerShell in Desktop\\Veridian_Robotic\\Robot360 (if not using the .cmd)', cmd: () => `.\\robot360 process "<that PC's sessions folder>\\${S.session || '<session>'}"` }] },
+  { id: 'gamingpc', where: 'gaming', title: 'Open the wizard on the gaming PC', kind: 'status',
+    what: 'Processing needs the PC with the files, ffmpeg and a strong GPU. On the gaming PC: update the code, wait for Drive, then open this same wizard there and come to this step. ' +
+      'Pick the session below if this browser doesn\'t know it yet, and press <b>Check folders</b>.',
+    checks: ['Gaming PC: git pull in Desktop\\Veridian_Robotic', 'Gaming PC: Google Drive shows the session fully downloaded (x5 and export are large)', 'Gaming PC: double-click Robot360\\Capture Wizard.cmd, come to this step'],
+    expect: 'All required rows ✓ (map, path, .insv, .lrv, front camera, export).',
+    cmds: [{ label: 'Gaming PC, PowerShell', cmd: () => 'cd $HOME\\Desktop\\Veridian_Robotic; git pull' }] },
+  { id: 'process', where: 'gaming', title: 'Process the session', kind: 'process',
+    what: 'Turns the run into the 360 viewer and a QA report (about 15-25 min; the first run of a session is the slowest). You can leave it running. ' +
+      '<span class="note">Sync without the start turn is untested: look at the <b>X5 ↔ robot timing</b> row in the QA report.</span>',
+    expect: 'Ends with a verdict: <b>ok</b> (green), <b>warn</b> (yellow: look at the yellow rows) or <b>fail</b> (red: redo what it names). Then <b>Open QA report</b>.',
+    cmds: [{ label: 'Same by hand (gaming PC, in Desktop\\Veridian_Robotic\\Robot360)', cmd: () => `.\\robot360 process "<sessions folder>\\${S.session || '<session>'}"` }] },
+  { id: 'viewer', where: 'gaming', title: 'Open the 360 viewer', kind: 'viewer',
+    what: 'Opens the run in the browser (Chrome or Edge). A black window starts with it: keep it open while viewing, close it to stop. <b>Open site</b> shows every run of the site together (compare at stops, issues across runs, level picker).',
+    checks: ['360 view plays and turns with the mouse', 'Floor plan shows the path; clicking it jumps the 360 view there', 'Stops listed; front camera alongside', 'Point cloud opens (P or "Cloud" in the left rail); measuring works (D)'],
+    expect: 'The 360 walkthrough with floor plan, stops, front camera and point cloud. <b>To share:</b> copy the session\'s <code>viewer\\</code> folder (USB stick or Drive); the other person double-clicks <code>Open 360 Viewer.cmd</code> in it (needs Node.js). Tablets on the same Wi-Fi: the command below, then open the address it prints.',
+    cmds: [{ label: 'Tablets on the same Wi-Fi (gaming PC, in Desktop\\Veridian_Robotic\\Robot360)', cmd: () => `node pipeline\\viewer-template\\serve.mjs --session ${S.session || '<session>'} --lan` },
+           { label: 'The site, by hand', cmd: () => '.\\robot360 view --site office' }] },
   { id: 'done', where: 'laptop', title: 'Run done', kind: 'done',
     what: 'Everything for this run is in the session folder. Start the next run when ready.', expect: '' },
 ];
@@ -237,6 +249,15 @@ function header() {
   else { lp.textContent = L.finalPoses != null ? `logger stopped: ${L.finalPoses} poses` : 'logger off'; lp.className = 'pill'; }
 }
 function liveUpdate() {
+  const pb = document.getElementById('procBox'), Pr = ST.processing;
+  if (pb) {
+    const mine = Pr && Pr.session === S.session, R = mine ? Pr.result : null;
+    pb.innerHTML = !mine ? '<div class="note">Not processed in this window yet.</div>'
+      : `<div class="live">${Pr.running ? `Processing… ${Math.floor(Pr.secs / 60)} min ${Pr.secs % 60} s` : R ? `Finished: verdict <span class="${R.verdict === 'ok' ? 'yes' : R.verdict === 'warn' ? '' : 'no'}">${esc(R.verdict)}</span>` : `Stopped (exit ${Pr.exit})`}</div>
+         <pre class="out">${esc(Pr.tail)}</pre>`;
+    if (pb.dataset.running === 'true' && !Pr?.running) render();       // finished: redraw the buttons
+    pb.dataset.running = String(!!(Pr && Pr.running));
+  }
   const jb = document.getElementById('jobBox'), J = ST.job;
   if (jb) jb.innerHTML = J && J.what === jb.dataset.what ? `<div class="label">Copy</div><div>${esc(J.files.join(' + '))}: ${J.state === 'copying' ? `${J.pct}% of ${(J.total / 1e9).toFixed(1)} GB, ${J.secs} s` : J.state}</div>
       <div class="bar"><div style="width:${J.pct}%"></div></div>${J.out ? `<pre class="out">${esc(J.out)}</pre>` : ''}` : '';
@@ -325,7 +346,16 @@ function body(s) {
     case 'stitch': return `<div class="row"><button class="b" onclick="openF('export')">Open export folder (this laptop)</button></div>`;
     case 'checkexport': return `<div class="row"><button class="b primary" onclick="doExport(this)">Check export</button><button class="b" onclick="pickCopy(this,'mp4','export')">Copy an export in from elsewhere…</button></div><div id="jobBox" data-what="export"></div>
         ${outBox('export')}${EXPORT_FRAME ? `<img class="frame" src="data:image/jpeg;base64,${EXPORT_FRAME}" alt="frame at 10 s">` : ''}`;
-    case 'status': return `<div class="row"><button class="b primary" onclick="doFolders(this)">Check folders</button><button class="b" onclick="openF('folder')">Open session folder</button></div><div id="stBox">${S.folderHtml || ''}</div>`;
+    case 'process': {
+      const Pr = ST.processing, mine = Pr && Pr.session === S.session;
+      return `${pathWarn()}<div class="row"><button class="b primary" onclick="doProcess(this,false)" ${mine && Pr.running ? 'disabled' : ''}>Process session</button>
+          <button class="b" onclick="doProcess(this,true)" ${mine && Pr.running ? 'disabled' : ''}>Redo everything</button>
+          ${mine && Pr.running ? '<button class="b stop" onclick="api(\'processStop\')">Stop</button>' : ''}
+          <button class="b" onclick="openRes('report')">Open QA report</button></div><div id="procBox"></div>`;
+    }
+    case 'viewer': return `<div class="row"><button class="b primary" onclick="openRes('viewer')">Open 360 viewer</button><button class="b" onclick="openRes('site')">Open site</button>
+        <button class="b" onclick="openRes('viewerFolder')">Open viewer folder (to share)</button><button class="b" onclick="openRes('report')">Open QA report</button></div>`;
+    case 'status': return `<div class="label">Session</div><div id="sessList"></div><div class="row"><button class="b primary" onclick="doFolders(this)">Check folders</button><button class="b" onclick="openF('folder')">Open session folder</button></div><div id="stBox">${S.folderHtml || ''}</div>`;
     case 'staged': return `<div class="row"><button class="b" onclick="openF('staged')">Open staged_changes.txt</button></div>`;
     case 'done': return `<div class="row"><button class="b primary" onclick="nextRun()">Start another run</button><button class="b" onclick="openF('folder')">Open session folder</button></div>`;
   }
@@ -395,11 +425,26 @@ async function pickCopy(b, kind, what) {
     const r = await api('copyIn', { session: S.session, what, path: p.path }); if (!r.ok) alert(r.error); refresh();
   });
 }
+// Route runs need this run's path: the laptop pose log. The on-board recording can't be read yet (converter to come);
+// without a pose log the pipeline would fall back to the mapping day's poses.txt, which is the wrong path.
+let FOLDERS = null;
+function pathWarn() {
+  if (!FOLDERS || S.preset === 'l2map') return '';
+  const row = FOLDERS.rows.find(r => r.name.startsWith('robot\\ path')), hasLog = row && /pose log:/.test(row.detail);
+  return hasLog ? '' : `<div class="warnbox"><b>No laptop pose log in this session.</b> The robot's path then only comes from the on-board recording, which processing can't read yet. Tell us first: the converter has to be added before this run is processed.</div>`;
+}
+async function doProcess(b, redo) {
+  if (!S.session) return alert('Pick a session first.');
+  FOLDERS = await api('checkFolders', { session: S.session });
+  if (pathWarn() && !confirm('There is no laptop pose log, so the path would be wrong until the converter exists. Process anyway?')) return render();
+  const r = await api('processStart', { session: S.session, redo }); if (!r.ok) alert(r.error); await refresh(); render();
+}
+async function openRes(what) { if (!S.session) return alert('Pick a session first.'); const r = await api('openResult', { session: S.session, what }); if (!r.ok) alert(r.error); }
 async function doExport(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Checking… (up to a minute)', async () => {
   const r = await api('checkExport', { session: S.session }); EXPORT_FRAME = r.frame || null;
   setOut('export', r.error || (r.ok ? 'Export OK' : 'Export not OK yet'), r.ok ? 'ok' : 'bad', r.out || r.error); }); }
 async function doFolders(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Checking…', async () => {
-  const r = await api('checkFolders', { session: S.session }); if (r.error) return alert(r.error);
+  const r = await api('checkFolders', { session: S.session }); if (r.error) return alert(r.error); FOLDERS = r;
   S.folderHtml = `<div class="verdict ${r.ok ? 'ok' : 'bad'}">${r.ok ? 'Everything needed is there' : 'Something is still missing'}</div><table class="st">` + r.rows.map(x =>
     `<tr><td class="mk ${x.ok ? 'yes' : x.need ? 'no' : 'opt'}">${x.ok ? '✓' : x.need ? '✗' : '–'}</td><td><b>${esc(x.name)}</b>${x.need ? '' : ' <span class="note">(optional)</span>'}</td><td class="note">${esc(x.detail)}</td></tr>`).join('') + '</table>';
   save(); render(); }); }
