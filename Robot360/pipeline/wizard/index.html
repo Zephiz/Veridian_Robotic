@@ -240,7 +240,10 @@ function body(s) {
         <button class="b" onclick="doLogStart(this,'tcp')">Force TCP</button><button class="b" onclick="doLogStart(this,'udp')">Force UDP</button></div>
         <div class="note">If the count stays at 0: Stop logger (step "Stop the pose logger"), come back and try the other one.</div>
         ${S.session ? '' : '<div class="warnbox">Pick a session first (step "Session folder").</div>'}<div id="liveBox"></div>`;
-    case 'live': return P().logger ? '<div class="label">Pose logger</div><div id="liveBox"></div>' : '';
+    case 'live': return `<div class="warnbox"><b>Had to stop the robot?</b> Keep the X5 and the logger running. This notes the time in notes.txt and takes you back one step (sync turn, 2 s) to start the route again.
+        <div class="row"><button class="b stop" onclick="redoWalk(this)">Route interrupted – redo from previous step</button></div>
+        ${(S.interruptions || []).length ? `<div class="note">Interrupted at: ${esc(S.interruptions.join(', '))}</div>` : ''}</div>`
+        + (P().logger ? '<div class="label">Pose logger</div><div id="liveBox"></div>' : '');
     case 'loggerStop': return `<div class="row"><button class="b stop" onclick="doLogStop(this)">Stop logger</button></div>
         <div class="grid2" style="margin-top:8px"><span>Pose count</span><span class="big">${esc(S.poseCount || '–')}</span></div><div id="liveBox"></div>`;
     case 'copy': return `${(ST.logger || {}).running ? '<div class="warnbox">The pose logger is still running. Stop it first (previous step) unless you mean to keep logging.</div>' : ''}
@@ -286,8 +289,17 @@ async function doCopy(b) { if (!S.session) return alert('Pick a session first.')
 async function doNotes(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Saving…', async () => {
   const r = await api('saveNotes', { session: S.session, fields: { 'Run': P().label, 'X5 start time': nX5.value, 'Pose count': nPoses.value, 'Map': nMap.value, 'Stops missed/skipped': nMissed.value, 'Anything odd': nOdd.value } });
   setOut('notes', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad', r.file || r.error); }); }
+async function redoWalk(b) {
+  const why = prompt('What stopped it? (optional, goes into notes.txt)', '');
+  if (why === null) return;
+  const t = new Date().toLocaleTimeString('en-GB');
+  (S.interruptions ||= []).push(t);
+  if (S.session) await api('saveNotes', { session: S.session, fields: { 'Route interrupted at': t, 'Reason': why, 'Logger poses so far': String((ST.logger || {}).poses ?? ''), 'Then': 'redid the sync turn and restarted the route (X5 and logger kept running)' } });
+  for (const id of ['sync1', 'walk']) delete S.checks[id];
+  go(steps().findIndex(s => s.id === 'sync1'));
+}
 async function openF(what) { if (!S.session) return alert('Pick a session first.'); const r = await api('open', { session: S.session, what }); if (!r.ok) alert(r.error); }
-function nextRun() { if (!confirm('Start another run? Ticks and notes on this page are cleared (files stay).')) return; Object.assign(S, { step: 0, session: null, checks: {}, x5time: '', poseCount: '', mapName: '', outputs: {} }); save(); render(); }
+function nextRun() { if (!confirm('Start another run? Ticks and notes on this page are cleared (files stay).')) return; Object.assign(S, { step: 0, session: null, checks: {}, x5time: '', poseCount: '', mapName: '', outputs: {}, interruptions: [] }); save(); render(); }
 
 let timerIv = null, actx = null;
 function beep(f = 880, ms = 250) { try { actx ||= new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + ms / 1000); } catch { } }
