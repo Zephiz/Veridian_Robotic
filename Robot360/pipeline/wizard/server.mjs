@@ -77,6 +77,40 @@ function walk(dir) {           // [count, bytes] of all files below dir
   return [n, b];
 }
 
+// ---------- on-board recording: bash run on the NOS ----------
+// Pose candidates from the 7 Dec topic list (which one is the map-frame pose is settled when the converter is written),
+// plus tf so odometry can be put in the map frame. No point clouds or images: the bag stays a few MB.
+const BAG_TOPICS = ['/LIO_ODOM', '/ODOM', '/fibo_fusion_pose_', '/LOCATION_STATUS', '/LOCATION_STATUS/MATCHING_ERROR', '/RELOC_STATUS',
+  '/pose_in_apriltag_corrected', '/local_path', '/tf', '/tf_static'];
+function bagScript(cmd, session = '') {
+  const s = `B=~/robot360_bags; mkdir -p $B; source /opt/robot/scripts/setup_ros2.sh >/dev/null 2>&1
+alive() { [ -f $B/current.pid ] && kill -0 $(cat $B/current.pid) 2>/dev/null; }
+info() { D=$(cat $B/current.dir 2>/dev/null); [ -n "$D" ] && echo "SIZE $(du -sh $D 2>/dev/null | cut -f1) $D"; }
+case ${JSON.stringify(cmd)} in
+start)
+  if alive; then echo "ALREADY running: $(cat $B/current.dir)"; exit 1; fi
+  D=$B/${session}; i=2; while [ -e $D ]; do D=$B/${session}_$i; i=$((i+1)); done
+  setsid nohup ros2 bag record -o $D ${BAG_TOPICS.join(' ')} > $D.log 2>&1 < /dev/null &
+  echo $! > $B/current.pid; echo $D > $B/current.dir
+  sleep 6
+  if alive; then echo "STARTED $D (pid $(cat $B/current.pid))"; else echo "FAILED to start"; fi
+  tail -n 15 $D.log ;;
+status)
+  if alive; then echo "RUNNING pid $(cat $B/current.pid)"; else echo "NOT RUNNING"; fi; info ;;
+stop)
+  if ! alive; then echo "NOT RUNNING"; info; exit 1; fi
+  P=$(cat $B/current.pid); kill -INT $P
+  for i in $(seq 1 40); do kill -0 $P 2>/dev/null || break; sleep 0.5; done
+  if kill -0 $P 2>/dev/null; then echo "STILL RUNNING after 20 s"; exit 1; fi
+  D=$(cat $B/current.dir); rm -f $B/current.pid; echo "STOPPED $D"; info
+  timeout 30 ros2 bag info $D 2>&1 | head -n 40 ;;
+last)
+  D=$(cat $B/current.dir 2>/dev/null); if alive; then echo "STILL RECORDING $D"; exit 1; fi
+  [ -d "$D" ] && echo "LAST $D $(find $D -type f | wc -l) $(find $D -type f -printf '%s\\n' | awk '{s+=$1} END {print s+0}')" ;;
+esac`;
+  return `echo ${Buffer.from(s).toString('base64')} | base64 -d | bash`;
+}
+
 // ---------- pose logger (child process) ----------
 const logger = { proc: null, session: null, text: '', started: null, exit: null, proto: null };
 let lastProto = null;   // 'udp' | 'tcp' from the last robot check
@@ -162,6 +196,26 @@ const actions = {
     const out = `Active map: ${a.name}\nRobot:  ${rn} files, ${rb} bytes\nLaptop: ${ln} files, ${lb} bytes  (${local})\n` +
       `${ok ? 'MATCH - copy complete.' : 'MISMATCH or error - press Copy again.'}\n${scp.out}`;
     return { ok, name: a.name, local, out };
+  },
+
+  // ---- on-board pose recording (runbook section 9, approved by Hafiz 7 Dec): ros2 bag record on the NOS, detached so a
+  // Wi-Fi drop can't stop it. Only starts/stops that one recording process under ~/robot360_bags; no settings change.
+  async bagStart({ session }) {
+    sessionDir(session);
+    const r = await ssh(bagScript('start', session), 60000);
+    return { ok: /^STARTED /m.test(r.out), out: r.out };
+  },
+  async bagStatus() { const r = await ssh(bagScript('status'), 40000); return { ok: r.code === 0, running: /^RUNNING /m.test(r.out), out: r.out }; },
+  async bagStop() { const r = await ssh(bagScript('stop'), 90000); return { ok: /^STOPPED /m.test(r.out), out: r.out }; },
+  async bagCopy({ session }) {
+    const dir = sessionDir(session), robot = join(dir, 'robot'); mkdirSync(robot, { recursive: true });
+    const st = await ssh(bagScript('last'), 40000);
+    const m = st.out.match(/^LAST (\S+) (\d+) (\d+)/m);
+    if (!m || !SAFE_NAME.test(basename(m[1]))) return { ok: false, out: 'No finished on-board recording found.\n' + st.out };
+    const scp = await run('scp', [...SSH_OPTS, '-r', '-q', `user@${NOS}:${m[1]}`, '.'], { cwd: robot, env: SSH_ENV, timeoutMs: 900000 });
+    const local = join(robot, basename(m[1])), [ln, lb] = existsSync(local) ? walk(local) : [0, 0];
+    const ok = scp.code === 0 && ln === +m[2] && lb === +m[3] && ln > 0;
+    return { ok, out: `On-board recording: ${m[1]}\nRobot:  ${m[2]} files, ${m[3]} bytes\nLaptop: ${ln} files, ${lb} bytes  (${local})\n${ok ? 'MATCH - copy complete.' : 'MISMATCH or error - press Copy again.'}\n${scp.out}` };
   },
 
   async open({ session, what }) {

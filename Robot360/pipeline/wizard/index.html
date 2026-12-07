@@ -111,9 +111,13 @@ const STEPS = [
     what: 'Create the session for this run, or pick one you already made today. Works offline; Drive uploads later.',
     expect: 'A session is selected (top right shows its name).',
     cmds: [{ label: 'Manual', cmd: () => `.\\robot360 new "${P().name}" --site ${P().site} --floor ${P().floor} --route ${P().route}` }] },
-  { id: 'logstart', where: 'laptop', title: 'Start the pose logger', kind: 'loggerStart', only: ['l3', 'l2route', 'l3b'],
-    what: 'Starts logging where the robot is, about 10 times a second, into the session\'s <code>robot\\pose_log.jsonl</code>. Read-only. Keep the black wizard window open until you stop it.',
-    expect: 'The count climbs at about <b>10/s</b> and says <b>localised</b>.',
+  { id: 'bagstart', where: 'laptop', title: 'Start on-board recording (robot)', kind: 'bagStart', only: ['l3', 'l2route', 'l3b'],
+    what: 'Starts recording the robot\'s own pose <b>on the robot</b> (ros2 bag on the NOS, into <code>~/robot360_bags/&lt;session&gt;</code>). It keeps going when the dog walks out of Wi-Fi range. Only this recording runs; no settings change.',
+    expect: '<b>STARTED</b> with the bag folder name. The laptop can lose the robot after this; reconnect before Stop.',
+    cmds: [{ label: 'Manual (only if the button fails)', cmd: () => 'ssh user@10.21.31.106   then:  source /opt/robot/scripts/setup_ros2.sh; ros2 bag record -o ~/robot360_bags/' + (S.session || '<session>') + ' /LIO_ODOM /ODOM /fibo_fusion_pose_ /LOCATION_STATUS /tf /tf_static' }] },
+  { id: 'logstart', where: 'laptop', title: 'Laptop pose logger (optional)', kind: 'loggerStart', only: ['l3', 'l2route', 'l3b'],
+    what: 'Optional now that the robot records itself: logs the pose over Wi-Fi into <code>robot\\pose_log.jsonl</code>; it has gaps wherever the dog is out of range. Useful if you walk behind the dog with the laptop. Skip with Next.',
+    expect: 'If started: the count climbs at about <b>10/s</b> and says <b>localised</b>.',
     cmds: [{ label: 'Manual (only if the button fails)', cmd: () => `.\\robot360 log --session ${S.session || '<session>'}` }] },
   { id: 'mapstart', where: 'robot', title: 'Start mapping (your SSH)', only: ['l2map'],
     what: 'Bring the robot to level 2. Start the front camera, then press record on the X5 <b>first</b> (next two steps), then start mapping in your own SSH window. Mapping makes the new map active.',
@@ -138,16 +142,20 @@ const STEPS = [
   { id: 'sync2', where: 'controller', title: 'End sync turn, then stand 5 s', timer: 5,
     what: 'Turn <b>on the spot about 90° left, then back</b>. Then press <b>Start</b> and stand 5 s.',
     checks: ['Sync turn done (90° left and back)'], expect: 'Turn done, 5 s still.' },
+  { id: 'bagstop', where: 'laptop', title: 'Stop on-board recording (robot)', kind: 'bagStop', only: ['l3', 'l2route', 'l3b'],
+    what: 'Laptop back on the robot Wi-Fi (near the dog). Stops the recording on the robot cleanly and shows what it holds.',
+    expect: '<b>STOPPED</b>, a size of a few MB, and message counts for <code>/LIO_ODOM</code> and the other topics (not 0).' },
   { id: 'mapstop', where: 'robot', title: 'Stop mapping (your SSH)', only: ['l2map'],
     what: 'In your SSH window. Run it again if it stutters; wait for the end message.',
     cmds: [{ label: 'stop mapping', cmd: () => 'sudo drmap stop_mapping' }], expect: 'The end message; the new map is now active.' },
   { id: 'stoprec', where: 'x5', title: 'Stop the X5, then the front camera',
     what: 'Stop the X5 first, then stop the front-camera recording on the controller.', checks: ['X5 stopped', 'Front camera stopped'], expect: 'Both stopped.' },
-  { id: 'logstop', where: 'laptop', title: 'Stop the pose logger', kind: 'loggerStop', only: ['l3', 'l2route', 'l3b'],
-    what: 'Press <b>Stop logger</b>. The pose count is noted for you.',
+  { id: 'logstop', where: 'laptop', title: 'Stop the laptop logger (if used)', kind: 'loggerStop', only: ['l3', 'l2route', 'l3b'],
+    what: 'Only if you started the laptop logger: press <b>Stop logger</b>. The pose count is noted for you. Otherwise Next.',
     expect: 'It prints <b>Stopped after … poses</b> and <b>Saved: …pose_log.jsonl</b>. A copy is also in <code>%TEMP%\\robot360_poselog\\</code>.' },
-  { id: 'copymap', where: 'laptop', title: 'Copy the map into the session', kind: 'copy',
-    what: () => `Copies the robot's <b>active</b> map folder into the session's <code>robot\\</code> folder (read-only SSH, no password typing).${S.preset === 'l2map' ? ' After mapping, the active map is the new level-2 map.' : ''}`,
+  { id: 'copymap', where: 'laptop', title: () => P().logger ? 'Copy map and on-board recording' : 'Copy the map into the session', kind: 'copy',
+    what: () => `Copies the robot's <b>active</b> map folder${P().logger ? ' and the on-board recording' : ''} into the session's <code>robot\\</code> folder (read-only SSH, no password typing).${S.preset === 'l2map' ? ' After mapping, the active map is the new level-2 map.' : ''}` +
+      (P().logger ? ' <span class="note">The pipeline can\'t read the on-board recording yet: a converter to pose_log comes after today\'s runs.</span>' : ''),
     expect: () => `<b>MATCH - copy complete</b>, map ${S.preset === 'l2map' ? '<code>office-L2-…</code>' : `<code>${esc(P().map)}</code>`}. Keep <code>robot\\pose_log.jsonl</code>: it is this run's path.`,
     cmds: [{ label: 'Manual (password is a single quote)', cmd: () => `scp -r user@10.21.31.106:/var/opt/robot/data/maps/${S.mapName || '<map name>'} "${sessDir()}\\robot\\"` }] },
   { id: 'notes', where: 'laptop', title: 'Notes for this run', kind: 'notes',
@@ -250,7 +258,10 @@ function body(s) {
     case 'loggerStop': return `<div class="row"><button class="b stop" onclick="doLogStop(this)">Stop logger</button></div>
         <div class="grid2" style="margin-top:8px"><span>Pose count</span><span class="big">${esc(S.poseCount || '–')}</span></div><div id="liveBox"></div>`;
     case 'copy': return `${(ST.logger || {}).running ? '<div class="warnbox">The pose logger is still running. Stop it first (previous step) unless you mean to keep logging.</div>' : ''}
-        <div class="row"><button class="b primary" onclick="doCopy(this)">Copy map into session</button><button class="b" onclick="api('open',{session:S.session,what:'folder'})">Open session folder</button></div>${outBox('copy')}`;
+        <div class="row"><button class="b primary" onclick="doCopy(this)">Copy map into session</button>${P().logger ? '<button class="b primary" onclick="doBag(this,\'bagCopy\',\'bagcopy\')">Copy on-board recording</button>' : ''}<button class="b" onclick="api('open',{session:S.session,what:'folder'})">Open session folder</button></div>${outBox('copy')}${outBox('bagcopy')}`;
+    case 'bagStart': return `${S.session ? '' : '<div class="warnbox">Pick a session first (step "Session folder").</div>'}
+        <div class="row"><button class="b primary" onclick="doBag(this,'bagStart','bag')">Start on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bag')">Is it recording?</button></div>${outBox('bag')}`;
+    case 'bagStop': return `<div class="row"><button class="b stop" onclick="doBag(this,'bagStop','bagstop')">Stop on-board recording</button><button class="b" onclick="doBag(this,'bagStatus','bagstop')">Is it recording?</button></div>${outBox('bagstop')}`;
     case 'x5': return `<div class="grid2"><span>X5 start time</span><span><input type="text" id="x5t" value="${esc(S.x5time)}" size="10" onchange="S.x5time=this.value;save()"> <button class="b" onclick="S.x5time=new Date().toLocaleTimeString('en-GB');save();render()">Now</button></span></div>`;
     case 'notes': return `<div class="grid2" style="margin-top:10px">
         <span>X5 start time</span><input type="text" id="nX5" value="${esc(S.x5time)}">
@@ -292,10 +303,20 @@ async function doCopy(b) { if (!S.session) return alert('Pick a session first.')
 async function doNotes(b) { if (!S.session) return alert('Pick a session first.'); await busy(b, 'Saving…', async () => {
   const r = await api('saveNotes', { session: S.session, fields: { 'Run': P().label, 'X5 start time': nX5.value, 'Pose count': nPoses.value, 'Map': nMap.value, 'Stops missed/skipped': nMissed.value, 'Anything odd': nOdd.value } });
   setOut('notes', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad', r.file || r.error); }); }
+async function doBag(b, action, box) {
+  if (action !== 'bagStatus' && action !== 'bagStop' && !S.session) return alert('Pick a session first.');
+  await busy(b, 'Talking to the robot… (up to 30 s)', async () => {
+    const r = await api(action, { session: S.session });
+    const first = (r.out || r.error || '').split('\n').find(l => l.trim()) || '';
+    const good = action === 'bagStatus' ? r.running : r.ok;
+    setOut(box, r.error ? r.error : first.startsWith('ssh:') ? 'Robot not reachable: is the laptop on the robot Wi-Fi?' : first, good ? 'ok' : 'bad', r.out || r.error);
+  });
+}
 function clearFromHere() {
   const list = steps(), later = list.slice(S.step).map(s => s.id);
   if (!confirm(`Untick step ${S.step + 1} and every later step (for a retake)? Files are not touched.`)) return;
-  for (const id of later) { delete S.checks[id]; delete S.outputs[id === 'copymap' ? 'copy' : id]; }
+  const boxes = { copymap: ['copy', 'bagcopy'], bagstart: ['bag'] };
+  for (const id of later) { delete S.checks[id]; for (const k of boxes[id] || [id]) delete S.outputs[k]; }
   if (later.includes('x5')) S.x5time = '';
   if (later.includes('logstop')) S.poseCount = '';
   if (later.includes('walk')) S.interruptions = [];
