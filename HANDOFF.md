@@ -104,6 +104,6 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   The 10 s bench test passed: start, stop and download, with sizes matching and a clean decode. Copies are in
   `Robot360_Data\tests\2026-12-07_x5_osc\`. These clips are .mp4 (two 3840x3840 HEVC streams), not .insv, and
   stitching them is not tested yet. Downloads take about 30 s per GB. The wizard has Start/Stop X5 buttons that hop
-  the laptop's Wi-Fi to the camera and back; that end-to-end hop is not yet tested, because the X5 Wi-Fi had turned
+  the laptop's Wi-Fi to the camera and back; the battery button was tested end to end at 16:09 (10 s round trip, robot reachable after); the first try failed while the X5 Wi-Fi had turned
   itself off. USB from the robot only shows mass storage and keeps dropping, so that route is paused. A robot-side
   controller needs an RTL8821CU USB Wi-Fi dongle on gos (neither gos nor nos has Wi-Fi).
