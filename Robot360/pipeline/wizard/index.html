@@ -144,7 +144,8 @@ const STEPS = [
     checks: ['Sync turn done (90° left and back)'], expect: 'Turn done, 5 s still.' },
   { id: 'bagstop', where: 'laptop', title: 'Stop on-board recording (robot)', kind: 'bagStop', only: ['l3', 'l2route', 'l3b'],
     what: 'Laptop back on the robot Wi-Fi (near the dog). Stops the recording on the robot cleanly and shows what it holds.',
-    expect: '<b>STOPPED</b>, a size of a few MB, and message counts for <code>/LIO_ODOM</code> and the other topics (not 0).' },
+    expect: '<b>STOPPED</b>, about 1 MB per minute, and <code>/ODOM</code> about 10 per second of the run (e.g. 6000 for 10 min), <code>/tf</code> and <code>/LOCATION_STATUS</code> not 0. ' +
+      '<code>/LIO_ODOM</code>, <code>/fibo_fusion_pose_</code> and <code>/local_path</code> were 0 in the standing test; that is fine.' },
   { id: 'mapstop', where: 'robot', title: 'Stop mapping (your SSH)', only: ['l2map'],
     what: 'In your SSH window. Run it again if it stutters; wait for the end message.',
     cmds: [{ label: 'stop mapping', cmd: () => 'sudo drmap stop_mapping' }], expect: 'The end message; the new map is now active.' },

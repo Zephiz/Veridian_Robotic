@@ -82,16 +82,19 @@ function walk(dir) {           // [count, bytes] of all files below dir
 // plus tf so odometry can be put in the map frame. No point clouds or images: the bag stays a few MB.
 const BAG_TOPICS = ['/LIO_ODOM', '/ODOM', '/fibo_fusion_pose_', '/LOCATION_STATUS', '/LOCATION_STATUS/MATCHING_ERROR', '/RELOC_STATUS',
   '/pose_in_apriltag_corrected', '/local_path', '/tf', '/tf_static'];
+// The recorder runs as root (sudo, same vendor password): as user "user" the topics are listed but no data arrives
+// (Fast DDS shared memory owned by root; tested 7 Dec: /ODOM 10 Hz as root, 0 messages as user).
 function bagScript(cmd, session = '') {
   const s = `B=~/robot360_bags; mkdir -p $B; source /opt/robot/scripts/setup_ros2.sh >/dev/null 2>&1
-alive() { [ -f $B/current.pid ] && kill -0 $(cat $B/current.pid) 2>/dev/null; }
+SU() { printf "'\\n" | sudo -S -p '' "$@"; }
+alive() { P=$(cat $B/current.pid 2>/dev/null); [ -n "$P" ] && [ -d /proc/$P ]; }
 info() { D=$(cat $B/current.dir 2>/dev/null); [ -n "$D" ] && echo "SIZE $(du -sh $D 2>/dev/null | cut -f1) $D"; }
 case ${JSON.stringify(cmd)} in
 start)
   if alive; then echo "ALREADY running: $(cat $B/current.dir)"; exit 1; fi
   D=$B/${session}; i=2; while [ -e $D ]; do D=$B/${session}_$i; i=$((i+1)); done
-  setsid nohup ros2 bag record -o $D ${BAG_TOPICS.join(' ')} > $D.log 2>&1 < /dev/null &
-  echo $! > $B/current.pid; echo $D > $B/current.dir
+  SU bash -c "source /opt/robot/scripts/setup_ros2.sh >/dev/null 2>&1; umask 022; setsid nohup ros2 bag record -o $D ${BAG_TOPICS.join(' ')} > $D.log 2>&1 < /dev/null & echo \\$!" > $B/current.pid
+  echo $D > $B/current.dir
   sleep 6
   if alive; then echo "STARTED $D (pid $(cat $B/current.pid))"; else echo "FAILED to start"; fi
   tail -n 15 $D.log ;;
@@ -99,11 +102,11 @@ status)
   if alive; then echo "RUNNING pid $(cat $B/current.pid)"; else echo "NOT RUNNING"; fi; info ;;
 stop)
   if ! alive; then echo "NOT RUNNING"; info; exit 1; fi
-  P=$(cat $B/current.pid); kill -INT $P
-  for i in $(seq 1 40); do kill -0 $P 2>/dev/null || break; sleep 0.5; done
-  if kill -0 $P 2>/dev/null; then echo "STILL RUNNING after 20 s"; exit 1; fi
+  P=$(cat $B/current.pid); SU kill -INT $P
+  for i in $(seq 1 40); do [ -d /proc/$P ] || break; sleep 0.5; done
+  if [ -d /proc/$P ]; then echo "STILL RUNNING after 20 s"; exit 1; fi
   D=$(cat $B/current.dir); rm -f $B/current.pid; echo "STOPPED $D"; info
-  timeout 30 ros2 bag info $D 2>&1 | head -n 40 ;;
+  SU bash -c "source /opt/robot/scripts/setup_ros2.sh >/dev/null 2>&1; timeout 30 ros2 bag info $D" 2>&1 | head -n 40 ;;
 last)
   D=$(cat $B/current.dir 2>/dev/null); if alive; then echo "STILL RECORDING $D"; exit 1; fi
   [ -d "$D" ] && echo "LAST $D $(find $D -type f | wc -l) $(find $D -type f -printf '%s\\n' | awk '{s+=$1} END {print s+0}')" ;;
