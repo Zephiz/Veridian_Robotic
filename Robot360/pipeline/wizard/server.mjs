@@ -773,7 +773,16 @@ const actions = {
     p.on('close', code => { proc.exit = code; proc.proc = null; proc.result = lastResult(dir); try { unlinkSync(join(dir, 'processing.json')); } catch { } });
     return { ok: true };
   },
-  async processStop() { if (proc.proc) proc.proc.kill(); return { ok: true }; },
+  // Stop ends the stitcher and ffmpeg under it too (taskkill /T), so nothing keeps writing; the next run clears its parts
+  // and the unfinished files of this session in process-session's temp folder are deleted once they have stopped
+  async processStop() {
+    if (!proc.proc) return { ok: true };
+    const sess = proc.session, parts = join(os.tmpdir(), 'robot360_part');
+    const clean = () => { try { for (const e of readdirSync(parts)) if (e.includes(sess)) rmSync(join(parts, e), { force: true }); } catch { } };
+    if (process.platform === 'win32') spawn('taskkill', ['/PID', String(proc.proc.pid), '/T', '/F'], { windowsHide: true }).on('close', () => setTimeout(clean, 1500));
+    else { proc.proc.kill(); setTimeout(clean, 1500); }
+    return { ok: true };
+  },
   async lastResult({ session }) { return { ok: true, result: lastResult(sessionDir(session)) }; },
   async openResult({ session, what }) {
     const dir = sessionDir(session), r = lastResult(dir), meta = readJson(join(dir, 'session.json')) || {};

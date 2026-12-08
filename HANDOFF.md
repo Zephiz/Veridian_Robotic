@@ -193,3 +193,8 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 - 2026-12-08 16:15 SDK lookup follows the laptop's data folder (Hafiz): Tools\Insta360_SDK in the same Sync_Workspace as its
   Robot360_Data comes first (e.g. G:\.shortcut-targets-by-id\<id>\Sync_Workspace), then My Drive, shared-folder shortcuts
   and Shared drives on every drive letter. Checked with a shortcut-style test folder: found there first.
+- 2026-12-08 16:10 A failed stitch leaves nothing (Hafiz: colleague's disk filled up mid-stitch). Stitches were already made in
+  the local temp folder and moved into export\ only after the decode check; now a failed or damaged one is deleted at once,
+  parts of a stopped run are cleared, Stop ends the stitcher (taskkill /T) and deletes the session's parts, and the stitch
+  first checks free space (2x the X5 file + 1 GB) with a disk-full Try this. Checked: sparse 2 TB fake file refused, stitcher
+  killed mid-way (9 MB part deleted), Stop from the wizard (stitcher gone, part deleted), normal stitch still OK.

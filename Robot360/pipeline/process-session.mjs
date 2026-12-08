@@ -4,7 +4,7 @@
 //   With no export in export\, the Insta360 MediaSDK stitches one (4K unless --stitch 8k; --stitch studio waits for Studio).
 //   Without a folder it lists the sessions in the data folder (see lib/paths.mjs) and asks which one.
 //   Slow steps are remembered in work\steps.json and skipped next time unless their inputs changed (or --redo).
-import { existsSync, readdirSync, statSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, renameSync, rmSync, statfsSync } from 'node:fs';
 import { join, dirname, basename, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline/promises';
@@ -45,6 +45,12 @@ const fmtT = s => s < 0 ? `-${fmtT(-s)}` : `${Math.floor(s / 60)}:${(s % 60).toF
 // halfway never leaves a broken video where a working one was, and Google Drive never uploads a half-written file.
 const PART_DIR = join(os.tmpdir(), 'robot360_part');
 const part = f => join(PART_DIR, `${createHash('sha1').update(f).digest('hex').slice(0, 10)}_${basename(f)}`);
+const dropParts = (...files) => { for (const f of files) rmSync(part(f), { force: true }); };   // a failed step leaves nothing
+// parts left by a run that was stopped (Stop, or the window closed): not written to for 30 min, so no run is using them
+function clearOldParts() {
+  try { for (const e of readdirSync(PART_DIR)) { const f = join(PART_DIR, e); if (Date.now() - statSync(f).mtimeMs > 30 * 60e3) { rmSync(f, { force: true }); log(`  removed a leftover part of a stopped run: ${e}`); } } } catch { }
+}
+const freeBytes = p => { try { const s = statfsSync(p); return s.bavail * s.bsize; } catch { return null; } };
 const commit = (...files) => {
   for (const f of files) {
     rmSync(f, { force: true });
@@ -179,11 +185,11 @@ async function main() {
       if (c.ok) { steps.mark(name, key, { decoded: true }); log(`  already done (${basename(vid)} decodes cleanly)`); return; }
       warn(`${basename(vid)} is damaged (${c.errors} decode errors, first: ${c.first}) - making it again`);
     }
-    mkdirSync(PART_DIR, { recursive: true });
-    await encode();
+    mkdirSync(PART_DIR, { recursive: true }); clearOldParts();
+    try { await encode(); } catch (e) { dropParts(...outs); const [h, ...r] = e.message.split('\n'); e.message = [h + ' (the unfinished file was deleted; nothing was saved)', ...r].join('\n'); throw e; }
     log(`  checking every frame of ${basename(vid)} decodes…`);
     const c = await decodeCheck(part(vid));
-    if (!c.ok) throw new Error(`The new ${basename(vid)} does not decode cleanly (${c.errors} errors, first: ${c.first}). Left for inspection: ${part(vid)}`);
+    if (!c.ok) { dropParts(...outs); throw new Error(`The new ${basename(vid)} does not decode cleanly (${c.errors} errors, first: ${c.first}); it was deleted, nothing was saved.`); }
     log(`  decode check: ${basename(vid)} decodes cleanly`);
     commit(...outs); steps.mark(name, key, { decoded: true });
   };
@@ -202,6 +208,12 @@ async function main() {
         if (!exe) log(`  The Insta360 MediaSDK is not on this PC (no ${EXE}; set INSTA360_MEDIASDK to its folder), so the export comes from Studio.`);
         else {
           mkdirSync(dirname(out), { recursive: true });
+          // room for it first: the stitched file is made on this laptop's disk (temp folder), then copied into the session
+          // (Google Drive keeps a copy on this disk too). Twice the X5 file is a safe estimate (4K: 0.56 GB for a 0.7 GB file).
+          mkdirSync(PART_DIR, { recursive: true }); clearOldParts();
+          const need = 2 * statSync(inp.insv).size + 1e9, free = freeBytes(PART_DIR);
+          if (!done('stitch', key, [out]) && free != null && free < need)
+            throw new Error(`Not enough free space to stitch: ${gb(free)} free on this laptop's disk (${PART_DIR.slice(0, 2)}), it needs about ${gb(need)} (twice the X5 file plus 1 GB). Nothing was written.`);
           await videoStep('stitch', key, [out], async () => {
             log(`  stitching ${basename(inp.insv)} at ${stitchWant.toUpperCase()} with ${exe}`);
             const r = await stitch(exe, inp.insv, part(out), stitchWant, { onProgress: f => progress('stitching', f) })
