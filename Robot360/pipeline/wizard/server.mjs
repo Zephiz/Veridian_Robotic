@@ -20,6 +20,7 @@ import { SESSIONS, DATA_ROOT, SITES, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES } f
 import { findStitcher } from '../lib/stitch.mjs';
 import net from 'node:net';
 import { withX5, wlanSsid, LOCK } from '../lib/x5wifi.mjs';
+import * as ble from '../lib/x5ble.mjs';
 import * as cams from '../lib/frontcam.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -88,17 +89,34 @@ async function connPass() {
 }
 setInterval(connPass, 5000); connPass();
 
-// Last X5 contact, for the top bar. The laptop only reaches the X5 by leaving the robot Wi-Fi for ~10 s, so this is the
-// result of the last X5 command (any button, Start/Stop all, Copy), not a live check. Every X5 hop goes through here.
-const X5S = { ok: null, at: null, battery: null, recording: null, err: null };
-async function withX5s(fn, opts) {
+// Last X5 contact, for the top bar: the result of the last X5 command (any button, Start/Stop all, Copy), not a live
+// check. Bluetooth first (lib/x5ble.mjs: no Wi-Fi hop, the laptop stays on the robot Wi-Fi); the Wi-Fi hop is the fallback
+// and the way files download. Every X5 hop goes through withX5s.
+const X5S = { ok: null, at: null, battery: null, recording: null, err: null, via: null };
+// X5 over Bluetooth: status | start | stop. Returns the helper's answer; not ok = the caller falls back to the Wi-Fi hop.
+async function bleX5(op) {
+  const r = await ble.op(op);
+  if (r.ok) {
+    Object.assign(X5S, { ok: true, at: Date.now(), err: null, via: 'Bluetooth' });
+    if (Number.isFinite(r.battery)) X5S.battery = r.battery / 100;
+    if (r.recording === false) X5S.recording = null; else if (r.recording && !X5S.recording) X5S.recording = Date.now();
+  }
+  return r;
+}
+const bleNote = r => r.unavailable ? `(Bluetooth not set up on this laptop: ${r.error})` : `Bluetooth: ${r.error}. Trying the X5 Wi-Fi instead.`;
+async function withX5s(fn, opts = {}) {
+  // the X5 hotspot switches itself off ~2 min after the last Bluetooth session: switch it on first and hold the link for
+  // the whole hop (a download takes minutes), then let it go
+  const b = await ble.wifiOn();
+  if (b.ok) await new Promise(r => setTimeout(r, 8000));      // the hotspot takes a few seconds to appear
   try {
     const r = await withX5(async (osc) => { const out = await fn(osc); try { const st = await osc.state(); if (Number.isFinite(st.state?.batteryLevel)) X5S.battery = st.state.batteryLevel; } catch { } return out; }, opts);
-    Object.assign(X5S, { ok: true, at: Date.now(), err: null }); return r;
+    Object.assign(X5S, { ok: true, at: Date.now(), err: null, via: 'Wi-Fi' }); if (b.ok) r.log.unshift(b.out); return r;
   } catch (e) {
     if (!/busy with another X5 command/.test(e.message)) Object.assign(X5S, { ok: false, at: Date.now(), err: e.message });
+    if (b.ok) e.message += ' (X5 Wi-Fi was switched on over Bluetooth first)';
     throw e;
-  }
+  } finally { if (b.ok) ble.hold(0); }
 }
 
 // Free space on the robot where a run is recorded (~/robot360_cams and ~/robot360_bags; the smaller of the two).
@@ -312,7 +330,7 @@ function exportCandidates(dir, stem) {
 // whole download (~30 s per GB, 7 Dec), so this runs only after everything from the robot is in.
 function x5WifiDownload(dir, name) {
   const dest = join(dir, 'x5'); mkdirSync(dest, { recursive: true });
-  const lrvName = name.replace(/^VID_/i, 'LRV_').replace(/_00_(\d+)\.mp4$/i, '_01_$1.lrv');
+  const lrvName = name.replace(/^VID_/i, 'LRV_').replace(/_00_(\d+)\.(mp4|insv)$/i, '_01_$1.lrv');
   job = { state: 'copying', what: 'x5', files: [name, lrvName], done: 0, total: 0, started: Date.now(), out: 'over the X5 Wi-Fi (the laptop is off the robot Wi-Fi until this ends)\n' };
   const j = job;
   withX5s(async (osc) => {
@@ -447,7 +465,13 @@ const actions = {
     // the bag folder (STARTED <dir>) and the camera parts <cam>_t<robot epoch>_pNN (from the status line)
     setRun(dir, { bagDir: (bag.out.match(/^STARTED (\S+)/m) || [])[1] || null, camsT: (c.out || '').match(/_t(\d{9,11})_p\d+\.mkv\.part/)?.[1] || null });
     if (bag.ok || c.ok) { CONN.recording = session; CONN.robotSsid = await wlanSsid() || CONN.robotSsid; }
-    if (x5) {
+    const b = x5 ? await bleX5('start') : null;
+    if (b?.ok) {
+      res.x5 = true; X5S.recording = Date.now(); setRun(dir, { x5Started: new Date().toISOString(), x5File: null });
+      ble.hold(4 * 3600);     // keep the link (and its keep-alive) while it lasts; it drops when the robot walks out of range
+      out.push(`X5: ${b.out}`);
+    } else if (x5) {
+      if (b) out.push(`X5: ${bleNote(b)}`);
       try {
         const r = await withX5s(async (o) => {
           await o.startVideo();
@@ -468,7 +492,12 @@ const actions = {
     // Stop only when the robot answers: stopping the X5 and then failing to reach the robot would leave the run half
     // stopped. Out of range nothing is lost, everything keeps recording.
     if (!await reach()) return { ok: false, unreachable: true, parts: {}, out: `Robot not reachable yet (${NOS}), laptop Wi-Fi: ${await wlanSsid() || 'not connected'}. Nothing was stopped: the robot and the X5 keep recording.\nWait until the top bar shows "robot connected", then press Stop all recording again.` };
-    if (x5) {
+    const b = x5 ? await bleX5('stop') : null;
+    if (b?.ok) {
+      res.x5 = true; X5S.recording = null; if (b.file) setRun(dir, { x5File: basename(b.file) });
+      ble.hold(0); out.push(`X5: ${b.out}`);
+    } else if (x5) {
+      if (b) out.push(`X5: ${bleNote(b)}`);
       try {
         const r = await withX5s(o => o.stopVideo());
         const res0 = r.out?.results || {}, file = [].concat(res0._localFileUrls || res0.fileUrls || res0.fileUrl || [])[0];
@@ -540,11 +569,13 @@ const actions = {
     return { ok: true, bagDir: r.bagDir || null, camsT: r.camsT || null, camsUtc: r.camsT ? new Date(Number(r.camsT) * 1000).toISOString() : null, x5Started: r.x5Started || null, x5File: r.x5File || null };
   },
   async runStatus() {
-    const [b, c] = await Promise.all([actions.bagStatus(), cams.status({ cams: 'front,rear' }).catch(e => ({ ok: false, running: {}, out: e.message }))]);
-    const running = { bag: !!b.running, front: !!c.running?.front, rear: !!c.running?.rear };
+    // the X5 too when Bluetooth reaches it (no Wi-Fi hop here: the robot stays reachable)
+    const [b, c, x] = await Promise.all([actions.bagStatus(), cams.status({ cams: 'front,rear' }).catch(e => ({ ok: false, running: {}, out: e.message })), bleX5('status')]);
+    const running = { bag: !!b.running, front: !!c.running?.front, rear: !!c.running?.rear, x5: x.ok ? x.recording : null };
+    const x5line = x.ok ? `X5: ${x.out}` : `X5: not reached over Bluetooth (${x.error}): look for its red light, or Check X5`;
     if (!b.ok && !c.ok && /^ssh:/m.test(`${b.out}\n${c.out}`)) return { ok: false, reachable: false, running, out: `Robot not reachable (no answer from ${cams.NOS}): is the laptop on the robot Wi-Fi?\n\n${b.out}\n${c.out || ''}` };
     const sp = await robotSpace();
-    return { ok: b.ok && c.ok, reachable: true, running, space: sp, out: `robot storage: ${sp.text}\npose recording: ${running.bag ? 'RUNNING' : 'not running'}\nfront camera: ${running.front ? 'RUNNING' : 'not running'}\nrear camera: ${running.rear ? 'RUNNING' : 'not running'}\n(X5: look at the camera, or use "X5 battery and card")\n\n${b.out}\n${c.out || ''}` };
+    return { ok: b.ok && c.ok, reachable: true, running, space: sp, out: `robot storage: ${sp.text}\npose recording: ${running.bag ? 'RUNNING' : 'not running'}\nfront camera: ${running.front ? 'RUNNING' : 'not running'}\nrear camera: ${running.rear ? 'RUNNING' : 'not running'}\n${x5line}\n\n${b.out}\n${c.out || ''}` };
   },
 
   // ---- on-board pose recording (runbook section 9, approved by Hafiz 7 Dec): ros2 bag record on the NOS, detached so a
@@ -652,6 +683,13 @@ const actions = {
   // X5 start / stop / status over the camera's Wi-Fi (laptop bench option; the laptop leaves the robot Wi-Fi for ~20 s).
   async x5({ op, session }) {
     const t0 = Date.now(), dir = session ? sessionDir(session) : null;
+    const b = ['status', 'start', 'stop'].includes(op) ? await bleX5(op) : { ok: false };
+    if (b.ok) {
+      if (op === 'start') { X5S.recording = Date.now(); if (dir) setRun(dir, { x5Started: new Date().toISOString(), x5File: null }); }
+      if (op === 'stop' && dir && b.file) setRun(dir, { x5File: basename(b.file) });
+      return { ok: true, out: `${b.out}${op === 'status' ? '\n(card space is only reported over the X5 Wi-Fi)' : ''}` };
+    }
+    const note = b.error ? bleNote(b) + '\n' : '';
     try {
       const r = await withX5s(async (osc) => {
         if (op === 'start') { await osc.startVideo(); X5S.recording = Date.now(); if (dir) setRun(dir, { x5Started: new Date().toISOString(), x5File: null }); return 'X5 recording started'; }
@@ -668,8 +706,8 @@ const actions = {
         const rec = cap ? (/idle/i.test(cap) ? 'X5 not recording' : `X5 recording (${cap})`) : X5S.recording ? `X5 started by the wizard at ${hm(X5S.recording)} (check its red light)` : 'X5 recording state not reported: look for its red light';
         return `${rec} · battery ${Math.round((st.state?.batteryLevel ?? 0) * 100)}% · card ${st.state?._cardState}${free} · ${i.model} firmware ${i.firmwareVersion}`;
       });
-      return { ok: true, ...r, out: `${r.out}\n${r.log.join('\n')}\n(${((Date.now() - t0) / 1000).toFixed(0)} s)` };
-    } catch (e) { return { ok: false, error: e.message + (e.log ? '\n' + e.log.join('\n') : '') }; }
+      return { ok: true, ...r, out: `${r.out}\n${note}${r.log.join('\n')}\n(${((Date.now() - t0) / 1000).toFixed(0)} s)` };
+    } catch (e) { return { ok: false, error: e.message + '\n' + note + (e.log ? e.log.join('\n') : '') }; }
   },
   // the data folder for this laptop (used from the next time the wizard is opened)
   async setDataRoot({ path }) {

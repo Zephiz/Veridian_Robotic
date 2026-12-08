@@ -146,7 +146,7 @@ const STEPS = [
     what: 'The wizard fills the session by itself while this page is open (it looks every 5 s). It only copies; originals stay where they are.<ul>' +
       '<li><b>Map and on-board recording</b>: copied from the robot while the laptop is still on the robot Wi-Fi.</li>' +
       '<li><b>Robot front and rear cameras</b>: copied from the robot at the same time, checked, then deleted on the robot.</li>' +
-      '<li><b>X5</b>: downloaded over the X5 Wi-Fi after the robot files (about 30 s per GB; the laptop leaves the robot Wi-Fi meanwhile). Or put the X5 card in a card reader and it is copied from there. The card is never wiped.</li></ul>' +
+      '<li><b>X5</b>: downloaded over the X5 Wi-Fi after the robot files (about 30 s per GB; the laptop switches the X5 Wi-Fi on over Bluetooth, then leaves the robot Wi-Fi meanwhile). Or put the X5 card in a card reader and it is copied from there. The card is never wiped.</li></ul>' +
       'Then put the laptop on a Wi-Fi with internet so Google Drive uploads the session.',
     expect: 'Map, on-board recording, X5, front and rear camera all ✓.' },
   { id: 'stitch', where: 'gaming', title: 'Stitch the 360 video (automatic)', kind: 'stitch',
@@ -225,7 +225,7 @@ function header() {
     const [t, cls] = !X.at ? ['X5 not checked yet', 'pill'] : X.ok === false ? [`X5 not reached ${ago(X.at)}`, 'pill bad']
       : X.recording ? [`X5 recording since ${hm(X.recording)}${bat}`, 'pill on'] : [`X5 connected ${ago(X.at)}${bat}`, 'pill on'];
     xp.textContent = t; xp.className = cls;
-    xp.title = `Click to check the X5 now. The laptop reaches the X5 only by leaving the robot Wi-Fi (up to a minute), so this shows the last X5 contact, not a live link.${X.err ? '\nLast error: ' + X.err : ''}`;
+    xp.title = `Click to check the X5 now (Bluetooth, a few seconds; its Wi-Fi if Bluetooth fails, up to a minute). This shows the last X5 contact${X.via ? ` (over ${X.via})` : ''}, not a live link.${X.err ? '\nLast error: ' + X.err : ''}`;
   }
   const cw = document.getElementById('connWait');
   if (cw) { const up = !!(C && C.robot); cw.style.display = up || !S.rec ? 'none' : ''; }
@@ -334,7 +334,7 @@ function body(s) {
     }
     case 'staged': return `${noSess}<div class="row"><button class="b" onclick="openF('staged')">Open staged_changes.txt</button></div>`;
     case 'run': return `${noSess}<div class="label">1. Check</div><div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button><button class="b primary" onclick="doX5(this,'status','x5ready')">Check X5</button></div>${outBox('ready')}${outBox('x5ready')}
-        <div class="note">Check robot reads its position, localisation and map (read-only, about 15 s). Check X5 leaves the robot Wi-Fi for up to a minute (battery, card, free space) and comes back by itself. If it can't find the X5, switch its Wi-Fi on (swipe down, Settings, Wi-Fi).</div>
+        <div class="note">Check robot reads its position, localisation and map (read-only, about 15 s). Check X5 asks the X5 over Bluetooth (a few seconds, the laptop stays on the robot Wi-Fi; close the Insta360 phone app first, the X5 takes one Bluetooth client). If Bluetooth can't reach it, it leaves the robot Wi-Fi for up to a minute instead and comes back by itself. If neither finds the X5, wake it and switch its Wi-Fi on (swipe down, Settings, Wi-Fi).</div>
         <div class="label">2. Record</div>${tickHtml(s, 0)}
         <div>Press <b>Start all recording</b>: one press starts the robot's path recording, its front and rear cameras and the X5. Then start the saved route on the controller. The robot walks it by itself; keep people out of the X5's view at the stops. When it is back at the start, press <b>Stop all recording</b>.</div>
         <div class="row"><button class="b primary" onclick="doRun(this,'runStart','run')">Start all recording</button><button class="b stop" onclick="doRun(this,'runStop','run')">Stop all recording</button><button class="b" onclick="doRun(this,'runStatus','run')">Is it recording?</button></div>
@@ -450,7 +450,7 @@ async function doBag(b, action, box) {
     setOut(box, r.error ? r.error : first.startsWith('ssh:') ? 'Robot not reachable: is the laptop on the robot Wi-Fi?' : first, good ? 'ok' : 'bad', r.out || r.error);
   });
 }
-// One button for everything: pose recording + robot front/rear cameras + X5 (the X5 part hops the laptop Wi-Fi).
+// One button for everything: pose recording + robot front/rear cameras + X5 (the X5 part over Bluetooth, or a Wi-Fi hop if that fails).
 async function doRun(b, action, box) {
   if (!S.session) return alert('Pick the session first.');
   if (action === 'runStart') {
@@ -465,21 +465,21 @@ async function doRun(b, action, box) {
     if (X && Number.isFinite(X.battery) && X.battery < 0.25) warn.push(`The X5 battery is at ${Math.round(X.battery * 100)}%.`);
     if (warn.length && !confirm('Before starting:\n• ' + warn.join('\n• ') + '\n\nStart all recording anyway?')) return;
   }
-  await busy(b, action === 'runStatus' ? 'Asking the robot… (about 10 s)' : 'Talking to the robot and the X5… (up to a minute)', async () => {
+  await busy(b, action === 'runStatus' ? 'Asking the robot and the X5… (about 15 s)' : 'Talking to the robot and the X5… (up to a minute)', async () => {
     const r = await api(action, { session: S.session });
     let head;
     if (r.error) head = r.error;
     else if (r.lowSpace) head = 'Not enough space on the robot: nothing started (details below)';
     else if (r.unreachable) head = action === 'runStop' ? 'Robot not reachable yet: nothing stopped, everything is still recording' : 'Robot not reachable: nothing started. Join the robot Wi-Fi first';
     else if (action === 'runStatus' && r.reachable === false) head = 'Robot not reachable: is the laptop on the robot Wi-Fi?';
-    else if (action === 'runStatus') { const g = r.running || {}; head = `path ${g.bag ? 'recording' : 'off'} · front ${g.front ? 'recording' : 'off'} · rear ${g.rear ? 'recording' : 'off'}${r.space?.freeMB != null ? ` · robot ${r.space.text}` : ''}`; }
+    else if (action === 'runStatus') { const g = r.running || {}; head = `path ${g.bag ? 'recording' : 'off'} · front ${g.front ? 'recording' : 'off'} · rear ${g.rear ? 'recording' : 'off'} · X5 ${g.x5 ? 'recording' : g.x5 === false ? 'off' : 'not reached'}${r.space?.freeMB != null ? ` · robot ${r.space.text}` : ''}`; }
     else { const p = r.parts || {}, n = { bag: 'path', cams: 'robot cameras', x5: 'X5' }, bad = Object.keys(p).filter(k => !p[k]).map(k => n[k]);
       head = r.ok ? (action === 'runStart' ? 'All recording' : 'All stopped')
         : action === 'runStart' && p.bag && p.cams && p.x5 === false ? 'The robot is recording, but the X5 did NOT start: press its record button, or Start on the X5 row below'
         : `Failed: ${bad.join(', ')} (details below; use "One part at a time")`; }
     if (action === 'runStart' && r.parts?.bag) { S.rec = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); if (S.mapName && P().site && P().floor) S.floorMaps[`${P().site}/${P().floor}`] = S.mapName; }
     if (action === 'runStop' && r.parts?.bag) S.rec = null;
-    const good = action === 'runStatus' ? !!(r.running && r.running.bag && r.running.front && r.running.rear) : r.ok;
+    const good = action === 'runStatus' ? !!(r.running && r.running.bag && r.running.front && r.running.rear && r.running.x5 !== false) : r.ok;
     setOut(box, head, good ? 'ok' : 'bad', r.out || r.error);
   });
 }
@@ -488,13 +488,13 @@ function partsHtml(only) {
   const rows = [
     ['bag', 'Robot path recording', "doBag(this,'bagStart','bag')", "doBag(this,'bagStop','bag')", "doBag(this,'bagStatus','bag')"],
     ['cams', 'Robot front and rear cameras', "doCams(this,'camsStart','cams')", "doCams(this,'camsStop','cams')", "doCams(this,'camsStatus','cams')"],
-    ['x5start', 'X5 (over its Wi-Fi, up to a minute)', "doX5(this,'start')", "doX5(this,'stop')", "doX5(this,'status')"],
+    ['x5start', 'X5 (Bluetooth; its Wi-Fi if that fails)', "doX5(this,'start')", "doX5(this,'stop')", "doX5(this,'status')"],
   ].filter(r => !only || only.some(k => r[0].startsWith(k)));
   const table = `<table class="parts">${rows.map(([, name, a, b, c]) => `<tr><td>${name}</td><td><button class="b" onclick="${a}">Start</button></td><td><button class="b stop" onclick="${b}">Stop</button></td><td><button class="b" onclick="${c}">Is it recording?</button></td></tr>`).join('')}</table>${rows.map(r => outBox(r[0])).join('')}`;
   return only ? table : `<details ${S.partsOpen ? 'open' : ''} ontoggle="S.partsOpen = this.open; save()"><summary class="note">One part at a time (if a part failed)</summary>${table}</details>`;
 }
 async function x5PillCheck(el) {
-  if (el.dataset.busy) return; el.dataset.busy = '1'; el.textContent = 'Checking the X5… (up to a minute)'; el.className = 'pill';
+  if (el.dataset.busy) return; el.dataset.busy = '1'; el.textContent = 'Checking the X5…'; el.className = 'pill';
   try { await api('x5', { op: 'status', session: S.session }); } finally { delete el.dataset.busy; await refresh(); }
 }
 async function doCams(b, action, box) {
@@ -507,7 +507,7 @@ async function doCams(b, action, box) {
   });
 }
 async function doX5(b, op, box = 'x5start') {
-  await busy(b, 'Talking to the X5… (about 20 s)', async () => {
+  await busy(b, 'Talking to the X5… (seconds over Bluetooth, up to a minute over its Wi-Fi)', async () => {
     const r = await api('x5', { op, session: S.session });
     setOut(box, r.ok ? (r.out || '').split('\n')[0] : r.error, r.ok ? 'ok' : 'bad', r.out || r.error);
   });
