@@ -255,3 +255,11 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   (PC off): new `test/measure-synthetic.mjs` renders a room with known sizes + its cloud; `measure-browser.mjs` 31/31
   (12.000 / 6.000 / 0.900 / 2.594 m against 12 / 6 / 0.9 / 2.6), `measure-drag-check.mjs` 37/37, `viewer-shot.mjs`
   8/8 and `compare-browser.mjs` 22/22 on synthetic data. `measure-check.cjs` (run 003) not run: run it on the PC.
+- 8 Dec 2026 (cloud): BIM compare checked after this week's viewer changes (camera height, info box, 360 | Cloud rail,
+  compare, phones, ruler). Worked: BIM button in the rail, split 0.000 px between panes, overlay, cloud overlay, align.
+  Fixed: on phones the BIM bar ran off the screen (portrait) and over the rail (landscape); portrait split is now photo
+  on top, model below; on a 1024 px tablet the bar ran under the floor plan; the ruler's bar covered the BIM bar and
+  both measuring tools could be on at once (now one stops the other). `bim-run003.mjs` 7/7, `bim-browser.mjs` 19/19
+  (5 new checks: rail, ruler, phone portrait/landscape, tablet; 4 of them fail on main), `viewer-shot.mjs` 10/10,
+  `viewer-browser.mjs` 36/38 (the 2 stand-in-video misses, same on main). `test:quick` not run: the Drive fixture copy
+  here has no .insv trailer. Stand-in models only (JKR IFC still open).

@@ -39,6 +39,7 @@ data\ and media\ are written for that run).
                  model's walls on the plan and over the point cloud. Align... = place the model on the robot map with
                  2-3 matching corners, saved per floor. Model: data\bim (robot360 bim import, see docs/design/BIM_COMPARE_PLAN.md);
                  serve.mjs finds the floor's model in Robot360_Data\sites\<site>\bim\<floor> from session.json.
+                 Phone portrait: photo on top, model below. The ruler (D) and the design Measure are never on together.
   index.html     plan zoom (wheel, pinch, ＋ −), pan (drag), ⤢ enlarge; tablets: one finger turns, two fingers zoom.
   layout.js/css  screen layout: icon rail on the left (follow/ahead/cloud, note, notes list, share, display,
                  full screen, help), mini plan top-right, run pill bottom-left (date, time into the run; ‹ › step

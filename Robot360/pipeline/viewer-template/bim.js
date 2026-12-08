@@ -375,8 +375,10 @@ function bannerText() {
   banner.classList.toggle('hidden', !measuring);
   if (measuring) banner.textContent = measuring.a ? 'Design: click the second point on the model · Esc: stop' : 'Measure the design: click the first point on the model (corners snap) · Esc: stop';
 }
-function startMeasure() { if (view.mode !== 'split') setMode('split'); measuring = { a: null }; hover = null; bMeasure.classList.add('on'); pv.pause(); bannerText(); }
+function startMeasure() { const R = window.__measure; if (R && R.mode) R.stop(); if (view.mode !== 'split') setMode('split'); measuring = { a: null }; hover = null; bMeasure.classList.add('on'); pv.pause(); bannerText(); }
 function stopMeasure() { measuring = null; hover = null; bMeasure.classList.remove('on'); bannerText(); V.draw(); }
+// one measuring tool at a time: starting the ruler (measure.js, D) stops the design Measure, and the other way round
+new MutationObserver(() => { if (measuring && document.body.classList.contains('measuring')) stopMeasure(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 function measureClick(h) {
   if (!h) { toast('Click on the model itself'); return; }
   if (!measuring.a) { measuring.a = h.p; bannerText(); V.draw(); return; }

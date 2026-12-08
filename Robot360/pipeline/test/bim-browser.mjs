@@ -136,6 +136,36 @@ await ev(() => window.__viewer.enlargeMap(true)); await page.waitForTimeout(300)
 await shot('8_plan_with_model');
 await ev(() => window.__viewer.enlargeMap(false));
 
+// ---- 9. with this week's viewer (8 Dec): the BIM button in the mode rail; the ruler (D) and the design Measure
+// never on together, and the ruler's bar does not cover the BIM bar
+check('BIM button sits in the left rail', await ev(() => !!document.querySelector('#lyRail #bimBtn')));
+await page.click('.bim-bar >> text=Measure'); await page.waitForTimeout(200);
+await page.keyboard.press('d'); await page.waitForTimeout(300);
+const both = await ev(() => { const r = s => document.querySelector(s).getBoundingClientRect(), a = r('#msBar'), b = r('.bim-bar');
+  return { ruler: !!window.__measure.mode, design: document.querySelector('.bim-bar button.on:not(.seg button)') !== null, apart: a.bottom <= b.top || b.bottom <= a.top || a.right <= b.left || b.right <= a.left }; });
+await ev(() => window.__bim.startMeasure()); await page.waitForTimeout(200);
+const back = await ev(() => !window.__measure.mode);
+check('ruler and design Measure: one at a time', both.ruler && !both.design && back && both.apart, `D stops design Measure, Measure stops the ruler; bars ${both.apart ? 'apart' : 'OVERLAP'}`);
+await ev(() => window.__bim.stopMeasure());
+
+// ---- 10. phones and tablets (mobile.js): portrait stacks the photo above the model; the BIM bar stays on screen,
+// clear of the rail, the floor plan and the lock
+const box = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, sel);
+const hit = (a, b) => !!(a && b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]);
+for (const [name, vp] of [['phone portrait', { width: 390, height: 664 }], ['phone landscape', { width: 750, height: 342 }], ['tablet', { width: 1024, height: 768 }]]) {
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: true, isMobile: true }), pg = await ctx.newPage();
+  pg.on('pageerror', e => errors.push(`${name}: ${e.message}`));
+  await pg.goto(BASE); await pg.waitForFunction(() => window.__bim && window.__bim.ready && window.__viewer.pv.readyState >= 2, null, { timeout: 30000 });
+  await pg.evaluate(() => { window.__viewer.pv.pause(); window.__viewer.seekTime(30); }); await pg.waitForTimeout(600);
+  await pg.evaluate(() => window.__bim.setMode('split')); await pg.waitForTimeout(500);
+  const pano = await box(pg, '#pano'), model = await box(pg, '#bimCv'), bar = await box(pg, '.bim-bar'), rail = await box(pg, '#lyRail'), plan = await box(pg, '#mapPanel'), lock = await box(pg, '.bim-lock');
+  const stacked = name === 'phone portrait', layoutOk = stacked ? pano[3] === model[1] && model[2] - model[0] === vp.width : pano[2] === model[0] && Math.abs(pano[2] - vp.width / 2) < 1;
+  const barOk = bar && bar[0] >= 0 && bar[2] <= vp.width && !hit(bar, rail) && !hit(bar, plan) && !hit(bar, lock);
+  check(`${name}: ${stacked ? 'photo above model' : 'side by side'}, bar fits`, layoutOk && barOk, `${stacked ? `photo 0-${pano[3]}, model ${model[1]}-${model[3]} px` : `${pano[2]} + ${model[2] - model[0]} px`}; bar ${bar ? bar.map(Math.round).join(',') : 'missing'}`);
+  if (SHOTS) await pg.screenshot({ path: join(SHOTS, `9_${name.replace(' ', '_')}.png`) });
+  await ctx.close();
+}
+
 check('no errors in the page', !errors.length, errors.slice(0, 3).join(' | '));
 await browser.close();
 const ok = results.filter(Boolean).length;
