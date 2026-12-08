@@ -163,7 +163,11 @@ const STEPS = [
     checks: ['Studio only: do NOT trim the start (trimming the end is fine)', 'Studio only: FlowState ON · Direction Lock on or off · Tilt Recovery / Jitter restoration OFF', 'Studio only: 360 Video, 4K 3840 x 1920 or larger, frame rate "match source"'],
     expect: 'A green <b>Stitched and checked</b> with the file, 3840 x 1920, its length and size, and a sensible 360 picture below. Then Process.' },
   { id: 'process', where: 'gaming', title: 'Process and view', kind: 'process',
-    what: 'On the processing laptop (any laptop or PC with this code, ffmpeg and Google Drive): <code>git pull</code> in the Veridian_Robotic folder, open this wizard there (<code>Robot360\\Capture Wizard.cmd</code>), pick the session, press <b>Check files</b> and <b>Check this laptop</b>, then <b>Process</b> (15-25 min; it can run unattended). When it is done, open the viewer from here.',
+    what: '<b>What Process does:</b> it lines the stitched 360 video up with the robot\'s path (from the robot\'s turns, so the clocks don\'t matter), ' +
+      'then lines up the front and rear camera videos, works out where the camera sits on the robot by matching the video to the lidar map, ' +
+      'makes the stills and previews, packs the point cloud (and the LAS file), and builds the 360 viewer and the QA report in the session folder. ' +
+      'It stitches the 360 video first if the Stitch step was skipped. Each stage and how the video lined up show below while it runs.<br><br>' +
+      'On the processing laptop (any laptop or PC with this code, ffmpeg and Google Drive): open this wizard (<code>Capture Wizard.cmd</code> in the Veridian_Robotic folder; <b>Update &amp; restart</b> at the top gets the latest code), pick the session, press <b>Check files</b> and <b>Check this laptop</b>, then <b>Process</b> (15-25 min; it can run unattended). When it is done, open the viewer from here.',
     expect: 'A verdict: <b>ok</b> (green), <b>warn</b> (yellow: read the yellow rows) or <b>fail</b> (red: redo what it names). Then the walkthrough with floor plan, stops, cameras, point cloud and measuring. To share: <b>Viewer folder</b> (the other person double-clicks <code>Open 360 Viewer.cmd</code>).' },
 ];
 const val = v => typeof v === 'function' ? v() : v;
@@ -259,7 +263,7 @@ function liveUpdate() {
   else if (pb) {
     const mine = Pr && Pr.session === S.session, R = mine ? Pr.result : null;
     setBox(pb, !mine ? '<div class="note">Not processed in this window yet.</div>'
-      : `<div class="live${Pr.running ? ' spin' : ''}">${Pr.running ? `Processing… ${Math.floor(Pr.secs / 60)} min ${Pr.secs % 60} s` : R ? `Finished: verdict <span class="${R.verdict === 'ok' ? 'yes' : R.verdict === 'warn' ? '' : 'no'}">${esc(R.verdict)}</span>` : `Stopped (exit ${Pr.exit})`}</div>${!Pr.running && (R ? !['ok', 'warn'].includes(R.verdict) : Pr.exit) ? fixHtml(Pr.tail, 'process') : ''}`,
+      : `<div class="live${Pr.running ? ' spin' : ''}">${Pr.running ? `Processing… ${Math.floor(Pr.secs / 60)} min ${Pr.secs % 60} s` : R ? `Finished: verdict <span class="${R.verdict === 'ok' ? 'yes' : R.verdict === 'warn' ? '' : 'no'}">${esc(R.verdict)}</span>` : `Stopped (exit ${Pr.exit})`}</div>${stagesHtml(Pr.tail, Pr.running)}${!Pr.running && R && R.sync ? syncHtml(R) : ''}${!Pr.running && (R ? !['ok', 'warn'].includes(R.verdict) : Pr.exit) ? fixHtml(Pr.tail, 'process') : ''}`,
       mine ? Pr.tail : '');
     if (pb.dataset.running === 'true' && !Pr?.running) render();
     pb.dataset.running = String(!!(Pr && Pr.running));
@@ -273,6 +277,43 @@ function liveUpdate() {
   }
   const jb = document.getElementById('jobBox'); if (jb) jb.innerHTML = jobHtml(ST.job);
   const sl = document.getElementById('sessList'); if (sl && sl.dataset.n !== JSON.stringify((ST.sessions || []).map(s => s.name))) renderSessions();
+}
+// Process, stage by stage, from its log ([3/11] Syncing the X5 to the robot …): done, running (with %), and the line that
+// says what came out of each stage. The whole log stays below it.
+const STAGE_RESULT = { 1: /X5 original/, 11: /^Done in/, 3: /robot_t = x5_t/, 4: /x \d+, [\d.]+ fps/, 6: /sound|picture motion/, 7: /front_t =|cam_t =|front-camera video/, 10: /camera|height|fit/i };
+// the stages still to come, named as process-session.mjs names them
+const STAGE_NAMES = ['Finding the recordings', 'Reading the robot map', 'Syncing the X5 to the robot (gyro vs. robot turns)', 'Getting the stitched 360 export',
+  'Making the 4K playback copy', 'Checking the export starts at the first recorded frame', 'Syncing the front camera', 'Tracking which way the robot faces in every frame',
+  'Building the robot track', 'Fitting the camera position to the lidar map', 'Writing the viewer and the QA report'];
+function stagesHtml(tail, running) {
+  const lines = String(tail || '').split('\n'), st = [];
+  lines.forEach((l, i) => { const m = /^\[(\d+)\/(\d+)\] (.+)$/.exec(l.trim()); if (m) st.push({ n: +m[1], of: +m[2], title: m[3], from: i }); });
+  if (!st.length) return '';
+  const of = st[0].of, rows = [];
+  for (let n = 1; n <= of; n++) {
+    const s = st.find(x => x.n === n), next = st.find(x => x.n === n + 1);
+    if (!s) { rows.push(`<tr><td class="mk opt">○</td><td class="note" colspan="2">${esc(STAGE_NAMES[n - 1] || 'step ' + n)}</td></tr>`); continue; }
+    const body = lines.slice(s.from + 1, next ? next.from : lines.length).map(l => l.trim()).filter(Boolean);
+    const cur = !next && running, failed = !next && !running && body.some(l => /^ERROR:/.test(l));
+    const pct = cur ? (/^(.+?) (\d+)%$/.exec(body.at(-1) || '') || null) : null;
+    const res = (STAGE_RESULT[n] && [...body].reverse().find(l => STAGE_RESULT[n].test(l) && !/%$/.test(l))) || [...body].reverse().find(l => !/\d+%$/.test(l) && !/^ERROR:/.test(l)) || '';
+    rows.push(`<tr><td class="mk ${failed ? 'no' : cur ? '' : 'yes'}">${failed ? '✗' : cur ? '<span class="spin"></span>' : '✓'}</td><td><b>${esc(s.title)}</b></td>` +
+      `<td class="note">${cur && pct ? esc(pct[1]) + ' ' + pct[2] + '%' : esc(res.replace(/[A-Z]:\\.*\\/, '').slice(0, 160))}</td></tr>`);
+  }
+  return '<table class="st">' + rows.join('') + '</table>';
+}
+// after a finished Process: how everything lines up, which stitched video it used, where the viewer is
+function syncHtml(R) {
+  const s = R.sync || {}, sec = v => `${v >= 0 ? '+' : '−'} ${Math.abs(v).toFixed(3)} s`, name = p => String(p || '').split(/[\\/]/).pop();
+  const rows = [
+    ['360 video and robot path', s.x5_minus_robot_s != null ? `in sync: video time = robot time ${sec(s.x5_minus_robot_s)} (found from the robot's turns)` : 'not reported'],
+    ['Stitched video and X5 original', s.export_frame_offset ? `starts ${Math.abs(s.export_frame_offset)} frame(s) ${s.export_frame_offset > 0 ? 'later' : 'earlier'}, allowed for` : 'same first frame'],
+    ['Front camera', s.front_minus_export_s != null ? `in sync: ${sec(s.front_minus_export_s)} against the 360 video` : 'no front camera'],
+    ['Rear camera', s.rear_minus_export_s != null ? `in sync: ${sec(s.rear_minus_export_s)} against the 360 video` : 'no rear camera'],
+    ['Stitched video used', R.export ? `${name(R.export)}${R.stitched_by ? ' (' + R.stitched_by + ')' : ''}` : '–'],
+    ['Viewer', R.viewer ? name(R.viewer.replace(/[\\/][^\\/]+$/, '')) + ' folder: ' + R.viewer : '–'],
+  ];
+  return '<div class="label">How it lines up</div><table class="st">' + rows.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td class="note">${esc(b)}</td></tr>`).join('') + '</table>';
 }
 function statusTable(r) {
   return `<table class="st">` + r.rows.map(x =>

@@ -202,3 +202,6 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   wizard's top bar: git pull, the server starts again in the same window (exit code 75, the launcher loops), the page reloads
   and says what was updated. Refused while recording, collecting, stitching or processing. A wizard started by an older
   launcher comes back in a new window. Checked: restart in place (new server, same window), refused during a stitch, old-launcher case.
+- 2026-12-08 16:35 Process step says in plain words what Process does (Hafiz), shows its 11 stages live (done, running with %,
+  to come, and what came out of each), and after it finishes how everything lined up (360 video vs. robot path, export
+  first frame, front/rear camera offsets), which stitched video it used and where the viewer is. Checked with the 7 Dec log.

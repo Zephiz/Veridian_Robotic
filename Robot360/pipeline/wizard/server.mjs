@@ -286,7 +286,8 @@ function lastResult(dir) {      // written by process-session at the end: verdic
   const f = join(dir, 'work', 'last_result.txt'); if (!existsSync(f)) return null;
   const [verdict, report, viewer] = readFileSync(f, 'utf8').split(/\r?\n/);
   const meta = readJson(join(dir, 'session.json')) || {};
-  return { verdict, report, viewer, at: (meta.processed || {}).at || null, path_source: (meta.processed || {}).path_source || null };
+  const P = meta.processed || {};
+  return { verdict, report, viewer, at: P.at || null, path_source: P.path_source || null, sync: P.sync || null, stitched_by: P.stitched_by || null, export: (P.inputs || {}).export || null };
 }
 const procView = () => {
   if (!proc.session) return null;
