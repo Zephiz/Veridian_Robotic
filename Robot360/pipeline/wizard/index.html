@@ -160,8 +160,7 @@ const STEPS = [
     expect: 'Map, on-board recording, X5, front and rear camera all ✓.' },
   { id: 'stitch', where: 'gaming', title: 'Stitch the 360 video', kind: 'stitch',
     what: () => 'Press <b>Stitch the 360 video</b>: the Insta360 MediaSDK stitches the X5 video at 4K into <code>export\\</code> (about as long as the run), then every frame is checked. The page shows how far it is and the result. ' +
-      `The SDK comes from the shared Drive copy in <code>Sync_Workspace\\Tools\\Insta360_SDK</code> and is unpacked once per laptop by itself. Only on a laptop without Google Drive: in Insta360 Studio open the <code>VID_…_00_…</code> in <code>My Drive\\Sync_Workspace\\Robot360_Data\\sessions\\${esc(S.session || '<session>')}\\x5</code> and export with Studio's <b>default name and folder</b>; the wizard finds it and puts it in <code>export\\</code>.`,
-    checks: ['Studio only: do NOT trim the start (trimming the end is fine)', 'Studio only: FlowState ON · Direction Lock on or off · Tilt Recovery / Jitter restoration OFF', 'Studio only: 360 Video, 4K 3840 x 1920 or larger, frame rate "match source"'],
+      `The SDK comes from the shared Drive copy in <code>Sync_Workspace\\Tools\\Insta360_SDK</code> and is unpacked once per laptop by itself.`,
     expect: 'A green <b>Stitched and checked</b> with the file, 3840 x 1920, its length and size, and a sensible 360 picture below. Then Process.' },
   { id: 'process', where: 'gaming', title: 'Process and view', kind: 'process',
     what: '<b>What Process does:</b> it lines the stitched 360 video up with the robot\'s path (from the robot\'s turns, so the clocks don\'t matter), ' +
@@ -550,8 +549,7 @@ async function doProcess(b, redo) {
   if (!r.ok && !r.otherHost) alert(r.error + fixText(r.error, 'alert')); await refresh(); render();
 }
 async function openRes(what) { if (!S.session) return alert('Pick the session first.'); const r = await api('openResult', { session: S.session, what }); if (!r.ok) alert(r.error + fixText(r.error, 'alert')); }
-async function doExport(b) { if (!S.session) return alert('Pick the session first.'); await busy(b, 'Looking for it and checking… (up to a minute)', async () => {
-  await api('collect', { session: S.session, robot: false, parts: ['export'] });
+async function doExport(b) { if (!S.session) return alert('Pick the session first.'); await busy(b, 'Checking… (up to a minute)', async () => {
   const r = await api('checkExport', { session: S.session }); EXPORT_FRAME = r.frame || null;
   setOut('export', r.error || (r.ok ? 'Export OK' : 'Export not found or not OK yet'), r.ok ? 'ok' : 'bad', r.out || r.error); }); }
 async function doBag(b, action, box) {

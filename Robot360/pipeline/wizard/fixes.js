@@ -72,8 +72,7 @@ const FIXES = [
   { g: 'sdk', boxes: ['stitch'], test: /Insta360 SDK \(MediaSDKTest\.exe\) was not found|INSTA360_MEDIASDK is set to/i,
     try: 'The stitcher comes from the shared Google Drive folder. On this laptop: <b>1.</b> Google Drive for desktop is running and signed in (Drive icon in the taskbar), and it has finished syncing. ' +
       '<b>2.</b> <code>My Drive\\Sync_Workspace\\Tools\\Insta360_SDK</code> exists. If Sync_Workspace is missing from My Drive, add it: drive.google.com, Shared with me, right-click Sync_Workspace, Organize, Add shortcut, My Drive. ' +
-      '<b>3.</b> That folder holds the unzipped SDK or its <code>MediaSDK-…-win64.zip</code> (the wizard unzips that one by itself). Then press <b>Stitch the 360 video</b> again. ' +
-      'No Google Drive on this laptop: export it in Insta360 Studio as this step says.',
+      '<b>3.</b> That folder holds the unzipped SDK or its <code>MediaSDK-…-win64.zip</code> (the wizard unzips that one by itself). Then press <b>Stitch the 360 video</b> again. ',
     fix: ['Stitch again', 'doStitch(this)'] },
   { g: 'sdk', boxes: ['stitch'], test: /Could not unzip|unzipped, but it holds no|has no MediaSDK-/i,
     try: 'The SDK zip on Google Drive could not be unpacked: usually Drive has not finished downloading it. Wait until the Drive icon shows it is up to date, then stitch again. If it keeps failing, the zip on Drive is damaged: put a fresh copy there.',
@@ -136,7 +135,7 @@ const FIXES = [
   { g: 'disk', test: /ENOSPC|no space left/i,
     try: 'This laptop\'s disk is full. Free about 20 GB (empty the recycle bin, move old exports off), then press Process again.' },
   { g: 'export', test: /Export not found|export: not found/i,
-    try: 'Stitch the 360 video first (the Stitch step; Insta360 Studio\'s default folder is fine), then press it again.',
+    try: 'Stitch the 360 video first (the Stitch step), then press it again.',
     fix: ['Go to Stitch', "goStep('stitch')"] },
 ];
 // shown for a failure that is not in the list
