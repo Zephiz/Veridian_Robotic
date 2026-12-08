@@ -1,12 +1,20 @@
 // Stitch an X5 original (.insv from the card, or the VID_..._00_NNN.mp4 of a Wi-Fi start) into an equirectangular
 // 360 .mp4 with the Insta360 MediaSDK's ready-made command-line stitcher, bin\MediaSDKTest.exe (8 Dec: same sync,
 // start frame and camera fit as Studio's export, docs/SDK_STITCHING.md). The SDK is licensed: it is never in git and
-// never copied into the data folder. It is found through INSTA360_MEDIASDK (its folder, or the .exe itself), else in
-// Insta360_SDK on the Desktop (or OneDrive Desktop) of this PC.
-import { existsSync, readdirSync, statSync } from 'node:fs';
+// never copied into Robot360_Data. Where it is found, first hit wins:
+//   1. INSTA360_MEDIASDK (its folder, or the .exe itself)
+//   2. the shared Drive copy, My Drive\Sync_Workspace\Tools\Insta360_SDK: an unzipped MediaSDKTest.exe there, else its
+//      MediaSDK-...-win64 zip (inside Windows_CameraSDK-2.2.4_MediaSDK-3.2.0\ or that folder's .zip), unzipped once on
+//      this PC into %LOCALAPPDATA%\Robot360\Insta360_SDK\ (about 3 GB, 1-2 min) and used from there afterwards
+//   3. Insta360_SDK on the Desktop (or OneDrive Desktop) of this PC
+import { existsSync, readdirSync, statSync, mkdirSync, rmSync, renameSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
+
+export const DRIVE_SDK = join(os.homedir(), 'My Drive', 'Sync_Workspace', 'Tools', 'Insta360_SDK');
+export const LOCAL_SDK = join(process.env.LOCALAPPDATA || join(os.homedir(), 'AppData', 'Local'), 'Robot360', 'Insta360_SDK');
+const TAR = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');   // Windows 10+ tar reads zip files
 
 // FlowState stays on (the SDK default, as in Studio). 4K at 30 Mbps is the default (Hafiz, 8 Dec: 4K is enough for
 // now; 0.56 GB and 2.7 min for the 160 s office route on the laptop). 8K keeps the source bitrate (about 95 Mbps) and
@@ -32,8 +40,47 @@ function findExe(dir, depth) {
   return null;
 }
 
-// The stitcher's path, or null when this PC doesn't have the SDK unzipped.
-export function findStitcher(env = process.env) {
+const isMediaZip = n => /^MediaSDK-.*win64.*\.zip$/i.test(n);
+const isPackZip = n => /^Windows_.*MediaSDK.*\.zip$/i.test(n);
+const untar = (zip, dir, ...members) => {
+  const r = spawnSync(TAR, ['-xf', zip, '-C', dir, ...members], { encoding: 'utf8', windowsHide: true });
+  if (r.status !== 0) throw new Error(`Could not unzip ${zip}: ${(r.stderr || r.error?.message || '').trim()}`);
+};
+
+// The MediaSDK zip in the shared Drive folder, unzipped into LOCAL_SDK\<zip name>\ (once per zip; a half-done unzip is
+// never used, because it is made in a .part folder and renamed when complete). Returns the stitcher or null.
+function fromDriveZip(root, { extract, log }) {
+  if (!existsSync(root)) return null;
+  const list = d => { try { return readdirSync(d, { withFileTypes: true }); } catch { return []; } };
+  let media = null, pack = null;
+  for (const e of list(root)) {
+    if (e.isFile() && isMediaZip(e.name)) media = join(root, e.name);
+    else if (e.isFile() && isPackZip(e.name)) pack = join(root, e.name);
+    else if (e.isDirectory()) for (const f of list(join(root, e.name))) if (f.isFile() && isMediaZip(f.name)) media = join(root, e.name, f.name);
+  }
+  const src = media || pack; if (!src) return null;
+  const dest = join(LOCAL_SDK, basename(src, '.zip'));
+  const ready = findExe(dest, 4); if (ready) return ready;
+  if (!extract) return null;
+  if (log) log(`  unzipping the Insta360 MediaSDK from ${src} into ${dest} (once on this PC, 1-2 min)`);
+  const part = dest + '.part'; rmSync(part, { recursive: true, force: true }); mkdirSync(part, { recursive: true });
+  try {
+    if (media) untar(media, part);
+    else {
+      // only the whole package zip: take the MediaSDK zip out of it first, then unzip that
+      const listing = spawnSync(TAR, ['-tf', pack], { encoding: 'utf8', windowsHide: true, maxBuffer: 1e7 });
+      const inner = (listing.stdout || '').split(/\r?\n/).find(n => !n.startsWith('__MACOSX') && isMediaZip(basename(n)));
+      if (!inner) throw new Error(`${pack} has no MediaSDK-...-win64 zip inside.`);
+      untar(pack, part, inner); untar(join(part, inner), part); rmSync(join(part, inner), { force: true });
+    }
+    if (!findExe(part, 4)) throw new Error(`${src} unzipped, but it holds no ${EXE}.`);
+    rmSync(dest, { recursive: true, force: true }); renameSync(part, dest);
+  } catch (e) { rmSync(part, { recursive: true, force: true }); throw e; }
+  return findExe(dest, 4);
+}
+
+// The stitcher's path, or null when this PC can't get the SDK. extract: unzip the shared Drive copy if needed.
+export function findStitcher({ env = process.env, extract = true, log = null, driveRoot = DRIVE_SDK } = {}) {
   if (process.platform !== 'win32') return null;
   const set = env.INSTA360_MEDIASDK;
   if (set) {
@@ -41,6 +88,8 @@ export function findStitcher(env = process.env) {
     const f = findExe(set, 3); if (f) return f;
     throw new Error(`INSTA360_MEDIASDK is set to ${set}, but there is no ${EXE} in it.`);
   }
+  const inDrive = findExe(driveRoot, 4); if (inDrive) return inDrive;
+  const viaZip = fromDriveZip(driveRoot, { extract, log }); if (viaZip) return viaZip;
   for (const d of [join(os.homedir(), 'Desktop', 'Insta360_SDK'), join(os.homedir(), 'OneDrive', 'Desktop', 'Insta360_SDK')]) {
     const f = findExe(d, 4); if (f) return f;
   }

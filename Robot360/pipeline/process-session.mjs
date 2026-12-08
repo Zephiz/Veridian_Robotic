@@ -281,7 +281,7 @@ async function main() {
   if (stitchWant !== 'studio') {
     const out = join(sess, 'export', sdkExportName(id, stitchWant)), key = `${STITCH_VERSION}|${fileSig(inp.insv)}|${stitchWant}`;
     if (!inp.export || (madeSize && (madeSize !== stitchWant || !done('stitch', key, [out])))) {
-      const exe = findStitcher();
+      const exe = findStitcher({ log });
       if (!exe) log(`  The Insta360 MediaSDK is not on this PC (no ${EXE}; set INSTA360_MEDIASDK to its folder), so the export comes from Studio.`);
       else {
         mkdirSync(dirname(out), { recursive: true });

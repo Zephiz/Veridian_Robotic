@@ -8,7 +8,12 @@ trouble at 8K.
 
 - SDK: `Windows_CameraSDK-2.2.4_MediaSDK-3.2.0.zip` from Drive `Sync_Workspace\Tools\Insta360_SDK\`, inner
   `MediaSDK-3.2.0-...-win64.zip` unzipped to `C:\Users\User\Desktop\Insta360_SDK\MediaSDK-3.2.0-win64\` (laptop).
-  On the gaming PC it is under `C:\Users\hafee\OneDrive\Desktop\Insta360_SDK\`. Licensed: never commit or upload it.
+  On the gaming PC it is under `C:\Users\hafee\OneDrive\Desktop\Insta360_SDK\`. Licensed: never commit it.
+- How `process` finds it (`lib/stitch.mjs`, first hit wins): `INSTA360_MEDIASDK`; then the shared Drive copy
+  `My Drive\Sync_Workspace\Tools\Insta360_SDK\Windows_CameraSDK-2.2.4_MediaSDK-3.2.0\` (an unzipped `MediaSDKTest.exe`
+  there, else its `MediaSDK-3.2.0-...-win64.zip`, or the whole package `.zip`, unzipped once per PC into
+  `%LOCALAPPDATA%\Robot360\Insta360_SDK\`: 6 s from the inner zip, 50 s from the package zip on the laptop); then
+  `Desktop\Insta360_SDK`. So any PC with Drive gets the stitcher with no manual copying.
 - No build needed: `bin\MediaSDKTest.exe` is the ready-made command-line stitcher (`-help` prints `SDK version: 3.2.0`).
 - X5 support: the headers name the X5 (`ins_common.h`: X5 ND filters, lens guards; `ins_stitcher.h`: "single-file
   dual-track devices (X4/X5/X6 etc.)"), and both X5 files below stitched.
