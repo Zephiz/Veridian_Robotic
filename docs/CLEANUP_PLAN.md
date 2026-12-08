@@ -4,7 +4,10 @@ Hafiz's ask (7 Dec): once the office run works cleanly, clean up the project, ke
 updating what isn't. The run now works end to end: Capture Wizard, X5 over Bluetooth, the SDK stitching at 4K by
 itself from the shared Drive copy, the gyro offset measured per run, Process and the viewer.
 
-**Status: plan only. Nothing has been deleted, moved or changed yet.** The questions are at the end (Q1-Q8).
+**Status (8 Dec, later):** Hafiz answered Q1-Q5 (archive; launchers and the laptop pose logger can go; any laptop
+processes; tidy the project files and the Drive template; add a route-run fixture). Sections 2-3 are done in the repo
+(see HANDOFF.md, 8 Dec cleanup), except the shared code helpers and the `robotcams.mjs` rename (after the demo).
+Q6-Q8 are still open. The original plan follows, unchanged.
 
 Never touched by this cleanup: original footage and recordings, anything in Drive (`Robot360_Data`, `Tools`,
 `Reference`), the licensed SDK, the robot and its maps. The robot password stays where it is. "Remove" below means

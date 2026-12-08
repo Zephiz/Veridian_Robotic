@@ -1,6 +1,6 @@
-// Test double for the logger's networking only: answers 1007/2 and 1007/1 the way development guide V1.3.1 chapter 1
+// Test double for the robot check's networking only: answers 1007/2 and 1007/1 the way development guide V1.3.1 chapter 1
 // describes (16-byte header + JSON, ID echoed, a general call-status reply first). It says nothing about how the
-// real robot behaves; that is what `robot360 log --check` on the robot Wi-Fi is for.
+// real robot behaves; that is what `robot360 check` on the robot Wi-Fi is for.
 //   node test/fake-robot.mjs [poses.txt] [--port 30000] [--speed 1] [--no-echo-id] [--no-status]
 import dgram from 'node:dgram';
 import net from 'node:net';

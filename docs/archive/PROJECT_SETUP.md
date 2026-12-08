@@ -1,5 +1,10 @@
 # Setting up the Claude Code project for Robot360
 
+> **Archived 8 Dec 2026.** This describes the workflow before the Capture Wizard (gaming PC processing, Studio export,
+> laptop pose logger, controller screen recording, sync turns). Kept for history; the current docs are
+> [README.md](../../README.md), [Robot360/README.txt](../../Robot360/README.txt), [STATUS.md](../STATUS.md),
+> [HOW_IT_WORKS.md](../HOW_IT_WORKS.md) and [HARDWARE.md](../HARDWARE.md). Links in this file may point at old places.
+
 Written 5 Dec 2026 from the Claude Code docs (Projects, best practices, memory, context window).
 
 ## How the work splits

@@ -1,5 +1,5 @@
 // robot360 <command> [...] - one entry point for the Robot360 scripts (the .cmd launchers keep working).
-//   robot360 log [--check] [...]     pose logger: robot position 10x a second into the session (read-only)
+//   robot360 check                   robot check: does the robot answer? (read-only; the wizard's step 1)
 //   robot360 new <name>              new session folder
 //   robot360 process [session] [...] process a session into viewer\ and qa\report.html
 //   robot360 view [--session <name>] serve a session's viewer
@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const COMMANDS = {
-  log: 'pose-logger.mjs',
+  check: 'robot-check.mjs',
   new: 'new-session.mjs',
   process: 'process-session.mjs',
   view: join('viewer-template', 'serve.mjs'),
@@ -24,7 +24,7 @@ if (process.argv[2] === 'view' && process.argv.includes('--site')) COMMANDS.view
 const [cmd, ...rest] = process.argv.slice(2);
 if (!cmd || !COMMANDS[cmd]) {
   console.log(`robot360 <command>
-  log [--check]        robot pose logger for route runs (read-only); --check = 2-minute robot check
+  check                robot check: does the robot answer pose requests? (read-only)
   new <name>           make a new session folder
   process [session]    process a session (--redo all|stitch,transcode,front,body,calib,cloud, --stitch 4k|8k|studio, --no-wait)
   view [--session x]   open a session's viewer

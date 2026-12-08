@@ -62,7 +62,7 @@ async function chooseSession() {
   if (positional[0]) { const p = resolve(positional[0]); if (!existsSync(p)) throw new Error(`No such folder: ${p}`); return p; }
   const list = existsSync(SESSIONS) ? readdirSync(SESSIONS, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith('_')).map(d => join(SESSIONS, d.name))
     .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs) : [];
-  if (!list.length) throw new Error(`No sessions in ${SESSIONS}. Make one with "New Session.cmd" first.`);
+  if (!list.length) throw new Error(`No sessions in ${SESSIONS}. Make one in the Capture Wizard first (or: robot360 new <name>).`);
   if (list.length === 1) return list[0];
   if (!process.stdin.isTTY) throw new Error('Several sessions - give the folder to process.');
   console.log(`Sessions in ${SESSIONS} (newest first):`); list.forEach((p, i) => console.log(`  ${i + 1}. ${basename(p)}`));
@@ -97,7 +97,7 @@ function findInputs(sess, cfg) {
   // robot\cams.json (lib/frontcam.mjs copy): first-frame time of each robot-camera file on the robot clock
   const camsJson = existsSync(join(sess, 'robot', 'cams.json')) ? readJson(join(sess, 'robot', 'cams.json')) : null;
   const exp = abs(I.export) || listFiles(join(sess, 'export'), /\.mp4$/i)[0] || null;
-  // pose logs from "robot360 log" (route runs on an existing map); session.json inputs.poselog may name one or a list
+  // pose logs from the laptop pose logger (route runs before 8 Dec; removed since, the robot records its own path); session.json inputs.poselog may name one or a list
   const poselog = I.poselog ? [I.poselog].flat().map(abs) : findPoseLogs(join(sess, 'robot'));
   // the robot's own recording (ros2 bag from the capture wizard, robot\<session>\*.db3); session.json inputs.bag may name one
   const bags = I.bag ? [I.bag].flat().map(abs) : findBags(join(sess, 'robot'));
@@ -122,7 +122,7 @@ function robotCamClock(inp, file) {
 async function choosePath(inp, x5Start, x5Dur) {
   const cands = [];
   for (const f of inp.bags) { const l = await readBagPoses(f); if (l.samples.length) cands.push({ ...l, onboard: true, label: `on-board recording (${l.source})`, clock: 'robot' }); else log(`  on-board recording ${f}: no poses in it, not used`); }
-  for (const f of inp.poselog) { const l = readPoseLogs([f]); if (l.samples.length) cands.push({ ...l, onboard: false, label: 'pose log (robot360 log)', clock: 'laptop' }); else log(`  pose log ${f}: no poses in it, not used`); }
+  for (const f of inp.poselog) { const l = readPoseLogs([f]); if (l.samples.length) cands.push({ ...l, onboard: false, label: 'pose log (laptop)', clock: 'laptop' }); else log(`  pose log ${f}: no poses in it, not used`); }
   if (!cands.length) return null;
   const when = t => new Date(t * 1000).toLocaleTimeString('en-GB', { hour12: false });
   const near = c => !x5Start || (c.samples.at(-1).t >= x5Start - 600 && c.samples[0].t <= x5Start + x5Dur + 600);
@@ -321,7 +321,7 @@ async function main() {
     const r0 = map.poses[0].t, st = poseLogStats(plog, r0 + fit.D, r0 + fit.D + imu.T[imu.n - 1]);
     log(`  ${plog.label} during the video: ${st.n} poses, ${st.rate.toFixed(1)} per s, longest gap ${st.maxGap.toFixed(1)} s, ${st.locKnown ? `${st.lost} not localised` : 'localisation not reported'}${st.rttMedian !== null ? `, reply ${st.rttMedian} ms` : ''}`);
     check(plog.onboard ? 'On-board recording' : 'Pose log', st.rate >= 8 && st.maxGap <= 2 ? 'ok' : st.rate >= 4 && st.maxGap <= 5 ? 'warn' : 'fail', `${st.rate.toFixed(1)} poses per s during the video, longest gap ${st.maxGap.toFixed(1)} s`,
-      plog.onboard ? 'Recorded on the robot itself (ros2 bag), so Wi-Fi drops leave no gaps.' : 'From robot360 log on the laptop. Gaps mean the Wi-Fi dropped; the track is filled in across them from the X5 gyro.');
+      plog.onboard ? 'Recorded on the robot itself (ros2 bag), so Wi-Fi drops leave no gaps.' : 'From the laptop pose logger. Gaps mean the Wi-Fi dropped; the track is filled in across them from the X5 gyro.');
     if (st.locKnown) check('Robot localised', st.lostShare <= 0.01 && st.lostRun <= 2 ? 'ok' : st.lostShare <= 0.05 ? 'warn' : 'fail', `${((1 - st.lostShare) * 100).toFixed(1)}% of poses localised${st.confMedian !== null ? `, confidence median ${st.confMedian}` : ''}`,
       'The robot reports when it has lost its place on the map; those poses are left out.');
   }

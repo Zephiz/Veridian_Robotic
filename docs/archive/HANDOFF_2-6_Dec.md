@@ -1,0 +1,49 @@
+# Handoff log, 2 to 6 Dec 2026
+
+> **Archived 8 Dec 2026** from HANDOFF.md, newest first. Describes the workflow before the Capture Wizard.
+
+- 2026-12-05 18:40 (gaming PC): Phase B item 2 done (issues 9a-9d, 9g). controller.mp4 had two moov boxes from an in-Drive +faststart write; every video step now decode-checks before moving into place. Export start: sound decides, allowing for the 1024-sample AAC delay (ffmpeg 9.1 reads -23 ms, laptop -1.6 ms). Split sync turns merged. Run 003 now verdict ok, all checks pass: export frame 0, front -3.237 s, mount yaw -84.58. Track vs hand-built: 1.4 cm, 0.2 deg heading, view -0.8 deg (mount yaw). Browser checks pass. Fixture references refreshed.
+- 2026-12-05 18:10 (gaming PC): Phase A done. Run 003 processes (1.2 min, cached steps reused; calib re-ran: yaw -84.38 deg vs -84.73 on the laptop; verdict warn; front-camera QA pictures still skipped, controller.mp4 fails decode = issue 9a). Test fixtures made in Drive `Robot360_Data\fixtures\` (125 MB, README inside): 20 s 4K pano cut, full 2K pano, matching front-camera clip, the .insv metadata trailer (IMU), map folder with poses.txt and full_cloud.pcd, and reference outputs.
+- 2026-12-05 13:20 (laptop): Run 003 reprocessed after an interrupted run had emptied its 4K video. Took 8.6 min;
+  front-camera copy and body tracking were reused. Verdict still warn. Open issue: the three front-camera
+  pictures in the QA report are skipped ("Invalid data found when processing input"); this happened before too.
+- 2026-12-05 (cloud): Docs brought up to date with PRs 1-17: CLAUDE.md, READMEs (repo, Robot360, pipeline, viewer,
+  site viewer), CHECKLIST.txt, PROGRESS.txt, the brief (new section 0: status of every phase item), the inspection
+  plan (status column), BACKLOG (items 1-10 marked done), POSE_LOGGER (merged-branch note removed), PROJECT_SETUP
+  (current project instructions), and the viewer's help box (Display menu, rooms, Esc, Ctrl+Enter; the site viewer adds
+  PageUp/PageDown and I). The three newest cloud entries moved from the bottom of this log to the top. No behaviour changes.
+- 2026-12-05 (cloud): Viewer tried on a public dataset (Holo360D Indoor_016, hand-held 360 + lidar, 3 fps, CC BY-NC: internal only). `tools/public-datasets/`: subset downloader, converter, synthetic self-test (7/7), viewer-check for any session (17/17 on Indoor_016). Viewer fixes from it: frame after a seek was one late (0.33 s at 3 fps), camera height per frame (`T.camZ`, optional), cloud path picks ~6 per second instead of every 5th frame, "4K/8K" labels from the real sizes. run003 suites not re-run (no fixtures in the cloud); the changes leave run003 output unchanged by construction.
+- 2026-12-05 (cloud): BIM compare prototype: `robot360 bim import` (web-ifc, IFC2x3/4/4x3) -> data/bim web model; viewer BIM (J): model beside the 360 view locked to the same view, overlay (O), element info, design measuring, model walls on the plan and over the cloud, Align panel (2-3 corner pairs, saved per floor in sites/<site>/bim/<floor>/align.json). Checks: test/bim-run003.mjs 9/9, test/bim-browser.mjs 14/14 (aligned 0.07 deg / 0.7 cm from the truth), viewer-browser 33/35 (the 2 fails also fail on main: stand-in video). Tested with a stand-in lidar video and stand-in office IFC because the fixtures' 360 video could not be copied to the cloud. Waiting on a JKR model. Plan: docs/BIM_COMPARE_PLAN.md.
+- 2026-12-05 (cloud): Viewer quick wins (BACKLOG 1-10) done: link to exact view, plan zoom/pan/enlarge with hover pictures, picture / 360 frame / one-page PDF, brightness, double-click to go there, notes assignee + due + filters + printed report, named rooms (per floor in the site viewer), robot cover toggle, full screen and tablet touch, two-row bar that folds, timeline seek preview. Pipeline writes data/thumbs (1 per second) for the previews; serve `--lan` for tablets. Checks: `test/viewer-browser.mjs` 30/30, site-browser 25/25, npm test pass.
+- 2026-12-05 (cloud): Capture runbook for Monday 7 Dec (level-3 route, tape distances, level-2 mapping, switch back)
+  and Tuesday 8 Dec (level-3 repeat with staged changes), processing on the gaming PC, and an SDK stitching checklist:
+  [docs/MONDAY_RUNBOOK.md](docs/MONDAY_RUNBOOK.md) (also a phone page with tick boxes).
+- 2026-12-05 (cloud): Pipeline runs on Linux/macOS too: ffmpeg is found with `which` off Windows, and the QA contact
+  sheet no longer needs the Windows font. Added `npm test`: `test/smoke-run003.mjs` runs map, sync, track, events, body
+  tracking, camera fit, viewer cloud and a decode-checked encode on the run 003 fixtures against their reference
+  outputs (12 of 12 pass in the cloud: sync -0.696 s, track 0.4 cm / 0.03 deg, body 0.10 deg, mount yaw -84.47 vs -84.58).
+  Run it before and after any refactor. Review of what to simplify: Claude Doc "Robot360 refactoring and simplification review".
+- 2026-12-05 (cloud): Inspection layer I1-I3 and I5 built: `robot360 view --site <site>` (`Robot360\Open Site.cmd`). Site page with
+  floors and runs by start time, compare at stops (split view, reveal, contact sheet), issues that persist across runs
+  (still there / gone / not visible per run, close and reopen with a typed name), printable run report. Tested on run 003
+  plus synthetic runs (`test/site-synthetic.mjs`, `test/site-browser.mjs`: 25 of 25). Real check: Monday/Tuesday level-3 runs.
+- 2026-12-05 (cloud): Point-cloud view and measuring built (plan items B4, I4, I4b), not yet tried on the gaming PC.
+  Viewer: P = point cloud (path, robot, notes; click the path to jump; K = ceiling / all / 1.0-1.5 m slice), D = measure
+  two points in the 360 view or the cloud, ±cm shown, saved to `viewer\data\measurements.json` (own file, not notes, so
+  it stays clear of the site-issues work). Pipeline writes `viewer\data\cloud_full.las` (every map point, read back);
+  `robot360 las <pcd|map|session>` does the same for any map. Run 003 fixtures: LAS matches the PCD to 0.05 mm (laspy);
+  browser check `test\measure-check.cjs` passes (corridor 7.17 m ±3 cm, floor-ceiling 2.72 m vs map 2.71 m). Next:
+  `--redo cloud` on run 003 on the gaming PC, then tape-check five distances on Monday.
+- 2026-12-05 (cloud): Phase B item 1 built, not yet tried on the robot: pose logger `robot360 log` (`Robot360\Pose Logger.cmd`,
+  `Robot Check.cmd`), read-only 1007/2 at 10 Hz into `<session>\robot\pose_log.jsonl`; `process` uses it instead of
+  the map's poses.txt. Tested on run 003 fixtures with a stand-in log (sync within 1 ms, camera 1.21 m / -84.38 deg as
+  reference) and against a test robot. Monday steps and the 2-minute check: `docs/POSE_LOGGER.md`.
+- 2026-12-05: Drive data folder renamed to `Robot360_Data`.
+  New sessions are copied from `sessions\_template`, which has a README in every folder. The viewer template
+  (`pipeline\viewer-template\Open 360 Viewer.cmd`) now previews the first recorded session, run 003. READMEs added
+  for the repo, `pipeline\` and the viewer template.
+- 2026-12-05: Code and data split. Code runs from the GitHub clone; `lib\paths.mjs` finds the
+  sessions in `My Drive\Sync_Workspace\Robot360_Data` on whichever PC it runs on. `camera_mount.json`
+  moved to the Drive folder. Sync test between laptop and gaming PC passed (files byte for byte,
+  push and pull from both).
+- 2026-12-05: Moved to a Claude Code project. Added root `CLAUDE.md` (loaded by every thread) and `docs/PROJECT_SETUP.md` (setup steps, project instructions, first message).

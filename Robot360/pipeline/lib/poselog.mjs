@@ -1,4 +1,4 @@
-// Pose logs written by "robot360 log" (pose-logger.mjs): robot\pose_log*.jsonl in a session.
+// Pose logs written by the laptop pose logger (removed 8 Dec; sessions recorded before then): robot\pose_log*.jsonl in a session.
 // Route runs on an existing map leave no poses.txt, so the robot path comes from here instead.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

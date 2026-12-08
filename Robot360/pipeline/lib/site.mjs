@@ -1,4 +1,4 @@
-// Sites: every run of the same route becomes a dated capture of one site (docs/INSPECTION_VIEWER_PLAN.md).
+// Sites: every run of the same route becomes a dated capture of one site (docs/design/INSPECTION_VIEWER_PLAN.md).
 // A site is a light layer built from the sessions; nothing in a session changes shape.
 //   sessions/<run>/session.json   "site", "floor", "route" (and optionally "start", "map") say where a run belongs
 //   sites/<site>/site.json        floors, routes and their stops (names typed by a person), runs (derived each build)

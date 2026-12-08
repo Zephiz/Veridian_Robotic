@@ -1,5 +1,5 @@
 // Pose-log path test on the run 003 fixtures (Robot360_Data/fixtures/run003).
-// Run 003 is a mapping run, so there is no real pose log yet. This makes a stand-in one the way "robot360 log" would
+// Run 003 is a mapping run, so there is no real pose log yet. This makes a stand-in one the way the laptop pose logger (removed 8 Dec) did
 // have recorded it: 10 Hz, stamped with a laptop clock 1234.5 s off the robot clock, +-15 ms Wi-Fi jitter,
 // 1 cm / 0.3 deg noise, a 3 s Wi-Fi gap, 1 s "lost", a crash-cut last line, and logging started 30 s before the X5.
 // The poses come from the reference track (reference/track.js: keyframes, with the heading filled in from the X5 gyro),

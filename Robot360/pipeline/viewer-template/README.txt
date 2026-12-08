@@ -13,7 +13,7 @@ data\ and media\ are written for that run).
   notes.js also  assigned to and due date (typed, never filled in), filters by category / severity / room, sort,
                  Print = report of the listed notes (browser Print / Save as PDF)
   tools.js       Share menu: link to this exact view (#view=time,direction,pitch,zoom,mode), S = picture of the
-                 view stamped with run, time, position, direction; full 360 frame (8K when the export is there);
+                 view stamped with run, time, position, direction; full 360 frame (full size when the export is there);
                  one-page PDF of the view (picture, plan, notes and measurements in view).
                  Display menu (☀): brightness (slider, auto), robot cover (the Veridian logo over the robot, from veridian-logo.js;
                  off by default), plan / front camera / info panel on and off. ⛶ full screen.
@@ -28,7 +28,7 @@ data\ and media\ are written for that run).
                  direction (lock in the middle), or over the photo (O, opacity slider). Click an element for its IFC
                  type, name, GlobalId; Measure = design dimensions (snaps to corners), drawn on the photo too; the
                  model's walls on the plan and over the point cloud. Align... = place the model on the robot map with
-                 2-3 matching corners, saved per floor. Model: data\bim (robot360 bim import, see docs/BIM_COMPARE_PLAN.md);
+                 2-3 matching corners, saved per floor. Model: data\bim (robot360 bim import, see docs/design/BIM_COMPARE_PLAN.md);
                  serve.mjs finds the floor's model in Robot360_Data\sites\<site>\bim\<floor> from session.json.
   index.html     plan zoom (wheel, pinch, ＋ −), pan (drag), ⤢ enlarge; tablets: one finger turns, two fingers zoom.
   layout.js/css  screen layout: icon rail on the left (follow/ahead/cloud, note, notes list, share, display,
@@ -54,10 +54,10 @@ Test without recordings (run 003 fixtures):
   node ..\test\measure-drag-check.mjs  (browser check, any session: dragging a measurement's end on the floor plan)
   node ..\test\viewer-browser.mjs --shots <folder>   (35 checks of the tools above, desktop and tablet; adds a test
                                                       note and room to that scratch viewer)
-  BIM compare: node ..\test\bim-run003.mjs, then ..\test\bim-browser.mjs (see docs/BIM_COMPARE_PLAN.md)
+  BIM compare: node ..\test\bim-run003.mjs, then ..\test\bim-browser.mjs (see docs/design/BIM_COMPARE_PLAN.md)
   Any converted session (public dataset): tools/public-datasets/viewer-check.mjs (17 checks)
 
 Notes made in the preview are saved into that session's viewer\data, the same as in its own viewer.
 Sessions processed before a template change keep their old copy; run "Process Session" again to update them.
 
-Needs Node.js (winget install OpenJS.NodeJS.LTS). Paused frames in full 8K also need ffmpeg and the session's export.
+Needs Node.js (winget install OpenJS.NodeJS.LTS). Paused frames at full size also need ffmpeg and the session's export.

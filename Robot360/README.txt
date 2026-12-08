@@ -1,88 +1,76 @@
-ROBOT360 - from a robot run to a 360 viewer
-===========================================
+ROBOT360 - OPERATOR GUIDE
+=========================
 
-One command turns a run (robot map and path + X5 360 video + front-camera video) into the 360 viewer with
-floor plan, front camera, notes, measuring and the point cloud, plus a QA report that says whether everything lined up.
-The run can be a mapping run (the map holds its path) or a route run on an existing map (the pose logger records the
-path). Repeat runs of the same route become a site: compare at stops, issues across runs, run reports.
+A route run (the robot walks a saved route with the Insta360 X5 on its mast) becomes a 360 walkthrough: floor plan,
+front and rear cameras, notes, measuring, the point cloud (and LAS), a QA report, and, for repeat runs of a route,
+the site viewer (compare at stops, issues across runs, run reports).
+How it works inside: docs\HOW_IT_WORKS.md. Robot and camera details: docs\HARDWARE.md. Plan and status: docs\STATUS.md.
 
-  New Session.cmd ...... makes sessions\<date>_<name>\ from the template, with a folder for each recording
-  Process Session.cmd .. processes a session (pick from the list, or drag a session folder onto it)
-  CHECKLIST.txt ........ what to do in the field and afterwards, Studio export settings, what the QA colours mean
-  Capture Wizard.cmd ... capture day, one step at a time with buttons: robot check, session, pose logger, copy map,
-                         notes (pipeline\wizard\; read-only toward the robot; keep its window open while logging)
-  Robot Check.cmd ...... checks the robot answers pose requests (laptop on the robot Wi-Fi; read-only)
-  Pose Logger.cmd ...... logs the robot path during a route run into the newest session (docs\POSE_LOGGER.md)
-  Open Site.cmd ........ opens the site viewer (every run of a site; pipeline\site-viewer\README.txt)
-  robot360.cmd ......... robot360 log | new | process | view | las | site | bim  (in PowerShell: .\robot360 log)
-                         Capture days step by step: docs\MONDAY_RUNBOOK.md
+  Capture Wizard.cmd ... everything, one step at a time with buttons (also in the Veridian_Robotic folder).
+                         Keep its black window open while a run records.
+  Process Session.cmd .. process a session without the wizard (pick from the list, or drag a session folder onto it)
+  Open Site.cmd ........ the site viewer (every run of a site)
+  robot360.cmd ......... robot360 check | new | process | view | las | site | bim   (in PowerShell: .\robot360 ...)
+  ..\Update (git pull).cmd   get the latest code (or "Update & restart" at the top of the wizard page)
 
-Folders
-  Code and data live in two places:
-    Desktop\Veridian_Robotic\Robot360\        (GitHub)  this README, the .cmd launchers, pipeline\
-    My Drive\Sync_Workspace\Robot360_Data\    (Google Drive, same on every PC)  sessions\ and camera_mount.json
-  The scripts find the Drive folder by themselves: Sync_Workspace\Robot360_Data in My Drive (home folder or a drive
-  letter such as G:), in a shortcut to a shared folder (G:\.shortcut-targets-by-id\...) or in a shared drive. If there is
-  none or more than one, the wizard asks once and remembers it for that laptop (Robot360\data_folder.local.json, not in
-  git). ROBOT360_DATA (environment variable) overrides it.
 
-New laptop setup (to record or process)
-  1. winget install OpenJS.NodeJS.LTS   and   winget install Gyan.FFmpeg   (ffmpeg only to process)
+NEW LAPTOP SETUP (to record or process)
+  1. winget install OpenJS.NodeJS.LTS   and   winget install Gyan.FFmpeg   and   winget install Git.Git
      Recording laptops also: winget install Python.Python.3.12   then (new window)   python -m pip install bleak
      (the wizard drives the X5 over Bluetooth with it; without it, the X5 goes over its Wi-Fi, slower)
   2. git clone https://github.com/Zephiz/Veridian_Robotic  to the Desktop (not inside Google Drive)
-     To update later: press "Update & restart" at the top of the wizard page, or double-click "Update (git pull).cmd"
-     in the Veridian_Robotic folder. "Capture Wizard.cmd" is in that folder too.
-  3. Google Drive for desktop, signed in. Add the shared Sync_Workspace folder to My Drive (Add shortcut) if it isn't there.
-  4. Double-click Robot360\Capture Wizard.cmd. The top bar shows where sessions are saved; if it says
-     "set the data folder", step 1 walks through it once.
-  5. Stitching uses the shared Drive copy of the Insta360 SDK in Sync_Workspace\Tools\Insta360_SDK, unpacked once per
-     laptop by itself (licensed: never into git). Without Drive, export the 360 video in Insta360 Studio instead.
+  3. Google Drive for desktop, signed in. Add the shared Sync_Workspace folder to My Drive (Add shortcut) if it isn't
+     there. Sessions go to Sync_Workspace\Robot360_Data; the stitcher comes from Sync_Workspace\Tools\Insta360_SDK
+     (licensed: never into git).
+  4. Double-click Capture Wizard.cmd. The top bar shows where sessions are saved; if it says "set the data folder",
+     step 1 walks through it once.
+  BIM compare only: "npm install" once in the Veridian_Robotic folder (web-ifc).
 
-  sessions\_template\               (in the Drive folder) what New Session copies; its README.txt says what goes where
-  sessions\<date>_<name>\           (in the Drive folder)
-    session.json         name, notes; "inputs" can point at files elsewhere instead of copying them;
-                         "site", "floor", "route" put the run in a site (robot360 new "<name>" --site office --floor L3)
-    robot\ x5\ frontcam\ export\    the recordings (see WHERE FILES GO.txt in each session)
-    viewer\              the finished viewer: "Open 360 Viewer.cmd". Copy this folder to share it.
-    qa\report.html       checks, numbers and pictures
-    work\                in-between files and log.txt (can be deleted; the next run then redoes the slow steps)
-  sites\<site>\         (in the Drive folder) built from the sessions that name the site: site.json, issues.json,
-                         reports\, snapshots\, and bim\<floor>\ for a design model
-  camera_mount.json      last good camera fit, used as the start for the next run (pipeline\camera_mount.json
-                         in git is only the first starting value)
-  pipeline\              (in git) the scripts and the viewer template (see pipeline\README.txt)
-  pipeline\viewer-template\Open 360 Viewer.cmd   tries the viewer template on the first recorded session
 
-What "Process Session" does
-   1. Finds the files.                     Needs: map folder, VID_..._00_....insv, the stitched export.
-   2. Reads the robot map, checks the path lies on open floor, draws qa\path.png. The path comes from the
-      pose log (robot\pose_log.jsonl) when the session has one, else from the mapping run's poses.txt.
-   3. Lines up X5 and robot time: the X5's gyro against every turn between robot keyframes, searched over the
-      whole recording (clocks are not used, so device clocks don't need syncing).
-   4. Stitches the 360 video with the Insta360 MediaSDK when export\ is empty (4K; --stitch 8k for full size).
-      Without the SDK on this PC (or with --stitch studio) it prints the Studio settings and waits for an export.
-   5. Makes the 4K playback copy (the slowest step, ~10 min for a 4 min run), decode-checked, and one small
-      picture per second for the timeline and floor-plan hover previews (viewer\data\thumbs).
-   6. Checks the export starts at the first recorded frame (picture motion vs. the LRV, and sound).
-   7. Lines up the front camera by matching movement (whole run, then start/middle/end for drift).
-   8. Tracks the robot body at the bottom of every 360 frame, which gives where "robot forward" is.
-   9. Builds the per-frame position and heading; finds the sync turns.
-  10. Fits where the camera sits on the robot (height, offsets, direction) by matching lidar edges with
-      edges in 12 frames; packs the lidar cloud for notes, the cloud view and measuring (3 cm grid), and
-      writes every map point to viewer\data\cloud_full.las for CloudCompare.
-  11. Writes viewer\ and qa\report.html. If session.json names a site, rebuilds that site.
-  Slow steps are remembered: running it again only redoes what changed. Notes in viewer\data are kept.
-  Force a step again with:  node pipeline\process-session.mjs <session> --redo transcode,front,body,calib,cloud  (or all)
+A ROUTE RUN (Capture Wizard, Route capture tab)
+  Before (on internet): Update & restart in the wizard. X5 and robot charged, X5 card has room, X5 on the mast in
+  the marked mount, same height and direction as last time.
+  1. Which run?        Type or pick site, floor and route; Start this run makes the session folder.
+  2. Record the run    Laptop on the robot Wi-Fi, robot standing at the start of the route.
+                       Check robot + X5, then Start all recording (path on the robot, front and rear cameras, X5).
+                       Run the saved route on the controller. Back at the start: Stop all recording.
+                       Something went wrong? Start the whole run again: delete or set aside that attempt.
+                       The top bar says if the robot is out of range (it keeps recording on the robot).
+  3. Collect the files Copies the map, the path recording and the cameras from the robot, then the X5 clip
+                       (over its Wi-Fi, or from the card in a card reader). Originals are never changed.
+                       Then put the laptop on a Wi-Fi with internet so Drive uploads the session.
+  4. Stitch            The Insta360 SDK stitches the 360 video at 4K into export\ (about as long as the run).
+  5. Process and view  15-25 min, can run unattended. Any laptop with this code, ffmpeg and Drive can do it.
+                       Then open the viewer, or the site viewer for a run in a site.
+  A staged-changes run (repeat inspection with changes set up on purpose) adds a "Stage the changes" step.
 
-Needs: Node.js and ffmpeg on the PC that processes.
-  winget install OpenJS.NodeJS.LTS
-  winget install Gyan.FFmpeg
-  BIM compare only: "npm install" once in Desktop\Veridian_Robotic (web-ifc).
-  Get the code on a new PC with:  git clone https://github.com/Zephiz/Veridian_Robotic  (not inside My Drive)
+A MAPPING RUN (Capture Wizard, Map a floor tab)
+  The wizard shows the steps and the commands to copy; you run them in your own SSH window (ssh user@10.21.31.106):
+  sudo drmap mapping -n <name>, walk the route with the controller (smooth, loops back through places already
+  seen), one turn on the spot about 90 deg left and back at the end, stand 5 s, sudo drmap stop_mapping.
+  The new map becomes the active one. Then Collect, Stitch, Process as above.
 
-Viewer keys and tools: pipeline\viewer-template\README.txt (or ? / H in the viewer).
+WITHOUT THE WIZARD (command line, in this folder)
+  .\robot360 check                     does the robot answer? (read-only, laptop on the robot Wi-Fi)
+  .\robot360 new "<name>" --site office --floor L3 --route l3-loop
+  .\robot360 process [session] [--redo all|stitch,transcode,front,body,calib,cloud] [--stitch 4k|8k|studio]
+  .\robot360 view --session <name>     (--lan: tablets on the same Wi-Fi open the printed address)
+  .\robot360 view --site <site>        .\robot360 site build <site>
+  .\robot360 las <pcd|map|session>     every map point as LAS (CloudCompare)
+  Without the SDK on a laptop (or --stitch studio), Process waits for an Insta360 Studio export in export\:
+  do NOT trim the start, FlowState ON, Tilt Recovery / Jitter restoration OFF, 360 Video 4K or larger,
+  frame rate "match source".
 
-Run 003 (3 Dec 2026, a mapping run; QA verdict ok since the 5 Dec fixes) is in the Drive folder's sessions\2026-12-03_run003. All its recordings are inside that folder
-(robot\ x5\ frontcam\ export\), and session.json uses paths relative to it, so it works on any PC.
-The first hand-made viewer for this run (with its notes) is in extras\360_viewer.
+
+IF THE QA REPORT SHOWS RED OR YELLOW (the wizard's "Try this" under each problem says what to do)
+  X5 <-> robot timing       Too few turns to time on, or the X5 started after the robot's recording. Redo if red.
+  Gyro drift                Shows on every run (the X5 gyro against the robot path); fine unless the path looks wrong.
+  Export start              The start was trimmed in Studio. Corrected automatically; re-export untrimmed if it says
+                            the picture and sound disagree.
+  Front / rear camera       The camera recording doesn't move with the robot, or covers a different run.
+  Camera direction fit      Check the red-line pictures; dark or featureless places can confuse it.
+  Robot body tracking       Something covered the bottom of the 360 picture (cable, hand, bag on the robot).
+
+SHARING
+  Copy the session's viewer\ folder; the other person double-clicks "Open 360 Viewer.cmd" (needs Node.js).
+  Viewer keys and tools: pipeline\viewer-template\README.txt (or ? / H in the viewer).

@@ -1,13 +1,17 @@
-PIPELINE - the code behind New Session, Process Session, the pose logger and the site viewer
-==========================================================================================
+PIPELINE - the code behind the Capture Wizard, Process, the viewer and the site viewer
+=====================================================================================
+How it fits together: docs\HOW_IT_WORKS.md. Robot and camera side: docs\HARDWARE.md.
 
-  robot360.mjs           one entry point: robot360 log | new | process | view | las | site | bim  (..\robot360.cmd)
+  wizard\               the Capture Wizard (server.mjs = local page + jobs: robot check, session, Start/Stop all
+                         recording, Collect, Stitch, Process, Update & restart; index.html the page; fixes.js the
+                         "Try this" list of known problems; x5.local.json the X5 Wi-Fi name and password)
+  robot360.mjs           one entry point: robot360 check | new | process | view | las | site | bim  (..\robot360.cmd)
+  robot-check.mjs        robot360 check: does the robot answer pose requests (1007/2, UDP and TCP)? read-only
   new-session.mjs        makes sessions\<date>_<name>\ from sessions\_template in the data folder
                          (--site <s> --floor <f> --route <r> puts the run in a site straight away)
-  process-session.mjs    turns one session into viewer\ and qa\report.html (see ..\README.txt for the steps);
+  process-session.mjs    turns one session into viewer\ and qa\report.html (the 11 stages: docs\HOW_IT_WORKS.md);
+                         stitches first when export\ is empty; --only stitch = just that (the wizard's Stitch step);
                          rebuilds the run's site at the end when session.json names one
-  pose-logger.mjs        robot360 log: the robot's pose (1007/2) 10 times a second into <session>\robot\pose_log.jsonl,
-                         read-only; --check = the 2-minute robot check (docs\POSE_LOGGER.md)
   site.mjs               robot360 site build|list [site]: (re)builds Robot360_Data\sites\<site>\ from its sessions
   pcd-to-las.mjs         robot360 las <pcd | map folder | session> [out.las]: every map point as LAS 1.2
   bim.mjs                robot360 bim import <model.ifc> --site <s> --floor <f> (or --session): the design model for
@@ -19,8 +23,13 @@ PIPELINE - the code behind New Session, Process Session, the pose logger and the
   lib\util.mjs           ffmpeg/ffprobe helpers (decode check after every encode), logging, the step cache
                          (re-runs skip finished slow steps), hover-preview thumbnails
   lib\map.mjs            reads the robot map (occupancy grid, poses, lidar clouds), path check picture
-  lib\poselog.mjs        reads pose_log*.jsonl and turns it into keyframes the sync and track code use
+  lib\bag.mjs            reads the robot's on-board recording (ros2 bag .db3: /ODOM, else /tf) as path samples
+  lib\poselog.mjs        reads older sessions' laptop pose_log*.jsonl; turns path samples into keyframes for sync and track
   lib\robotproto.mjs     the robot's UDP/TCP protocol (16-byte header + JSON), as the development guide describes it
+  lib\frontcam.mjs       records the robot's front and rear cameras on the NOS, copies and checks them (docs\HARDWARE.md)
+  lib\stitch.mjs         finds the Insta360 MediaSDK and stitches the X5 clip (4K default, 8K on request)
+  lib\x5ble.py, x5ble.mjs   the X5 over Bluetooth (Python + bleak): status, start, stop, camera Wi-Fi on
+  lib\x5wifi.mjs, x5osc.mjs the X5 over its own Wi-Fi: the laptop hops to it, sends OSC commands, hops back
   lib\insv.mjs           X5 gyro and frame times from the .insv
   lib\sync.mjs           robot <-> X5 timing, front-camera matching, export start check
   lib\bodyshift.mjs      robot-forward direction in every 360 frame
@@ -39,7 +48,7 @@ Run from the Robot360 folder:  node pipeline\process-session.mjs [session] [--re
 Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fixtures\run003
   npm test   (quick: npm run test:quick)   test\smoke-run003.mjs (the processing steps against the reference outputs)
                                            and test\poselog-run003.mjs (pose-log path, stand-in log)
-  test\fake-robot.mjs        a stand-in robot for trying the pose logger without the robot
+  test\fake-robot.mjs        a stand-in robot for trying robot360 check without the robot (--host 127.0.0.1)
   test\viewer-run003.mjs     builds a scratch viewer from the fixtures (then: viewer-template\serve.mjs --session <scratch>)
   Browser checks (Playwright + Chromium; each file's first lines say how to start it):
     test\viewer-browser.mjs  the viewer's tools, desktop and tablet (35 checks)

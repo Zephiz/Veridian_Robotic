@@ -45,7 +45,7 @@ a public sample IFC and a stand-in office model. No JKR model yet.
 
 1. **A real JKR model** (Q1 in the thread: format and version). Check how they export (Revit -> IFC2x3 or IFC4 with
    "Export base quantities", or Navisworks / .rvt only), one model per floor or the whole building, and size.
-2. Try it on the real 360 video of an aligned floor (needs the gaming PC or Monday's office run plus an office model).
+2. Try it on the real 360 video of an aligned floor (a processed office route run, e.g. 7 or 8 Dec, plus an office model).
 3. Big models: split per storey at import (`--storey`), drop small furniture, maybe a BVH for faster picking.
 4. Deviation check: colour model walls by their distance to the lidar cloud (as built vs design, automatically).
 5. Property sets (fire rating, material) in the element card; IFC links in notes/issues (GlobalId).

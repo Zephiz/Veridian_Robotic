@@ -1,5 +1,10 @@
 # Pose logger (`robot360 log`)
 
+> **Archived 8 Dec 2026.** This describes the workflow before the Capture Wizard (gaming PC processing, Studio export,
+> laptop pose logger, controller screen recording, sync turns). Kept for history; the current docs are
+> [README.md](../../README.md), [Robot360/README.txt](../../Robot360/README.txt), [STATUS.md](../STATUS.md),
+> [HOW_IT_WORKS.md](../HOW_IT_WORKS.md) and [HARDWARE.md](../HARDWARE.md). Links in this file may point at old places.
+
 A route run on an existing map leaves no `poses.txt` on the robot, so the pipeline has no robot path for it. The pose
 logger records that path from the laptop: it asks the robot where it is (protocol message **1007/2**, map frame)
 10 times a second and writes one line per answer to `<session>\robot\pose_log.jsonl`, stamped with the laptop clock.

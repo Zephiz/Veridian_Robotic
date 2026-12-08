@@ -2,7 +2,7 @@
 // few steps, with buttons for the laptop-side jobs: robot check + active map, new session, the on-board recording on the
 // robot, collecting every file of the run into the session by itself (map, on-board recording, X5 card, ShareMe video,
 // stitched export: found by their times, nothing to rename or move by hand), processing and the viewer.
-// (The laptop pose logger was dropped on 7 Dec: the on-board recording has the whole path without Wi-Fi gaps.)
+// (The laptop pose logger was dropped on 7 Dec and removed on 8 Dec: the on-board recording has the whole path.)
 //
 // Toward the robot everything here is READ-ONLY apart from the one approved recording process: the robot check only
 // asks for pose/state, and SSH is used for readlink/ls/find, scp FROM the robot and starting/stopping
@@ -511,7 +511,7 @@ const actions = {
   // robot check: answers on its app port (position, battery, localisation), read-only
   async check() {
     await afterHop();
-    const r = await run(process.execPath, [join(PIPE, 'pose-logger.mjs'), '--check'], { timeoutMs: 90000 });
+    const r = await run(process.execPath, [join(PIPE, 'robot-check.mjs')], { timeoutMs: 90000 });
     const m = r.out.match(/RESULT: (PASS|WARN|FAIL)/);
     return { ok: !!m && m[1] === 'PASS', result: m ? m[1] : 'FAIL', out: r.out };
   },
