@@ -192,3 +192,13 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   cameras") and sits on the run box. Run 003: `viewer-browser.mjs` 38/38, `viewer-shot.mjs` 8/8, measure drag passed,
   scratch check 11/11 (camera titles on a stand-in session). `site-browser.mjs`: "level 3: imported issues listed"
   fails on main too (not this change).
+- 2026-12-08 (cloud): Point cloud mode with its own tools. "360 | Cloud" switch at the top of the left rail; the rail
+  below changes with the mode (cloud: Robot, Free, Top, layers, Measure, LAS, Notes; New note, Follow, Ahead hidden).
+  The cloud panel at the top is gone (its info is in the run box details, its hints in Help). Free view: click the floor
+  plan to stand there, drag to look, wheel / arrows to walk, Q / E up / down. Layers: no ceiling, no ceiling or floor,
+  everything, slice. Switching modes keeps the place you were looking at (free position, a measurement): the 360 goes
+  to the nearest moment and looks at it, the cloud comes back as it was unless the 360 was moved. Alignment: the 360
+  and cloud robot view put lidar points on the same pixel (0 px, scratch check); on the 8 Dec office L3 run the data
+  is within about 1 deg (overlays). Run 003: `viewer-browser.mjs` 38/38, measure checks, `camera-height-browser.mjs`
+  13/13, `bim-browser.mjs` 14/14, `viewer-shot.mjs` 8/8; cloud-mode scratch check 24/24 on run 003 (900 and 768 px
+  tall) and on the office L3 run.

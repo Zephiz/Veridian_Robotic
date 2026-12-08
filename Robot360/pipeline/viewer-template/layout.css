@@ -54,3 +54,17 @@ body.touch.ly .ly-rail { width: 58px; }
 body.touch.ly .ly-strip button { min-height: 46px; width: 46px !important; }
 @media (max-height: 700px) { .ly-lab { display: none; } .ly-btn { min-height: 38px; } }
 a.ly-btn { text-decoration: none; cursor: pointer; box-sizing: border-box; }
+/* 360 | Cloud switch and each mode's own tools (layout.js) */
+.ly-sw { display: flex; flex-direction: column; gap: 2px; padding: 2px; border-radius: 11px; background: rgba(0,0,0,.3); border: 1px solid var(--line); }
+.ly-sw .ly-btn { min-height: 40px; width: 46px !important; }
+.ly-sw .ly-btn.on { font-weight: 600; }
+body.cloud-on .ly-360only, body:not(.cloud-on) .ly-cloudonly { display: none !important; }
+body.cloud-on #lyStrip #measureBtn { display: none !important; }   /* on the rail in cloud mode */
+.ly-btn.wrap .ly-lab { white-space: normal; text-align: center; font-size: 9.5px; line-height: 1.05; max-width: 48px; }
+body.cloud-on .ly-rail .ly-btn { min-height: 42px; }
+#hud .cloud-row { display: none; }
+body.cloud-on #hud .cloud-row { display: block; }
+body.cloud-on #hud .cloud-free-row:empty { display: none; }
+/* the rail sits in the space above the run box (which grows when its details are open); it scrolls if it must */
+body.ly .ly-rail { top: calc((100vh - var(--barH, 76px) - var(--pillH, 42px) - 8px) / 2); max-height: calc(100vh - var(--barH, 76px) - var(--pillH, 42px) - 24px); overflow-y: auto; scrollbar-width: none; }
+@media (max-height: 820px) { body.cloud-on .ly-rail .ly-btn { min-height: 36px; padding-top: 3px !important; } body.cloud-on .ly-sw .ly-btn { min-height: 34px; } }

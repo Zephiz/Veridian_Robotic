@@ -29,6 +29,11 @@ const ICON = {
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
   ruler: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
   runs: '<rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/>',
+  robot: '<rect x="6" y="8" width="12" height="9" rx="2"/><circle cx="10" cy="12.5" r="1"/><circle cx="14" cy="12.5" r="1"/><path d="M12 8V5M8 17v3M16 17v3"/>',
+  free: '<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>',
+  top: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/>',
+  layers: '<path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>',
+  las: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>',
 };
 const dress = (b, icon, label, tip) => { b.innerHTML = `${svg(ICON[icon])}<span class="ly-lab">${label}</span>`; if (tip) b.title = tip; b.classList.add('ly-btn'); return b; };
 
@@ -42,7 +47,17 @@ function proxy(orig, icon, label, tip, getLabel) {   // a rail button that stand
   new MutationObserver(sync).observe(orig, { attributes: true, childList: true, characterData: true, subtree: true }); sync();
   return b;
 }
-const gView = group();
+// 360 | Cloud (Hafiz 8 Dec): two ways of looking at the run, each with its own tools below. One switch with both
+// halves always visible says which mode you are in; the groups under it change with the mode (body.cloud-on).
+const C = window.__cloud;
+if (C) {
+  const sw = mk('div', 'ly-sw'); sw.id = 'lyModeSw';
+  const b360 = dress(mk('button'), 'pano', '360', 'The 360 video (P switches)'), bCl = dress(mk('button'), 'cloud', 'Cloud', 'The lidar point cloud, with its own tools (P switches)');
+  b360.type = bCl.type = 'button'; b360.id = 'lySw360'; bCl.id = 'lySwCloud';
+  b360.onclick = () => { C.show(false); b360.blur(); }; bCl.onclick = () => { C.show(true); bCl.blur(); };
+  sw.append(b360, bCl); group().append(sw);
+}
+const gView = group(); gView.classList.add('ly-360only');
 const segF = document.querySelector('.seg button[data-mode="follow"]'), segW = document.querySelector('.seg button[data-mode="world"]');
 const modeBtn = dress(mk('button'), 'follow', 'Follow'); modeBtn.type = 'button'; modeBtn.id = 'lyMode';
 const paintMode = () => { const w = st.mode === 'world'; modeBtn.querySelector('svg').outerHTML = svg(ICON[w ? 'lock' : 'follow']); modeBtn.querySelector('.ly-lab').textContent = w ? 'Locked' : 'Follow';
@@ -50,9 +65,34 @@ const paintMode = () => { const w = st.mode === 'world'; modeBtn.querySelector('
 modeBtn.onclick = () => { (st.mode === 'world' ? segF : segW).click(); modeBtn.blur(); };
 new MutationObserver(paintMode).observe(segF, { attributes: true, attributeFilter: ['class'] }); paintMode();
 gView.append(modeBtn, dress($('ahead'), 'ahead', 'Ahead', 'Look straight ahead of the robot (R)'));
-if ($('cloudBtn')) gView.append(proxy($('cloudBtn'), 'cloud', 'Cloud', 'Switch to the point cloud (P)', o => /360/.test(o.textContent) ? { icon: 'pano', label: '360', tip: 'Back to the 360 view (P)' } : { icon: 'cloud', label: 'Cloud', tip: 'Switch to the point cloud (P)' }));
+// cloud tools: how you look (with the robot, on your own, from above), what is drawn, measuring, the full cloud file
+const cloudBtns = {};
+if (C) {
+  const gC = group(), gC2 = group(); gC.classList.add('ly-cloudonly'); gC2.classList.add('ly-cloudonly');
+  const cb = (g, key, icon, label, tip, fn) => { const b = dress(mk('button'), icon, label, tip); b.type = 'button'; b.id = 'lyC_' + key; b.onclick = () => { fn(); b.blur(); }; g.append(b); cloudBtns[key] = b; return b; };
+  cb(gC, 'robot', 'robot', 'Robot', 'Robot view: the eye at the 360 camera, moving with the robot as the video plays; drag looks around (V)', () => C.setView('robot'));
+  cb(gC, 'free', 'free', 'Free', 'Free view: walk through the cloud on your own. Click the floor plan to stand there, drag to look, wheel or arrow keys to move, Q / E down / up, Shift faster (F)', () => C.setView('free'));
+  cb(gC, 'top', 'top', 'Top', 'The whole route from above, like the floor plan; drag turns, right-drag moves (T)', () => C.overview(89.5));
+  cb(gC2, 'cut', 'layers', 'No ceiling', 'What is drawn: no ceiling, no ceiling or floor, everything, or a slice 1.0-1.5 m above the floor (K)', () => C.nextCut());
+  if ($('measureBtn')) { const m = proxy($('measureBtn'), 'ruler', 'Measure', 'Measure between two points on the cloud (D)'); m.id = 'lyC_measure'; gC2.append(m); cloudBtns.measure = m; }
+  if (C.las) {
+    const a = dress(mk('a'), 'las', 'LAS', ''); a.id = 'lyC_las'; a.download = ''; gC2.append(a); cloudBtns.las = a;
+    const sync = () => { a.href = C.las.getAttribute('href') || ''; a.title = (C.las.title || 'Every point of the map as LAS') + ` - ${C.las.textContent.replace('Download LAS', '').trim().replace(/^\(|\)$/g, '') || 'full detail'}`; a.classList.toggle('ly-hidden', C.las.classList.contains('hidden')); };
+    new MutationObserver(sync).observe(C.las, { attributes: true, childList: true, characterData: true, subtree: true }); sync();
+  }
+  const paintCloud = () => {
+    for (const k of ['robot', 'free']) cloudBtns[k].classList.toggle('on', C.view === k);
+    cloudBtns.top.classList.toggle('on', C.view === 'orbit');
+    const L = cloudBtns.cut.querySelector('.ly-lab'); L.textContent = C.cutLabel; cloudBtns.cut.classList.toggle('wrap', C.cutLabel.length > 10);
+    $('lySw360').classList.toggle('on', !C.on); $('lySwCloud').classList.toggle('on', C.on);
+  };
+  C.onChange = paintCloud;
+  const prevToggle = C.onToggle; C.onToggle = v => { if (prevToggle) prevToggle(v); paintCloud(); if (V.hooks.resize) V.hooks.resize(); };
+  paintCloud();
+}
 const gNotes = group();
-gNotes.append(proxy($('addNote'), 'note', 'Note', 'Add a note: click around the thing on the view (N)', o => /Finish/.test(o.textContent) ? { label: 'Finish' } : { label: 'Note' }));
+const noteP = proxy($('addNote'), 'note', 'Note', 'Add a note: click around the thing on the view (N)', o => /Finish/.test(o.textContent) ? { label: 'Finish' } : { label: 'Note' });
+noteP.classList.add('ly-360only'); gNotes.append(noteP);
 const listP = proxy($('notesBtn'), 'list', 'Notes', 'Show / hide the notes list (L)', o => { const m = /\((\d+)\)/.exec(o.textContent); return { label: m ? `Notes ${m[1]}` : 'Notes' }; });
 gNotes.append(listP);
 const gOut = group();
@@ -71,7 +111,8 @@ if (!/^\/run\//.test(location.pathname)) fetch('api/site-link').then(r => r.ok ?
 // ---------------- right edge: zoom and measure ----------------
 const strip = mk('div', 'panel ly-strip'); strip.id = 'lyStrip'; document.body.append(strip);
 const zIn = dress(mk('button'), 'plus', '', 'Zoom in (+, wheel, pinch)'), zOut = dress(mk('button'), 'minus', '', 'Zoom out (−)');
-zIn.type = zOut.type = 'button'; zIn.onclick = () => V.zoom(1 / 1.2); zOut.onclick = () => V.zoom(1.2);
+zIn.type = zOut.type = 'button';
+zIn.onclick = () => (C && C.on ? C.zoom(1 / 1.2) : V.zoom(1 / 1.2)); zOut.onclick = () => (C && C.on ? C.zoom(1.2) : V.zoom(1.2));
 strip.append(zIn, zOut);
 if ($('measureBtn')) strip.append(dress($('measureBtn'), 'ruler', '', 'Measure between two points (D)'));
 
