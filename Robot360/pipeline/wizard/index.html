@@ -68,6 +68,7 @@
   <h1>Robot360 capture wizard</h1>
   <span class="pill" id="presetPill"></span>
   <span class="sp"></span>
+  <span class="pill" id="x5Pill" style="display:none;cursor:pointer" onclick="x5PillCheck(this)"></span>
   <span class="pill" id="connPill" style="display:none" title="Checked every 5 s. Out of range is normal while the robot walks its route: everything keeps recording on the robot and the X5."></span>
   <span class="pill" id="recPill" style="display:none"></span>
   <span class="pill" id="sessPill">no session</span>
@@ -199,6 +200,16 @@ function header() {
       : [`robot out of range${C.lastSeen ? ` for ${ago((C.now - C.lastSeen) / 1000)}` : ''}${S.rec ? ' – still recording on the robot' : ''}`, S.rec ? 'pill warn' : 'pill bad'];
     cp.textContent = t; cp.className = cls;
     cp.title = `Laptop Wi-Fi: ${C.ssid || 'not connected'}${C.rejoin ? `\n${C.rejoin}` : ''}\nChecked every 5 s. Out of range is normal while the robot walks its route: everything keeps recording on the robot and the X5.`;
+  }
+  const xp = document.getElementById('x5Pill'), X = ST.x5;
+  xp.style.display = X && !ST.offline ? '' : 'none';
+  if (X && !xp.dataset.busy) {
+    const hm = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), ago = t => { const s = (X.now - t) / 1000; return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : `at ${hm(t)}`; };
+    const bat = Number.isFinite(X.battery) ? ` · ${Math.round(X.battery * 100)}%` : '';
+    const [t, cls] = !X.at ? ['X5 not checked yet', 'pill'] : X.ok === false ? [`X5 not reached ${ago(X.at)}`, 'pill bad']
+      : X.recording ? [`X5 recording since ${hm(X.recording)}${bat}`, 'pill on'] : [`X5 connected ${ago(X.at)}${bat}`, 'pill on'];
+    xp.textContent = t; xp.className = cls;
+    xp.title = `Click to check the X5 now. The laptop reaches the X5 only by leaving the robot Wi-Fi for about 10 s, so this shows the last X5 contact, not a live link.${X.err ? '\nLast error: ' + X.err : ''}`;
   }
   const cw = document.getElementById('connWait');
   if (cw) { const up = !!(C && C.robot); cw.style.display = up ? 'none' : ''; }
@@ -409,6 +420,10 @@ function x5Row(op) {
     <button class="b" onclick="doX5(this,'start')">Start X5</button><button class="b stop" onclick="doX5(this,'stop')">Stop X5</button>
     <button class="b" onclick="doX5(this,'status')">X5 battery and card</button></div>
     <div class="note">The laptop leaves the robot Wi-Fi for about 10-20 s and comes back by itself.</div>${outBox('x5' + op)}`;
+}
+async function x5PillCheck(el) {
+  if (el.dataset.busy) return; el.dataset.busy = '1'; el.textContent = 'Checking the X5… (up to a minute)'; el.className = 'pill';
+  try { await api('x5', { op: 'status', session: S.session }); } finally { delete el.dataset.busy; await refresh(); }
 }
 async function doCams(b, action, box) {
   if (!S.session) return alert('Pick the session first.');

@@ -87,6 +87,19 @@ async function connPass() {
 }
 setInterval(connPass, 5000); connPass();
 
+// Last X5 contact, for the top bar. The laptop only reaches the X5 by leaving the robot Wi-Fi for ~10 s, so this is the
+// result of the last X5 command (any button, Start/Stop all, Copy), not a live check. Every X5 hop goes through here.
+const X5S = { ok: null, at: null, battery: null, recording: null, err: null };
+async function withX5s(fn, opts) {
+  try {
+    const r = await withX5(async (osc) => { const out = await fn(osc); try { const st = await osc.state(); if (Number.isFinite(st.state?.batteryLevel)) X5S.battery = st.state.batteryLevel; } catch { } return out; }, opts);
+    Object.assign(X5S, { ok: true, at: Date.now(), err: null }); return r;
+  } catch (e) {
+    if (!/busy with another X5 command/.test(e.message)) Object.assign(X5S, { ok: false, at: Date.now(), err: e.message });
+    throw e;
+  }
+}
+
 // Free space on the robot where a run is recorded (~/robot360_cams and ~/robot360_bags; the smaller of the two).
 // About 20 MB per minute: front camera ~13, rear ~5.5 (7 Dec camera test), pose recording ~1 (7 Dec run: 5.4 MB).
 const MB_PER_MIN = 20, MIN_FREE_MB = 1024;
@@ -300,7 +313,7 @@ function x5WifiDownload(dir, name) {
   const lrvName = name.replace(/^VID_/i, 'LRV_').replace(/_00_(\d+)\.mp4$/i, '_01_$1.lrv');
   job = { state: 'copying', what: 'x5', files: [name, lrvName], done: 0, total: 0, started: Date.now(), out: 'over the X5 Wi-Fi (the laptop is off the robot Wi-Fi until this ends)\n' };
   const j = job;
-  withX5(async (osc) => {
+  withX5s(async (osc) => {
     const all = await osc.listAll(), want = [name, lrvName].map(n => all.find(e => e.name === n)).filter(Boolean);
     if (!want.length) throw new Error(`${name} is not on the X5 card`);
     j.total = want.reduce((s, e) => s + e.size, 0);
@@ -366,7 +379,7 @@ async function collect(dir, { robot = true, parts = ['robot', 'x5', 'front', 'ex
 
 // ---------- actions ----------
 const actions = {
-  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() } }; },
+  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() }, x5: { ...X5S, now: Date.now() } }; },
 
   // robot check: answers on its app port (position, battery, localisation), read-only
   async check() {
@@ -428,12 +441,12 @@ const actions = {
     if (bag.ok || c.ok) { CONN.recording = session; CONN.robotSsid = await wlanSsid() || CONN.robotSsid; }
     if (x5) {
       try {
-        const r = await withX5(async (o) => {
+        const r = await withX5s(async (o) => {
           await o.startVideo();
           const st = await o.state(), sp = await o.getOptions(['remainingSpace', 'totalSpace']).catch(() => null);   // card space: not every camera reports it
           return { st, sp: sp?.results?.options || null };
         });
-        res.x5 = true; setRun(dir, { x5Started: new Date().toISOString(), x5File: null });
+        res.x5 = true; X5S.recording = Date.now(); setRun(dir, { x5Started: new Date().toISOString(), x5File: null });
         // the X5 reports card space in KB, not bytes (8 Dec: remainingSpace 228234240, totalSpace 249806848 on a 256 GB card)
         const kb = v => Number.isFinite(v) ? v * 1024 : NaN, free = kb(r.out.sp?.remainingSpace), total = kb(r.out.sp?.totalSpace);
         const card = Number.isFinite(free) ? `, card ${gb(free)} free${Number.isFinite(total) ? ` of ${gb(total)}` : ''}` : '';
@@ -449,9 +462,9 @@ const actions = {
     if (!await reach()) return { ok: false, unreachable: true, parts: {}, out: `Robot not reachable yet (${NOS}), laptop Wi-Fi: ${await wlanSsid() || 'not connected'}. Nothing was stopped: the robot and the X5 keep recording.\nWait until the top bar shows "robot connected", then press Stop all recording again.` };
     if (x5) {
       try {
-        const r = await withX5(o => o.stopVideo());
+        const r = await withX5s(o => o.stopVideo());
         const res0 = r.out?.results || {}, file = [].concat(res0._localFileUrls || res0.fileUrls || res0.fileUrl || [])[0];
-        res.x5 = true; if (file) setRun(dir, { x5File: basename(file) });
+        res.x5 = true; X5S.recording = null; if (file) setRun(dir, { x5File: basename(file) });
         out.push(`X5: stopped${file ? `, file ${basename(file)}` : ''}\n${r.log.join('\n')}`);
       } catch (e) { res.x5 = false; out.push(`X5: FAILED - ${e.message}${e.log ? '\n' + e.log.join('\n') : ''}\nPress stop on the camera itself.`); }
     }
@@ -494,7 +507,7 @@ const actions = {
     else if (m) {
       try {
         const same = new RegExp(`^(VID|LRV)_${m[1]}_\\d{2}_${m[2]}\\.(mp4|insv|lrv)$`, 'i');
-        const x = await withX5(async (o) => {
+        const x = await withX5s(async (o) => {
           const pick = (await o.listAll()).filter(e => same.test(e.name || ''));
           if (!pick.length) return { names: [], left: [] };
           await o.deleteClips(pick.map(e => e.fileUrl));
@@ -628,10 +641,10 @@ const actions = {
   async x5({ op, session }) {
     const t0 = Date.now(), dir = session ? sessionDir(session) : null;
     try {
-      const r = await withX5(async (osc) => {
-        if (op === 'start') { await osc.startVideo(); if (dir) setRun(dir, { x5Started: new Date().toISOString(), x5File: null }); return 'X5 recording started'; }
+      const r = await withX5s(async (osc) => {
+        if (op === 'start') { await osc.startVideo(); X5S.recording = Date.now(); if (dir) setRun(dir, { x5Started: new Date().toISOString(), x5File: null }); return 'X5 recording started'; }
         if (op === 'stop') {
-          const s = await osc.stopVideo(), res0 = s?.results || {}, urls = [].concat(res0._localFileUrls || res0.fileUrls || res0.fileUrl || []);
+          const s = await osc.stopVideo(); X5S.recording = null; const res0 = s?.results || {}, urls = [].concat(res0._localFileUrls || res0.fileUrls || res0.fileUrl || []);
           if (dir && urls[0]) setRun(dir, { x5File: basename(urls[0]) });
           return `X5 stopped: ${urls.map(u => basename(u)).join(', ') || 'no file named'}`;
         }

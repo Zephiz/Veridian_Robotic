@@ -131,3 +131,8 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   under 1 GB) and reports the X5 card space when the camera gives it; Is it recording? shows the robot space too.
   Redo – delete now also deletes that attempt's X5 clip + .lrv from the card (guarded: never "all"/"video", only
   exact clip URLs; checked gone afterwards). Guard tested offline; neither part tried on the robot or the X5 yet.
+
+- 2026-12-08 10:35 Wizard: X5 pill in the top bar beside the robot pill. Shows the last X5 contact (time, battery, or
+  "recording since"), not a live link, since each check takes the laptop off the robot Wi-Fi; click it to check now.
+  Tested: not-checked and not-reached states live (X5 SSID visible but the join failed today), connected/recording
+  states rendered with test values. Check X5 on step 2 was pushed earlier (917d708).
