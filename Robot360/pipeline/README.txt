@@ -63,6 +63,10 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
     test\camera-height-browser.mjs  camera height in the Display menu: default, set, saved, reload, Fitted (13 checks)
     test\viewer-shot.mjs     read-only evidence screenshots of ANY viewer, a real session too (8 checks; --phone adds 2)
     test\measure-drag-check.mjs  dragging a measurement on the floor plan and in the 360 view, any session (37 checks)
+    test\measure-synthetic.mjs  renders a SYNTHETIC room with known sizes (12 x 6 x 2.6 m, pillar, crate) and its cloud,
+                             no fixtures needed; test\measure-browser.mjs checks the ruler on it against the true sizes:
+                             360 / cloud, Level / Vertical / Shift, snap to ends, 360 <-> Cloud keeps the selected one,
+                             dragging in the cloud and the 360 view, Delete + Undo, Ctrl+Z, tablet (31)
     test\site-synthetic.mjs  makes a synthetic site from run 003 (labelled SYNTHETIC); test\site-browser.mjs checks it (25)
     test\compare-synthetic.mjs  renders a room as three SYNTHETIC runs (no fixtures needed); test\compare-browser.mjs
                              checks compare playback on it: both sides play, follow, turn, switch dates, tablet / phone (22)

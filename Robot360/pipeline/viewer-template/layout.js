@@ -82,7 +82,7 @@ if (C) {
   }
   const paintCloud = () => {
     for (const k of ['robot', 'free']) cloudBtns[k].classList.toggle('on', C.view === k);
-    cloudBtns.top.classList.toggle('on', C.view === 'orbit');
+    cloudBtns.top.classList.toggle('on', C.view === 'orbit' && C.cam.pitch > 85);   // orbiting a measurement is not the top view
     const L = cloudBtns.cut.querySelector('.ly-lab'); L.textContent = C.cutLabel; cloudBtns.cut.classList.toggle('wrap', C.cutLabel.length > 10);
     $('lySw360').classList.toggle('on', !C.on); $('lySwCloud').classList.toggle('on', C.on);
   };

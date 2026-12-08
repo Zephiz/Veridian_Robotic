@@ -10,9 +10,11 @@ data\ and media\ are written for that run).
                  opens in robot view (V): from the 360 camera, looking where the 360 view looks, moving with the
                  robot as the video plays; Top view (T) / Go to robot (G) / right-drag switch to the free view;
                  K cycles ceiling hidden / everything / a 1.0-1.5 m slice; "Download LAS" = data\cloud_full.las
-  measure.js     D: point-to-point measuring in the 360 view or the cloud, with the precision next to the number
-                 (data\measurements.json); on the floor plan an end, or the middle (both ends), can be dragged flat
-                 (height kept); in the 360 view the same up and down (spot on the plan kept); also while measuring; "reset" undoes
+  measure.js     D: the ruler, the same in the 360 view, the cloud and on the floor plan (data\measurements.json). A bar at
+                 the top while measuring: live distance, Free / Level / Vertical (Shift: the nearer of the two), Snap
+                 to ends, Undo point, Done. Click a measurement anywhere to select it; drag an end onto another
+                 surface (360 / cloud) or flat on the plan, the middle up / down (flat on the plan); Delete + Undo,
+                 Ctrl+Z; "Reset ends"; a selected measurement stays in view when switching 360 / Cloud
   notes.js also  assigned to and due date (typed, never filled in), filters by category / severity / room, sort,
                  Print = report of the listed notes (browser Print / Save as PDF)
   tools.js       Share menu: link to this exact view (#view=time,direction,pitch,zoom,mode), S = picture of the
@@ -63,6 +65,7 @@ Test without recordings (run 003 fixtures):
   node serve.mjs --session <out folder>
   node ..\test\measure-check.cjs        (browser check: needs Playwright + Chromium)
   node ..\test\measure-drag-check.mjs  (browser check, any session: dragging a measurement on the floor plan and in the 360 view)
+  node ..\test\measure-synthetic.mjs <scratch>, then serve it and node ..\test\measure-browser.mjs  (the ruler against known sizes)
   node ..\test\viewer-browser.mjs --shots <folder>   (35 checks of the tools above, desktop and tablet; adds a test
                                                       note and room to that scratch viewer)
   BIM compare: node ..\test\bim-run003.mjs, then ..\test\bim-browser.mjs (see docs/design/BIM_COMPARE_PLAN.md)

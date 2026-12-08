@@ -184,7 +184,15 @@ function matrices() {
   const Pm = [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
   const M = new Float32Array(16);
   for (let c = 0; c < 4; c++) for (let rr = 0; rr < 4; rr++) { let s = 0; for (let k = 0; k < 4; k++) s += Pm[k * 4 + rr] * Vw[c * 4 + k]; M[c * 4 + rr] = s; }
-  mvp = M; return { right: r, up, fwd: f };
+  mvp = M; basis = { right: r, up, fwd: f, eye: eye.slice(), fov: cam.fov, a }; return basis;
+}
+let basis = null;
+// CSS pixel on the cloud canvas -> the ray through it: { o: eye, d: unit direction } (measure.js: level / vertical ends)
+function ray(cx, cy) {
+  if (!basis) return null;
+  const r = cv.getBoundingClientRect(), t = Math.tan(basis.fov * D2R / 2), sx = ((cx - r.left) / cv.clientWidth * 2 - 1) * t * basis.a, sy = (1 - (cy - r.top) / cv.clientHeight * 2) * t;
+  const d = [0, 1, 2].map(k => basis.fwd[k] + basis.right[k] * sx + basis.up[k] * sy), L = Math.hypot(...d);
+  return { o: basis.eye, d: d.map(v => v / L) };
 }
 // world point -> CSS pixel position on the cloud canvas (null if behind the camera)
 function project(p, M = mvp) {
@@ -284,10 +292,18 @@ function loop() { if (on && dirty) { dirty = false; draw(); } requestAnimationFr
 requestAnimationFrame(loop);
 
 // ---------------- interaction ----------------
-let drag = null, lastClick = { t: 0, x: 0, y: 0 };
+// C.grab(ev) (measure.js) can take a press instead: it returns { move(ev), end(ev, done) } to drag a measurement's end
+let drag = null, lastClick = { t: 0, x: 0, y: 0 }, grab = null;
 cv.addEventListener('contextmenu', ev => ev.preventDefault());
-cv.addEventListener('pointerdown', ev => { drag = { x: ev.clientX, y: ev.clientY, moved: 0, pan: ev.button === 2 || ev.shiftKey, btn: ev.button }; cv.setPointerCapture(ev.pointerId); });
+cv.addEventListener('pointerdown', ev => {
+  if (grab) return;
+  if (!drag && ev.button === 0 && C.grab) { const g = C.grab(ev); if (g) { grab = { id: ev.pointerId, ...g }; try { cv.setPointerCapture(ev.pointerId); } catch { } return; } }
+  drag = { x: ev.clientX, y: ev.clientY, moved: 0, pan: ev.button === 2 || ev.shiftKey, btn: ev.button, touch: ev.pointerType !== 'mouse' }; cv.setPointerCapture(ev.pointerId);
+});
+const grabEnd = ev => { if (grab && ev.pointerId === grab.id) { const g = grab; grab = null; g.end(ev, ev.type === 'pointerup'); return true; } return false; };
+cv.addEventListener('pointercancel', ev => { if (grabEnd(ev)) return; drag = null; });
 cv.addEventListener('pointermove', ev => {
+  if (grab) { if (ev.pointerId === grab.id) grab.move(ev); return; }
   if (!drag) { if (C.hover) C.hover(ev); return; }
   const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
   if (drag.moved < 4) return;
@@ -307,7 +323,8 @@ cv.addEventListener('pointermove', ev => {
   dirty = true;
 });
 cv.addEventListener('pointerup', ev => {
-  const d = drag; drag = null; if (!d || d.moved >= 4 || d.btn !== 0) return;
+  if (grabEnd(ev)) return;
+  const d = drag; drag = null; if (!d || d.moved >= (d.touch ? 10 : 4) || d.btn !== 0) return;   // a finger wobbles more than a mouse
   // double-click (same spot, quickly) centres the view there; not while measuring, where two quick clicks are two points
   const now = performance.now(), dbl = !(C.busy && C.busy()) && now - lastClick.t < 320 && Math.hypot(ev.clientX - lastClick.x, ev.clientY - lastClick.y) < 6;
   lastClick = { t: dbl ? 0 : now, x: ev.clientX, y: ev.clientY };
@@ -336,6 +353,7 @@ let left = null;
 const look360 = () => [st.frame, Math.round(V.viewMapHeading() * 10), Math.round(st.pitch * 10), Math.round(st.fov)].join();
 function show(v) {
   v = v === undefined ? !on : !!v; if (v === on) return;
+  if (C.beforeToggle) C.beforeToggle(v);   // measure.js: is a selected measurement on screen? then it stays in view
   on = v;
   for (const e of [cv, ov]) e.classList.toggle('hidden', !on);
   bar.classList.add('hidden');   // the cloud's tools are on the rail now (layout.js)
@@ -417,12 +435,13 @@ hooks.mapClick = ev => {
 };
 
 const C = window.__cloud = {
-  show, get on() { return on; }, load, pick, project: p => project(p), redraw() { dirty = true; },
+  show, get on() { return on; }, load, pick, project: p => project(p), ray, redraw() { dirty = true; }, paint: () => paintState(),
   flyTo(p, dist) { setFollow(false); cam.tx = p[0]; cam.ty = p[1]; cam.tz = p[2]; if (dist) cam.dist = dist; dirty = true; },
   get cam() { return cam; }, overview, get points() { return P; }, setCeiling, setCut, get cut() { return cut; }, goRobot, canvas: cv, info: INFO, setFollow, get follow() { return follow; },
   get view() { return view; }, setView, standAt, walk, zoom, nextCut, get cutLabel() { return CUTS[cut]; }, cuts: CUTS, get eye() { return eye; }, las: aLas, hints: HINTS,
   onChange: null,   // layout.js repaints the rail on view / layer changes
   // set by measure.js: extraLines() -> [{a, b, color}], afterDraw(ctx, project), click(ev) / keydown(ev) -> handled?, hover(ev), busy()
-  extraLines: null, afterDraw: null, click: null, keydown: null, hover: null, busy: null, onToggle: null,
+  // grab(ev) -> { move(ev), end(ev, done) } | null, beforeToggle(toCloud)
+  extraLines: null, afterDraw: null, click: null, keydown: null, hover: null, busy: null, onToggle: null, grab: null, beforeToggle: null,
 };
 })();

@@ -1,20 +1,30 @@
-// measure.js - point-to-point measuring in the 360 view and in the point cloud.
-// D (or the "Measure" button), then click two points. In the 360 view each click is ray-cast into the lidar cloud
-// (the same code that pins notes), in the point cloud it snaps to the nearest cloud point under the cursor. Both
-// points are in the map frame, so a measurement can be started in one frame and finished in another, and it shows in
-// both views and on the floor plan. The precision is shown next to every number: the web cloud is on a 3 cm grid and
-// comes from the mapping run, so it is not a survey; data/cloud_full.las has every point for CloudCompare.
-// On the floor plan, either end of a measurement can be dragged to where it should be (a click on a far wall or through
-// a gap sometimes pins it on the wrong surface): the end moves flat across the plan, keeps its height, and the distance
-// follows in every view. In the 360 view an end is dragged up and down instead (its spot on the plan kept), so the plan
-// and the 360 view together place it anywhere. Grabbing the line between the ends moves both together, in either view.
-// This works while measuring too. The clicked ends are kept (m.picked), so "reset" puts them back.
+// measure.js - the ruler: point-to-point measuring in the 360 view, the point cloud and on the floor plan.
+// One ruler, the same in every view (overhaul, Hafiz 8 Dec):
+//  - Measure (D, the ruler on the right edge or the cloud rail) opens a small bar at the top: what to click next, the
+//    live distance, Free / Level / Vertical (the second end at the first end's height, or straight above / below it;
+//    Shift picks the nearer of the two for one click), "Snap to ends" (a click near the end of another measurement
+//    takes that exact point, so measurements chain), Undo point (Backspace) and Done (Esc).
+//  - In the 360 view each click is ray-cast into the lidar cloud (the same code that pins notes); in the point cloud it
+//    takes the nearest cloud point under the pointer. Both are in the map frame, so a measurement can be started in one
+//    view and finished in the other, and every measurement shows in both views and on the floor plan.
+//  - A click (tap) on a measurement selects it, in any view or in the list. The selected one is blue, its label says
+//    the distance, ± precision and the across / up-down parts (drawn as a dashed right angle when it slopes).
+//  - Dragging an end: in the 360 view and the cloud it goes onto the surface under the pointer (Level / Vertical, or
+//    Shift, keep it level with or straight above the other end); on the plan it moves flat, keeping its height.
+//    Dragging the middle: on the plan it moves the whole measurement flat, in the 360 view and the cloud up / down.
+//    Mouse: any measurement; finger: the selected one, so looking around stays easy on a tablet. Esc cancels a drag.
+//  - Delete (or × in the list) removes the selected one at once, with Undo in the message; Ctrl+Z undoes the last
+//    change (new, moved, deleted). "Reset ends" in the list puts moved ends back where they were clicked.
+//  - Switching 360 <-> Cloud with a selected measurement on screen keeps it in view: the cloud orbits it, the 360 view
+//    goes to the moment that sees it best (8 Dec: the view jumped back to the robot).
+// The precision is shown next to every number: the web cloud is on a 3 cm grid and comes from the mapping run, so it is
+// not a survey; data/cloud_full.las has every point for CloudCompare.
 // serve.mjs saves measurements to data/measurements.json (browser storage if there is no server).
 (() => {
 'use strict';
 const V = window.__viewer, NT = window.__notes, C = window.__cloud;
 if (!V || !V.hooks || !NT) return;
-const { T, FPS, D2R, fx, fy, fh, ffwd, fmt, hooks, st, pv, cv } = V;
+const { T, FPS, D2R, fx, fy, fmt, hooks, st, pv, cv } = V;
 const CAM = T.camera || { floorZ: -0.58, ceilZ: 2.15 };
 const INFO = T.cloudInfo || { grid: 0.03 };
 const GRID = INFO.grid || 0.03;
@@ -22,17 +32,23 @@ const $ = id => document.getElementById(id);
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const r3 = v => Math.round(v * 1000) / 1000;
 const LS = 'robot360.measurements.v1' + (T.id ? ':' + T.id : '');
+const OPT_LS = 'robot360.measure.opts';
 const SHOW_NEAR = 9;   // m: in the 360 view, measurements farther than this from the camera are not drawn (unless selected)
-const COL = '#ffe14d', COL_RGB = [1, 0.88, 0.3, 1], COL_SEL = [0.31, 0.70, 1, 1];
+const COL = '#ffe14d', COL_SEL = '#4fb3ff', COL_LOCK = '#6ef0c8';
+const rgba = h => { const v = parseInt(h.slice(1), 16); return [(v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255, 1]; };
 const mapped = (() => { if (!INFO.mapped) return null; const d = new Date(INFO.mapped); return isNaN(d) ? INFO.mapped : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); })();
-const SOURCE = mapped ? `Point cloud from the ${mapped} mapping run` : 'Point cloud from the robot\'s map';
+const SOURCE = mapped ? `Point cloud from the ${mapped} mapping run` : INFO.from ? `Point cloud from ${INFO.from}` : 'Point cloud from the robot\'s map';
 
 let doc = { version: 1, items: [] }, storage = 'loading', saveTimer = 0;
-let mode = null;          // { a: point | null, view: '360' | 'cloud' } while measuring
-let hoverPt = null;       // live end point under the cursor while measuring
+let mode = null;          // { a: point | null } while measuring
+let hoverPt = null;       // live end point under the pointer while measuring (with .view)
 let selected = null, showAll = true, toastTimer = 0;
-let drag = null;          // { m, part: 'a' | 'b' | 'mid', view: 'plan' | '360', snap, from, moved, cancelled } while dragging
-let hover360 = null;      // { m, part } under the mouse in the 360 view (what a press would move)
+let drag = null;          // { m, part: 'a' | 'b' | 'mid', view: 'plan' | '360' | 'cloud', snap, from, moved, cancelled } while dragging
+let hoverGrab = null;     // { m, part, view } under the mouse in the 360 view or the cloud (what a press would move)
+let shift = false;        // Shift held: Level or Vertical, whichever is nearer
+const opts = (() => { try { return { lock: 'free', snap: true, ...JSON.parse(localStorage.getItem(OPT_LS) || '{}') }; } catch { return { lock: 'free', snap: true }; } })();
+const undoStack = [];
+const cloudOn = () => !!(C && C.on);
 
 // ---------------- geometry ----------------
 const dirToC = ([lon, lat]) => { const a = lon * D2R, b = lat * D2R; return [Math.cos(b) * Math.sin(a), Math.sin(b), Math.cos(b) * Math.cos(a)]; };
@@ -141,21 +157,102 @@ const errOf = m => errAB(m.ea, m.eb);
 const plusMinus = m => `±${Math.round(errOf(m) * 100)} cm`;
 const above = p => p[2] - CAM.floorZ;
 
+// ---------------- snapping and Level / Vertical ----------------
+const SNAP_PX = ev => ev && ev.pointerType && ev.pointerType !== 'mouse' ? 24 : 12;
+const projIn = view => view === 'cloud' ? p => C.project(p) : p => NT.project(p);
+// the end of another measurement near the pointer (not the one being dragged): that exact point
+function snapToEnd(x, y, view, ev, skip) {
+  if (!opts.snap) return null;
+  const P = projIn(view); let best = null, bd = SNAP_PX(ev);
+  const cam = view === '360' ? NT.camAt(st.frame) : null;
+  for (const m of doc.items) {
+    if (!shownIn(m, view, cam)) continue;
+    for (const end of ['a', 'b']) {
+      if (skip && skip.m === m && (skip.part === end || skip.part === 'mid')) continue;
+      const S = P(m[end]); if (!S) continue;
+      const d = Math.hypot(S[0] - x, S[1] - y); if (d < bd) { bd = d; best = { p: m[end].slice(), err: end === 'a' ? m.ea : m.eb, src: end === 'a' ? m.srcA : m.srcB, snapped: 'end', ref: m.num }; }
+    }
+  }
+  return best;
+}
+// the lock for this click: 'level' | 'vertical' | null; Shift picks the nearer one for a free point h
+function lockFor(a, h) {
+  if (!a) return null;
+  if (opts.lock !== 'free') return opts.lock;
+  if (!shift || !h) return null;
+  return Math.abs(h.p[2] - a[2]) > Math.hypot(h.p[0] - a[0], h.p[1] - a[1]) ? 'vertical' : 'level';
+}
+// where the pointer's ray passes the vertical line through xy: 360 view (heightAt) or the cloud (closest approach)
+function vertAt(x, y, xy, view) {
+  if (view === '360') return heightAt(x, y, xy);
+  const R = C.ray(x, y); if (!R) return null;
+  const { o, d } = R, w = [o[0] - xy[0], o[1] - xy[1]], den = 1 - d[2] * d[2]; if (den < 1e-4) return null;
+  const t = -(d[0] * w[0] + d[1] * w[1]) / den; if (t < 0.05) return null;
+  return { z: o[2] + t * d[2], range: t };
+}
+// a point under the pointer for measuring or dragging, with snapping and the lock against `other` (the fixed end)
+function pickPoint(x, y, view, ev, other, skip) {
+  const s = snapToEnd(x, y, view, ev, skip); if (s) return s;
+  const raw = view === 'cloud' ? hitCloud(x, y) : hit360(x, y, other && other.src === 'lidar' && !skip ? other : null);
+  const lock = lockFor(other && other.p, raw);
+  if (!lock || !other) return raw;
+  if (lock === 'level') {
+    if (!raw) return null;
+    return { ...raw, p: [raw.p[0], raw.p[1], other.p[2]], lock: 'level', src: raw.src };
+  }
+  const v = vertAt(x, y, other.p, view); if (!v) return raw;
+  const z = Math.max(CAM.floorZ - 0.5, Math.min(CAM.ceilZ + 1, v.z));
+  const eye = r3(Math.hypot(GRID / 2, Math.max(0.02, v.range * 0.0015)));
+  return { p: [other.p[0], other.p[1], r3(z)], err: Math.max(other.err || GRID / 2, eye), src: other.src, lock: 'vertical', range: r3(v.range) };
+}
+
 // ---------------- page elements ----------------
 const btn = mk('button', '', 'Measure'); btn.id = 'measureBtn'; btn.title = 'Measure the distance between two points (D)';
 $('addNote').before(btn);
-const banner = mk('div', 'ms-banner hidden'); document.body.append(banner);
-const toastEl = mk('div', 'ms-toast'); document.body.append(toastEl);
+const toastEl = mk('div', 'ms-toast'); toastEl.id = 'msToast'; document.body.append(toastEl);
+// the measuring bar, top centre: what to do next, the live distance, Free / Level / Vertical, snap, undo point, done
+const bar = mk('div', 'panel ms-bar hidden'); bar.id = 'msBar';
+const barMsg = mk('div', 'ms-bar-msg'), barStep = mk('span', 'ms-step'), barText = mk('span', 'ms-bar-text'); barMsg.append(barStep, barText);
+const barBtns = mk('div', 'ms-bar-btns');
+const lockSeg = mk('div', 'ms-seg'); lockSeg.id = 'msLock';
+const LOCKS = { free: ['Free', 'The second end goes where you click'], level: ['Level', 'The second end at the same height as the first (a level width or length)'], vertical: ['Vertical', 'The second end straight above or below the first (a height)'] };
+for (const [k, [t, tip]] of Object.entries(LOCKS)) { const b = mk('button', '', t); b.type = 'button'; b.dataset.lock = k; b.title = tip + (k !== 'free' ? '' : ' · hold Shift for Level or Vertical, whichever is nearer'); b.onclick = () => { opts.lock = k; saveOpts(); paintBar(); refreshHover(); }; lockSeg.append(b); }
+const bSnap = mk('button', 'ms-tog', 'Snap to ends'); bSnap.type = 'button'; bSnap.id = 'msSnap'; bSnap.title = 'A click near the end of another measurement takes that exact point, so measurements can share a corner';
+bSnap.onclick = () => { opts.snap = !opts.snap; saveOpts(); paintBar(); refreshHover(); };
+const bUndoPt = mk('button', '', 'Undo point'); bUndoPt.type = 'button'; bUndoPt.title = 'Click the first point again (Backspace)'; bUndoPt.onclick = () => { if (mode) { mode.a = null; hoverPt = null; paintBar(); redraw(); } };
+const bDone = mk('button', 'ms-done', 'Done'); bDone.type = 'button'; bDone.title = 'Stop measuring (Esc or D)'; bDone.onclick = () => stop();
+barBtns.append(lockSeg, bSnap, bUndoPt, bDone); bar.append(barMsg, barBtns); document.body.append(bar);
+for (const b of [...bar.querySelectorAll('button')]) b.addEventListener('pointerdown', e => e.stopPropagation());
+function saveOpts() { try { localStorage.setItem(OPT_LS, JSON.stringify(opts)); } catch { } }
+function paintBar() {
+  bar.classList.toggle('hidden', !mode); document.body.classList.toggle('measuring', !!mode); btn.classList.toggle('on', !!mode);
+  if (!mode) return;
+  for (const b of lockSeg.children) b.classList.toggle('on', b.dataset.lock === opts.lock);
+  bSnap.classList.toggle('on', opts.snap); bUndoPt.disabled = !mode.a;
+  const where = cloudOn() ? 'on the cloud' : 'on the 360 view', touch = matchMedia('(pointer: coarse)').matches, verb = touch ? 'Tap' : 'Click';
+  barStep.textContent = mode.a ? '2' : '1';
+  if (!mode.a) { barText.textContent = `${verb} the first point ${where}`; return; }
+  const h = hoverPt, lock = h && h.lock ? ` · ${h.lock}` : opts.lock !== 'free' ? ` · ${opts.lock}` : '';
+  barText.textContent = h ? `${fmtLen(dist(mode.a.p, h.p))} ±${Math.round(errAB(mode.a.err, h.err) * 100)} cm${lock}${h.snapped ? ` · on #${h.ref}'s end` : ''} · ${verb.toLowerCase()} to finish`
+    : `${verb} the second point${opts.lock !== 'free' ? ` (${opts.lock} with the first)` : ''}`;
+}
+function toast(text, ms = 2800, action = null) {
+  toastEl.textContent = text; toastEl.classList.add('on'); toastEl.classList.toggle('act', !!action);
+  if (action) { const b = mk('button', 'ms-small', action.label); b.type = 'button'; b.onclick = () => { toastEl.classList.remove('on', 'act'); action.fn(); }; toastEl.append(' ', b); }
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('on', 'act'), action ? Math.max(ms, 6000) : ms);
+}
+
+// the list: right side, under the floor plan
 const panel = mk('div', 'panel hidden'); panel.id = 'msPanel';
 const head = mk('div', 'hdr'); const headT = mk('span', '', 'Measurements'); const headBtns = mk('span', 'ms-hbtns');
-const bShow = mk('button', 'ms-small', 'Hide in view'); bShow.title = 'Show or hide measurements on the 360 view and the floor plan';
+const bNew = mk('button', 'ms-small ms-new', '+ Measure'); bNew.title = 'Measure two points (D)'; bNew.onclick = () => mode ? stop() : start();
+const bShow = mk('button', 'ms-small', 'Show: all'); bShow.title = 'Draw every measurement, or only the selected one, on the 360 view, the cloud and the floor plan';
 const bCsv = mk('button', 'ms-small', 'CSV'); bCsv.title = 'Download the measurements as a spreadsheet (CSV)';
 const bClose = mk('button', 'ms-small', '×'); bClose.title = 'Close this list (it opens again with the next measurement)';
-headBtns.append(bShow, bCsv, bClose); head.append(headT, headBtns);
+headBtns.append(bNew, bShow, bCsv, bClose); head.append(headT, headBtns);
 const list = mk('div', 'ms-list');
 // The accuracy note and the CloudCompare link fold into one line under the list, so they never cover measurements
-// (7 Dec: on a 768 px high screen the three lines of text took over most of the panel). Opened, the note scrolls
-// inside the panel instead of growing it.
+// (7 Dec: on a 768 px high screen the three lines of text took over most of the panel).
 const foot = mk('details', 'ms-foot'), footSum = mk('summary', '', 'About accuracy · full-detail cloud');
 panel.append(head, list, foot); document.body.append(panel);
 const footBody = mk('div', 'ms-foot-body');
@@ -164,181 +261,253 @@ footBody.append(mk('div', '', `Web cloud on a ${Math.round(GRID * 100)} cm grid:
 if (INFO.las) { const a = mk('a', '', `Full detail: open ${INFO.las.split('/').pop()} in CloudCompare`); a.href = INFO.las; a.download = ''; footBody.append(a); }
 foot.append(footSum, footBody);
 
-function toast(text, ms = 2800) { toastEl.textContent = text; toastEl.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('on'), ms); }
-function bannerText() {
-  if (!mode) { banner.classList.add('hidden'); return; }
-  banner.classList.remove('hidden');
-  const where = C && C.on ? 'in the point cloud' : 'on the 360 view';
-  banner.textContent = mode.a ? `Click the second point ${where} · Backspace: redo the first · Esc: stop` : `Measure: click the first point ${where} · Esc: stop`;
-}
-
 // ---------------- measuring ----------------
 function start() {
   if (NT.drawing) { toast('Finish the note first'); return; }
-  if (!(C && C.on)) pv.pause();
-  mode = { a: null }; hoverPt = null; btn.classList.add('on'); document.body.classList.add('measuring'); bannerText(); redraw();
-  if (!(C && C.on)) NT.cloudReady.then(() => { });
+  if (!cloudOn()) pv.pause();
+  mode = { a: null }; hoverPt = null; hoverGrab = null; paintBar(); redraw();
 }
-function stop() { mode = null; hoverPt = null; btn.classList.remove('on'); document.body.classList.remove('measuring'); bannerText(); redraw(); }
-async function clickAt(x, y, view) {
+function stop() { mode = null; hoverPt = null; paintBar(); redraw(); }
+async function clickAt(x, y, view, ev) {
+  if (!mode) return;
   if (view === '360') await NT.cloudReady;
-  const h = view === 'cloud' ? hitCloud(x, y) : hit360(x, y, mode.a && mode.a.view === '360' ? mode.a : null);
+  const h = pickPoint(x, y, view, ev, mode.a);
   if (!h) { toast(view === 'cloud' ? 'No point there: click on the cloud itself' : 'No lidar surface there: try a wall, floor or object edge (glass and open air have no points)'); return; }
   if (h.src === 'plane') toast('No lidar points there: that point is on the floor or ceiling height of the map, so it is less certain', 3500);
-  if (!mode.a) { mode.a = { ...h, view, frame: st.frame }; bannerText(); redraw(); return; }
-  const a = mode.a, m = {
+  if (!mode.a) { mode.a = { ...h, view, frame: st.frame }; hoverPt = null; paintBar(); redraw(); return; }
+  const a = mode.a;
+  remember('new measurement');
+  const m = {
     id: Math.random().toString(36).slice(2, 10), num: (doc.items.reduce((s, q) => Math.max(s, q.num || 0), 0) + 1),
-    a: a.p, b: h.p, ea: a.err, eb: h.err, srcA: a.src, srcB: h.src, view: a.view === view ? view : 'both', frame: a.view === '360' ? a.frame : view === '360' ? st.frame : st.frame,
-    label: '', created: new Date().toISOString(), ...(h.snapped ? { snapB: 'wall' } : {}),
+    a: a.p, b: h.p, ea: a.err, eb: h.err, srcA: a.src, srcB: h.src, view: a.view === view ? view : 'both', frame: a.view === '360' ? a.frame : st.frame,
+    label: '', created: new Date().toISOString(), ...(h.snapped === true ? { snapB: 'wall' } : {}), ...(h.lock ? { lock: h.lock } : {}),
   };
   if (m.view === 'cloud') m.frame = viewFrame(m);   // made in the cloud only: the 360 moment that sees it best
   doc.items.push(m); selected = m.id; save();
-  mode.a = null; hoverPt = null; bannerText(); openPanel(); refreshList(); redraw();
+  mode.a = null; hoverPt = null; paintBar(); openPanel(); refreshList(); redraw();
   const p = parts(m.a, m.b);
-  toast(`${fmtLen(p.d)} ${plusMinus(m)}  ·  across ${fmtLen(p.h)}, up/down ${fmtLen(p.v)}` +
-    (h.snapped ? '  ·  second end put on the same wall as the first (the click went past the wall\'s edge)' : ''), h.snapped ? 6000 : 4000);
+  toast(`#${m.num}: ${fmtLen(p.d)} ${plusMinus(m)}  ·  across ${fmtLen(p.h)}, up/down ${fmtLen(p.v)}` +
+    (h.snapped === true ? '  ·  second end put on the same wall as the first (the click went past the wall\'s edge)' : ''), h.snapped === true ? 6000 : 4000);
 }
 // the video frame whose camera is closest to 2.5 m from the measurement's middle (close enough to see it, not on top of it)
 function viewFrame(m) {
-  const mid = [(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2]; let best = 0, bs = Infinity;
+  const mid = midOf(m); let best = 0, bs = Infinity;
   for (let i = 0; i < V.N; i += 3) { const s = Math.abs(Math.hypot(fx(i) - mid[0], fy(i) - mid[1]) - 2.5); if (s < bs) { bs = s; best = i; } }
   return best;
 }
 let hoverRaf = 0, hoverXY = null;
-function hoverAt(x, y, view) {
-  hoverXY = { x, y, view };
+function hoverAt(x, y, view, ev) {
+  hoverXY = { x, y, view, ev: { pointerType: ev && ev.pointerType } };
   if (hoverRaf) return;
-  hoverRaf = requestAnimationFrame(() => { hoverRaf = 0; if (!mode || !hoverXY) return; const h = hoverXY.view === 'cloud' ? hitCloud(hoverXY.x, hoverXY.y) : hit360(hoverXY.x, hoverXY.y, mode.a && mode.a.view === '360' ? mode.a : null); hoverPt = h; redraw(); });
+  hoverRaf = requestAnimationFrame(() => {
+    hoverRaf = 0; if (!mode || !hoverXY) return;
+    const h = pickPoint(hoverXY.x, hoverXY.y, hoverXY.view, hoverXY.ev, mode.a);
+    hoverPt = h ? { ...h, view: hoverXY.view } : null; paintBar(); redraw();
+  });
+}
+const refreshHover = () => { if (mode && hoverXY) hoverAt(hoverXY.x, hoverXY.y, hoverXY.view, hoverXY.ev); else paintBar(); };
+
+// ---------------- drawing (shared by the 360 view and the cloud) ----------------
+function seg2(ctx, A, B, color, w = 2.5) {
+  ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.lineWidth = w + 3; ctx.stroke();
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
+}
+function poly(ctx, pts, color, w = 2.5, dash = null) {
+  ctx.beginPath(); pts.forEach((s, k) => k ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]));
+  if (dash) ctx.setLineDash(dash);
+  ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = w + 3; ctx.stroke(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
+  ctx.setLineDash([]);
+}
+function dot(ctx, S, color, r = 5) { ctx.beginPath(); ctx.arc(S[0], S[1], r, 0, 7); ctx.fillStyle = color; ctx.strokeStyle = '#000b'; ctx.lineWidth = 2; ctx.fill(); ctx.stroke(); }
+function ring(ctx, S, r = 10, color = '#fff') { ctx.beginPath(); ctx.arc(S[0], S[1], r, 0, 7); ctx.strokeStyle = '#000a'; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke(); }
+function midMark(ctx, S, color, r) {   // a small diamond on the middle of a line: it can be grabbed
+  ctx.beginPath(); ctx.moveTo(S[0], S[1] - r); ctx.lineTo(S[0] + r, S[1]); ctx.lineTo(S[0], S[1] + r); ctx.lineTo(S[0] - r, S[1]); ctx.closePath();
+  ctx.fillStyle = color; ctx.strokeStyle = '#000b'; ctx.lineWidth = 1.5; ctx.fill(); ctx.stroke();
+}
+// where a label goes: above S (below with below = true), kept on screen
+function labelBox(ctx, S, lines, below = false) {
+  ctx.font = '600 13px "Segoe UI", system-ui, sans-serif'; const w1 = ctx.measureText(lines[0]).width;
+  ctx.font = '11px "Segoe UI", system-ui, sans-serif'; const w2 = lines[1] ? ctx.measureText(lines[1]).width : 0;
+  const W = ctx.canvas.clientWidth || innerWidth, H = ctx.canvas.clientHeight || innerHeight;
+  const w = Math.max(w1, w2) + 14, h = lines[1] ? 36 : 22;
+  return { x: Math.max(4, Math.min(W - w - 4, S[0] - w / 2)), y: Math.max(4, Math.min(H - h - 4, below ? S[1] + 12 : S[1] - h - 10)), w, h };
+}
+function label(ctx, S, lines, color, below = false, box = labelBox(ctx, S, lines, below)) {
+  const { x, y, w, h } = box;
+  ctx.fillStyle = 'rgba(12,14,20,.88)'; ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 6) : ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = '600 13px "Segoe UI", system-ui, sans-serif'; ctx.fillText(lines[0], x + 7, y + 16);
+  if (lines[1]) { ctx.fillStyle = '#c9ced8'; ctx.font = '11px "Segoe UI", system-ui, sans-serif'; ctx.fillText(lines[1], x + 7, y + 30); }
+  return box;
+}
+const nameOf = m => `#${m.num}${m.label ? ' ' + m.label : ''}`;
+// selected (or hovered): the whole story; the others: just the number and the distance
+const labelLines = (m, full) => { const p = parts(m.a, m.b);
+  return full ? [`${nameOf(m)}: ${fmtLen(p.d)} ${plusMinus(m)}`, `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)}${m.lock ? ' · ' + m.lock : ''}`] : [`${nameOf(m)} · ${fmtLen(p.d)}`]; };
+// a sloping measurement, selected: its across and up/down parts as a dashed right angle (the corner under the higher end)
+function legsOf(m) {
+  const p = parts(m.a, m.b); if (p.v < 0.08 || p.h < 0.08) return null;
+  const lo = m.a[2] <= m.b[2] ? m.a : m.b, hi = lo === m.a ? m.b : m.a;
+  return [lo, [hi[0], hi[1], lo[2]], hi];
+}
+// one view's drawing of all measurements: P(world) -> screen or null, line(a, b) -> screen polyline or null
+function drawAll(ctx, view, P, line) {
+  const cam = view === '360' ? NT.camAt(st.frame) : null;
+  const order = doc.items.filter(m => shownIn(m, view, cam)).sort((p, q) => (p.id === selected) - (q.id === selected));   // the selected one on top
+  const g = drag && drag.view === view ? drag : !drag && hoverGrab && hoverGrab.view === view && !(mode && mode.a) ? hoverGrab : null;
+  const labels = [];
+  for (const m of order) {
+    const sel = m.id === selected, color = sel ? COL_SEL : COL, pts = line(m.a, m.b); if (!pts) continue;
+    poly(ctx, pts, color, sel ? 3 : 2.5);
+    const L = sel && legsOf(m);
+    if (L) { const l1 = line(L[0], L[1]), l2 = line(L[1], L[2]); if (l1) poly(ctx, l1, color, 1.5, [5, 4]); if (l2) poly(ctx, l2, color, 1.5, [5, 4]); }
+    const A = P(m.a), B = P(m.b); if (A) dot(ctx, A, color, sel ? 6 : 5); if (B) dot(ctx, B, color, sel ? 6 : 5);
+    const Mp = P(midOf(m)), M = Mp || pts[pts.length >> 1];
+    if (sel && Mp) midMark(ctx, M, color, 5);
+    // the label only where its middle is on screen (8 Dec: labels of lines running off screen piled up at the edges)
+    const W = ctx.canvas.clientWidth || innerWidth, H = ctx.canvas.clientHeight || innerHeight, inView = Mp && Mp[0] > 30 && Mp[0] < W - 30 && Mp[1] > 30 && Mp[1] < H - 30;
+    const full = sel || !!(g && g.m === m);
+    if (inView && !(drag && drag.m === m && drag.moved)) labels.push({ M, lines: labelLines(m, full), color, first: full });
+  }
+  // labels: the selected / hovered one first, then the others where they do not cover one already drawn
+  const taken = [], hit = (a, b) => a.x < b.x + b.w + 3 && b.x < a.x + a.w + 3 && a.y < b.y + b.h + 3 && b.y < a.y + a.h + 3;
+  for (const L of [...labels.filter(l => l.first), ...labels.filter(l => !l.first)]) {
+    const box = labelBox(ctx, L.M, L.lines);
+    if (!L.first && taken.some(t => hit(t, box))) continue;
+    taken.push(label(ctx, L.M, L.lines, L.color, false, box));
+  }
+  if (g) {   // what a press would move (hover), or what is being moved: a ring, and live numbers while dragging
+    const m = g.m, Pt = g.part === 'mid' ? midOf(m) : m[g.part], S = P(Pt);
+    if (S) {
+      ring(ctx, S, 10, drag && drag.lock ? COL_LOCK : '#fff');
+      const p = parts(m.a, m.b);
+      if (g === drag && drag.moved) label(ctx, S, [`${nameOf(m)}: ${fmtLen(p.d)} ${plusMinus(m)}`, g.part === 'mid' ? `ends ${above(m.a).toFixed(2)} m and ${above(m.b).toFixed(2)} m above the floor`
+        : `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)}${drag.lock ? ' · ' + drag.lock : drag.onEnd ? ` · on #${drag.onEnd}'s end` : ''}`], COL_SEL, true);
+      else if (g !== drag) label(ctx, S, [g.part === 'mid' ? 'Drag: raise or lower the whole line' : 'Drag: move this end onto another surface', g.part === 'mid' ? 'on the floor plan it moves flat' : 'Shift: keep it level / vertical with the other end'], '#fff', true);
+    }
+  }
+  if (!mode) return;
+  const hv = hoverPt && hoverPt.view === view ? hoverPt : null, lockCol = hv && hv.lock ? COL_LOCK : '#fff';
+  if (!mode.a) { if (hv) { const S = P(hv.p); if (S) { dot(ctx, S, hv.src === 'plane' ? '#ff9f43' : '#fff', 4); if (hv.snapped === 'end') ring(ctx, S, 9, COL_LOCK); } } return; }
+  const A = P(mode.a.p); if (A) { dot(ctx, A, '#fff', 6); ring(ctx, A, 10); }
+  if (hv) {
+    const pts = line(mode.a.p, hv.p), S = P(hv.p);
+    if (pts) poly(ctx, pts, lockCol, 2, [6, 4]);
+    if (S) { dot(ctx, S, lockCol, 4); if (hv.snapped === 'end') ring(ctx, S, 9, COL_LOCK);
+      label(ctx, S, [`${fmtLen(dist(mode.a.p, hv.p))} ±${Math.round(errAB(mode.a.err, hv.err) * 100)} cm`, ...(hv.lock ? [hv.lock] : hv.snapped === 'end' ? [`on #${hv.ref}'s end`] : [])], lockCol); }
+  }
+}
+// which measurements a view draws: all of them (Show: all) or only the selected one; the 360 view leaves out far ones
+function shownIn(m, view, cam) {
+  if (m.id === selected) return true;
+  if (!showAll) return false;
+  if (view !== '360') return true;
+  const mid = midOf(m); cam = cam || NT.camAt(st.frame);
+  return Math.hypot(mid[0] - cam.x, mid[1] - cam.y) <= SHOW_NEAR;
 }
 
 // ---------------- 360 view ----------------
 const ovc = mk('canvas'); ovc.id = 'msOv'; $('ov').after(ovc);
 function sizeOv() { const dpr = window.devicePixelRatio || 1, w = Math.round(ovc.clientWidth * dpr), h = Math.round(ovc.clientHeight * dpr); if (ovc.width !== w || ovc.height !== h) { ovc.width = w; ovc.height = h; } return dpr; }
-function seg2(ctx, A, B, color, w = 2.5) {
-  ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.lineWidth = w + 3; ctx.stroke();
-  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke();
-}
-function dot(ctx, S, color, r = 5) { ctx.beginPath(); ctx.arc(S[0], S[1], r, 0, 7); ctx.fillStyle = color; ctx.strokeStyle = '#000b'; ctx.lineWidth = 2; ctx.fill(); ctx.stroke(); }
-function label(ctx, S, lines, color) {
-  ctx.font = '600 13px "Segoe UI", system-ui, sans-serif'; const w1 = ctx.measureText(lines[0]).width;
-  ctx.font = '11px "Segoe UI", system-ui, sans-serif'; const w2 = lines[1] ? ctx.measureText(lines[1]).width : 0;
-  const W = ctx.canvas.clientWidth || innerWidth, H = ctx.canvas.clientHeight || innerHeight;
-  const w = Math.max(w1, w2) + 14, h = lines[1] ? 36 : 22, x = Math.max(4, Math.min(W - w - 4, S[0] - w / 2)), y = Math.max(4, Math.min(H - h - 4, S[1] - h - 8));
-  ctx.fillStyle = 'rgba(12,14,20,.88)'; ctx.strokeStyle = color; ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 6) : ctx.rect(x, y, w, h); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.font = '600 13px "Segoe UI", system-ui, sans-serif'; ctx.fillText(lines[0], x + 7, y + 16);
-  if (lines[1]) { ctx.fillStyle = '#c9ced8'; ctx.font = '11px "Segoe UI", system-ui, sans-serif'; ctx.fillText(lines[1], x + 7, y + 30); }
-}
 // a segment clipped to what is in front of the 360 camera, projected; null if all of it is behind
 function segOn360(a, b) {
   const n = 24, pts = [];
   for (let k = 0; k <= n; k++) { const t = k / n, s = NT.project([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); if (s) pts.push(s); }
   return pts.length >= 2 ? pts : null;
 }
-const labelLines = m => { const p = parts(m.a, m.b); return [`${m.label ? m.label + ': ' : ''}${fmtLen(p.d)} ${plusMinus(m)}`, `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)}`]; };
 function draw360() {
   const dpr = sizeOv(), ctx = ovc.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, ovc.clientWidth, ovc.clientHeight);
-  if (C && C.on) return;
-  const cam = NT.camAt(st.frame);
-  for (const m of doc.items) {
-    const sel = m.id === selected, mid = [0, 1, 2].map(k => (m.a[k] + m.b[k]) / 2);
-    if (!sel && (!showAll || Math.hypot(mid[0] - cam.x, mid[1] - cam.y) > SHOW_NEAR)) continue;
-    const pts = segOn360(m.a, m.b); if (!pts) continue;
-    const color = sel ? '#4fb3ff' : COL;
-    ctx.beginPath(); pts.forEach((s, k) => k ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1])); ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.lineWidth = 5.5; ctx.stroke(); ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.stroke();
-    const A = NT.project(m.a), B = NT.project(m.b); if (A) dot(ctx, A, color); if (B) dot(ctx, B, color);
-    const M = NT.project(mid) || pts[pts.length >> 1];
-    if (sel && NT.project(mid)) midMark(ctx, M, color, 5);   // the middle can be grabbed too
-    label(ctx, M, labelLines(m), color);
-  }
-  // what a press would move (hover), or what is being moved: a ring, and while dragging the end's height
-  const g = drag && drag.view === '360' ? drag : !drag && hover360 && !(mode && mode.a) ? hover360 : null;
-  if (g) {
-    const m = g.m, P = g.part === 'mid' ? midOf(m) : m[g.part], S = NT.project(P);
-    if (S) {
-      ctx.beginPath(); ctx.arc(S[0], S[1], 9, 0, 7); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-      const sub = g.part === 'mid' ? `ends ${above(m.a).toFixed(2)} m and ${above(m.b).toFixed(2)} m above the floor` : `${above(P).toFixed(2)} m above the floor`;
-      if (g === drag && drag.moved) label(ctx, [S[0], S[1] + 64], [`${fmtLen(parts(m.a, m.b).d)} ${plusMinus(m)} · up/down ${fmtLen(parts(m.a, m.b).v)}`, sub], '#4fb3ff');
-      else if (g !== drag) label(ctx, [S[0], S[1] + 50], [g.part === 'mid' ? 'Drag up/down: raise or lower the whole line' : 'Drag up/down: this end\'s height', sub], '#fff');
-    }
-  }
-  if (mode && !mode.a && hoverPt && hoverXY && hoverXY.view === '360') { const B = NT.project(hoverPt.p); if (B) dot(ctx, B, hoverPt.src === 'plane' ? '#ff9f43' : '#fff', 4); }
-  if (mode && mode.a) {
-    const A = NT.project(mode.a.p); if (A) dot(ctx, A, '#fff', 6);
-    if (hoverPt && hoverXY && hoverXY.view === '360') {
-      const pts = segOn360(mode.a.p, hoverPt.p), B = NT.project(hoverPt.p);
-      if (pts) { ctx.setLineDash([6, 4]); ctx.beginPath(); pts.forEach((s, k) => k ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1])); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); }
-      if (B) { dot(ctx, B, '#fff', 4); label(ctx, B, [`${fmtLen(dist(mode.a.p, hoverPt.p))} ±${Math.round(errAB(mode.a.err, hoverPt.err) * 100)} cm`]); }
-    }
-  }
+  if (cloudOn()) return;
+  drawAll(ctx, '360', p => NT.project(p), segOn360);
 }
 function redraw() { draw360(); V.drawMap(); if (C) C.redraw(); }
 
 // ---------------- point cloud ----------------
+function segOnCloud(a, b) {   // like the 360 view: the part in front of the eye (robot and free views stand among the points)
+  const n = 16, pts = [];
+  for (let k = 0; k <= n; k++) { const t = k / n, s = C.project([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); if (s) pts.push(s); }
+  return pts.length >= 2 ? pts : null;
+}
 if (C) {
-  C.extraLines = () => {
-    const out = [];
-    for (const m of doc.items) out.push({ a: m.a, b: m.b, color: m.id === selected ? COL_SEL : COL_RGB });
-    const hv = hoverPt && hoverXY && hoverXY.view === 'cloud' ? hoverPt.p : null;
-    if (mode && mode.a) out.push({ a: mode.a.p, b: hv || mode.a.p, color: [1, 1, 1, 1], size: 10 });
-    else if (mode && hv) out.push({ a: hv, b: hv, color: [1, 1, 1, 1], size: 8 });
-    return out;
+  C.extraLines = () => [];   // the measurements are drawn on the overlay with the labels (same look as the 360 view)
+  C.afterDraw = (ctx, project) => drawAll(ctx, 'cloud', project, segOnCloud);
+  C.click = ev => {
+    if (mode) { clickAt(ev.clientX, ev.clientY, 'cloud', ev); return true; }
+    const g = grabCloud(ev, true); if (g) { select(g.m); return true; }
+    return false;
   };
-  C.afterDraw = (ctx, project) => {
-    for (const m of doc.items) {
-      const mid = [0, 1, 2].map(k => (m.a[k] + m.b[k]) / 2), S = project(mid);
-      if (S) label(ctx, S, labelLines(m), m.id === selected ? '#4fb3ff' : COL);
-    }
-    if (mode && mode.a && hoverPt && hoverXY && hoverXY.view === 'cloud') {
-      const S = project(hoverPt.p); if (S) label(ctx, S, [`${fmtLen(dist(mode.a.p, hoverPt.p))} ±${Math.round(errAB(mode.a.err, hoverPt.err) * 100)} cm`]);
-    }
+  C.hover = ev => {
+    if (mode) { hoverAt(ev.clientX, ev.clientY, 'cloud', ev); return; }
+    if (ev.pointerType !== 'mouse' || drag) return;
+    const h = grabCloud(ev, false), was = hoverGrab;
+    hoverGrab = h ? { ...h, view: 'cloud' } : null; C.canvas.style.cursor = h ? 'move' : '';
+    if (!sameGrab(was, hoverGrab)) C.redraw();
   };
-  C.click = ev => { if (!mode) return false; clickAt(ev.clientX, ev.clientY, 'cloud'); return true; };
-  C.hover = ev => { if (mode) hoverAt(ev.clientX, ev.clientY, 'cloud'); };
-  C.busy = () => !!mode;
-  C.onToggle = () => { hoverPt = null; bannerText(); draw360(); };
+  C.busy = () => !!mode || !!hoverGrab;
+  C.grab = ev => grabStart(ev, 'cloud');
+  C.beforeToggle = toCloud => { carry = selected && onScreen(byId(selected), toCloud ? '360' : 'cloud') && !(toCloud === false && C.view === 'robot') ? selected : null; };
+  C.onToggle = () => {
+    hoverPt = null; hoverGrab = null; paintBar(); draw360();
+    const m = carry && byId(carry); carry = null;
+    if (m) jump(m);   // the selected measurement stays in view in the other mode
+  };
+}
+let carry = null;
+const byId = id => doc.items.find(m => m.id === id) || null;
+const sameGrab = (a, b) => (!a && !b) || (a && b && a.m === b.m && a.part === b.part);
+function onScreen(m, view) {
+  if (!m) return false;
+  const S = view === 'cloud' ? C.project(midOf(m)) : NT.project(midOf(m)), W = innerWidth, H = innerHeight;
+  return !!S && S[0] > W * 0.05 && S[0] < W * 0.95 && S[1] > H * 0.05 && S[1] < H * 0.95;
 }
 
 // ---------------- floor plan ----------------
 const prevMap = hooks.afterMap;
 hooks.afterMap = ctx => {
   if (prevMap) prevMap(ctx);
-  if (!showAll && !selected) return;
+  const sel = byId(selected);
   for (const m of doc.items) {
     if (!showAll && m.id !== selected) continue;
-    const A = [V.msx(m.a[0]), V.msy(m.a[1])], B = [V.msx(m.b[0]), V.msy(m.b[1])], col = m.id === selected ? '#4fb3ff' : COL;
-    seg2(ctx, A, B, col, 1.8); dot(ctx, A, col, 2.5); dot(ctx, B, col, 2.5);
-    if (m.id === selected) midMark(ctx, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], col, 3.5);   // the middle can be grabbed too
+    if (m.id === selected) continue;
+    const A = [V.msx(m.a[0]), V.msy(m.a[1])], B = [V.msx(m.b[0]), V.msy(m.b[1])];
+    seg2(ctx, A, B, COL, 1.8); dot(ctx, A, COL, 2.5); dot(ctx, B, COL, 2.5);
   }
-  if (drag) {   // what is being dragged: a ring on it and the live numbers
+  if (sel) {   // the selected one on top, with its middle (it can be grabbed) and its distance
+    const A = [V.msx(sel.a[0]), V.msy(sel.a[1])], B = [V.msx(sel.b[0]), V.msy(sel.b[1])], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    seg2(ctx, A, B, COL_SEL, 2.2); dot(ctx, A, COL_SEL, 3.2); dot(ctx, B, COL_SEL, 3.2); midMark(ctx, M, COL_SEL, 3.5);
+    if (!(drag && drag.view === 'plan')) chip(ctx, M, `#${sel.num} ${fmtLen(parts(sel.a, sel.b).d)}`);
+  }
+  if (drag && drag.view === 'plan') {   // what is being dragged: a ring on it and the live numbers
     const m = drag.m, P = drag.part === 'mid' ? midOf(m) : m[drag.part], S = [V.msx(P[0]), V.msy(P[1])], p = parts(m.a, m.b), s = drag.snap;
     ctx.beginPath(); ctx.arc(S[0], S[1], 7, 0, 7); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
-    if (drag.view === 'plan' && drag.part === 'mid') label(ctx, S, [`${fmtLen(p.d)} ${plusMinus(m)}`, `moved ${fmtLen(Math.hypot(m.a[0] - s.a[0], m.a[1] - s.a[1]))} · heights kept`], '#4fb3ff');
-    else if (drag.view === 'plan') label(ctx, S, [`${fmtLen(p.d)} ${plusMinus(m)}`, `was ${fmtLen(parts(s.a, s.b).d)} · height kept`], '#4fb3ff');
+    if (drag.part === 'mid') label(ctx, S, [`${fmtLen(p.d)} ${plusMinus(m)}`, `moved ${fmtLen(Math.hypot(m.a[0] - s.a[0], m.a[1] - s.a[1]))} · heights kept`], COL_SEL);
+    else label(ctx, S, [`${fmtLen(p.d)} ${plusMinus(m)}`, `was ${fmtLen(parts(s.a, s.b).d)} · height kept`], COL_SEL);
   }
 };
-function midMark(ctx, S, color, r) {   // a small diamond on the middle of a line
-  ctx.beginPath(); ctx.moveTo(S[0], S[1] - r); ctx.lineTo(S[0] + r, S[1]); ctx.lineTo(S[0], S[1] + r); ctx.lineTo(S[0] - r, S[1]); ctx.closePath();
-  ctx.fillStyle = color; ctx.strokeStyle = '#000b'; ctx.lineWidth = 1.5; ctx.fill(); ctx.stroke();
+function chip(ctx, S, text) {   // a small distance tag on the plan
+  ctx.font = '600 11px "Segoe UI", system-ui, sans-serif'; const w = ctx.measureText(text).width + 10, W = ctx.canvas.clientWidth || 300;
+  const x = Math.max(2, Math.min(W - w - 2, S[0] - w / 2)), y = S[1] - 22;
+  ctx.fillStyle = 'rgba(12,14,20,.88)'; ctx.strokeStyle = COL_SEL; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, 16, 4) : ctx.rect(x, y, w, 16); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.fillText(text, x + 5, y + 12);
 }
-// ---------------- dragging a measurement: an end or the middle, on the plan (flat) or in the 360 view (height) ----------------
-// The plan moves points across the floor and keeps their height; the 360 view moves them up and down and keeps them
-// where they are on the plan. Grabbing the middle moves both ends together (the length stays the same).
+
+// ---------------- selecting, dragging ----------------
 const planPx = () => (T.map.res || 0.05) / (V.mScale * V.mv.z);   // metres per CSS pixel of the plan now
-const snapOf = m => ({ a: m.a, b: m.b, ea: m.ea, eb: m.eb, srcA: m.srcA, srcB: m.srcB });
-const restore = (m, s) => Object.assign(m, s);
+const snapOf = m => ({ a: m.a, b: m.b, ea: m.ea, eb: m.eb, srcA: m.srcA, srcB: m.srcB, lock: m.lock });
+const restore = (m, s) => { Object.assign(m, s); if (!s.lock) delete m.lock; };
 const midOf = m => [0, 1, 2].map(k => (m.a[k] + m.b[k]) / 2);
-// how an end was placed: 'plan' (moved across the plan), 'height' (moved up/down in the 360 view), 'plan+height'
+// how an end was placed: 'plan' (moved across the plan), 'height' (moved up/down), 'plan+height'; else where it was picked
 const withSrc = (src, how) => { const p = /plan/.test(src) || how === 'plan', h = /height/.test(src) || how === 'height'; return p && h ? 'plan+height' : p ? 'plan' : h ? 'height' : src; };
-function setEnd(m, end, p, err, src) {
-  m[end] = p; if (end === 'a') { m.ea = err; m.srcA = src; } else { m.eb = err; m.srcB = src; }
-}
+function setEnd(m, end, p, err, src) { m[end] = p; if (end === 'a') { m.ea = err; m.srcA = src; } else { m.eb = err; m.srcB = src; } }
 function afterEdit(m) { if (m.view === 'cloud') m.frame = viewFrame(m); save(); refreshList(); redraw(); }
 function resetEnds(m) {
   if (!m.picked) return;
-  Object.assign(m, { a: m.picked.a, b: m.picked.b, ea: m.picked.ea, eb: m.picked.eb, srcA: m.picked.srcA, srcB: m.picked.srcB }); delete m.picked;
+  remember('reset #' + m.num);
+  restore(m, m.picked); delete m.picked;
   afterEdit(m);
 }
+function select(m) { selected = m ? m.id : null; if (m) openPanel(); refreshList(); redraw(); const row = m && list.querySelector(`.ms-item[data-id="${m.id}"]`); if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' }); }
 // distance from S to the screen segment A-B, and where along it (0..1)
 function toSeg(S, A, B) {
   const dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((S[0] - A[0]) * dx + (S[1] - A[1]) * dy) / L2)) : 0;
@@ -377,6 +546,16 @@ function grabPlan(ev) {
   return grabOn(ms, S, mouse ? 8 : 16, m => ({ a: P(m.a), b: P(m.b) }), m => [P(m.a), P(m.b)], middle);
 }
 function endAt(ev) { const g = grabPlan(ev); return g && g.part !== 'mid' ? { m: g.m, end: g.part } : null; }   // kept for older checks
+// in the 360 view or the cloud: mouse, any drawn one; finger, the selected one (any = true: a tap that selects)
+function grab3d(ev, view, any) {
+  if ((view === 'cloud') !== cloudOn()) return null;
+  const cam = view === '360' ? NT.camAt(st.frame) : null, P = projIn(view), line = view === 'cloud' ? m => segOnCloud(m.a, m.b) : m => segOn360(m.a, m.b);
+  const r = view === 'cloud' ? C.canvas.getBoundingClientRect() : { left: 0, top: 0 };
+  const ms = doc.items.filter(m => shownIn(m, view, cam) && (any || ev.pointerType === 'mouse' || m.id === selected));
+  return grabOn(ms, [ev.clientX - r.left, ev.clientY - r.top], ev.pointerType === 'mouse' ? 9 : 20, m => ({ a: P(m.a), b: P(m.b) }), line);
+}
+const grab360 = (ev, any) => grab3d(ev, '360', any), grabCloud = (ev, any) => grab3d(ev, 'cloud', any);
+
 const prevGrab = hooks.mapGrab;
 hooks.mapGrab = (ev, peek) => {
   // also while measuring (D): the plan takes no measuring clicks, so a measurement there can still be picked and moved
@@ -385,7 +564,7 @@ hooks.mapGrab = (ev, peek) => {
   if (!h) return prevGrab ? prevGrab(ev, peek) : null;
   const { m, part } = h, name = `#${m.num} ${m.label ? m.label + ', ' : ''}${fmtLen(parts(m.a, m.b).d)}`;
   if (peek) return part === 'mid' ? `${name}: drag the middle to move the whole measurement (flat, heights kept)`
-    : `${name}: drag this end to move it (flat, height kept; drag it in the 360 view to change its height)`;
+    : `${name}: drag this end to move it (flat, height kept; drag it in the 360 view or the cloud to put it on another surface)`;
   const r = V.mapCv.getBoundingClientRect(), P = part === 'mid' ? midOf(m) : m[part];
   drag = { m, part, view: 'plan', snap: snapOf(m), from: P, moved: false, cancelled: false,
     dx: V.msx(P[0]) - (ev.clientX - r.left), dy: V.msy(P[1]) - (ev.clientY - r.top) };   // grab offset: nothing jumps to the pointer
@@ -413,11 +592,15 @@ function endDrag(done, onClick) {
   const m = d.m;
   if (!done || d.cancelled) { if (d.moved) restore(m, d.snap); refreshList(); redraw(); return; }
   if (!d.moved) { onClick(); return; }
-  if (!m.picked) m.picked = d.snap;
+  if (!m.picked) m.picked = { ...d.snap };
+  undoStack.push({ what: 'move #' + m.num, items: JSON.stringify(doc.items.map(q => q === m ? { ...q, ...d.snap, picked: d.hadPicked } : q)) });
+  if (undoStack.length > 30) undoStack.shift();
+  if (!d.snap.lock) delete m.lock;
   afterEdit(m);
-  const p = parts(m.a, m.b), what = d.part === 'mid' ? 'moved' : 'end moved';
-  toast(d.view === 'plan' ? `#${m.num} ${what} on the plan, now ${fmtLen(p.d)} ${plusMinus(m)} (${d.part === 'mid' ? 'heights' : 'height'} kept)`
-    : `#${m.num} ${d.part === 'mid' ? 'raised/lowered' : 'end height changed'}: now ${fmtLen(p.d)} ${plusMinus(m)}, up/down ${fmtLen(p.v)}`, 3500);
+  const p = parts(m.a, m.b);
+  toast(d.view === 'plan' ? `#${m.num} ${d.part === 'mid' ? 'moved' : 'end moved'} on the plan, now ${fmtLen(p.d)} ${plusMinus(m)} (${d.part === 'mid' ? 'heights' : 'height'} kept)`
+    : d.part === 'mid' ? `#${m.num} raised/lowered: now ${fmtLen(p.d)} ${plusMinus(m)}, up/down ${fmtLen(p.v)}`
+      : `#${m.num} end moved: now ${fmtLen(p.d)} ${plusMinus(m)} · across ${fmtLen(p.h)}, up/down ${fmtLen(p.v)}`, 3500, { label: 'Undo', fn: undo });
 }
 
 // in the 360 view: the height where the pointer's ray passes the vertical line through xy (a spot on the plan)
@@ -428,138 +611,170 @@ function heightAt(x, y, xy) {
   const t = L / nu; return { z: cam.z + u[2] * t, range: Math.hypot(L, u[2] * t) };
 }
 const Z_LO = CAM.floorZ - 0.5, Z_HI = CAM.ceilZ + 1.0;
-function shown360(m, cam) {
-  if (C && C.on) return false;
-  const mid = midOf(m);
-  return m.id === selected || (showAll && Math.hypot(mid[0] - cam.x, mid[1] - cam.y) <= SHOW_NEAR);
-}
-function grab360(ev, any) {
-  if (C && C.on) return null;
-  const cam = NT.camAt(st.frame), ms = doc.items.filter(m => shown360(m, cam) && (any || ev.pointerType === 'mouse' || m.id === selected));
-  return grabOn(ms, [ev.clientX, ev.clientY], ev.pointerType === 'mouse' ? 9 : 18, m => ({ a: NT.project(m.a), b: NT.project(m.b) }), m => segOn360(m.a, m.b));
-}
-const prevPanoGrab = hooks.panoGrab;
-// A press on a measurement in the 360 view (mouse: any one drawn; finger: the selected one, so looking around stays
-// easy on a tablet) moves it up and down. A press that does not move is a plain click: while measuring it places a
-// point as usual, otherwise it selects that measurement.
-hooks.panoGrab = ev => {
-  const h = NT.drawing || drag ? null : grab360(ev, false);
-  if (!h) return prevPanoGrab ? prevPanoGrab(ev) : null;
-  const { m, part } = h, P = part === 'mid' ? midOf(m) : m[part], z0 = heightAt(ev.clientX, ev.clientY, P);
-  if (!z0) return prevPanoGrab ? prevPanoGrab(ev) : null;
-  pv.pause();
-  drag = { m, part, view: '360', snap: snapOf(m), from: P, off: P[2] - z0.z, x: ev.clientX, y: ev.clientY, moved: false, cancelled: false };
-  hover360 = null; cv.style.cursor = 'ns-resize';
+// A press on a measurement in the 360 view or the cloud. An end: onto the surface under the pointer (Level / Vertical
+// or Shift: kept level with, or straight above, the other end; snaps to other measurements' ends). The middle: the
+// whole line up and down. A press that does not move is a plain click: while measuring it places a point as usual,
+// otherwise it selects that measurement.
+function grabStart(ev, view) {
+  // not while placing a second point: a click near another measurement is a point (snapped to its end) then
+  const h = NT.drawing || drag || (mode && mode.a) ? null : grab3d(ev, view, false);
+  if (!h) return null;
+  const { m, part } = h, P = part === 'mid' ? midOf(m) : m[part];
+  let z0 = null;
+  if (part === 'mid') { z0 = vertAt(ev.clientX, ev.clientY, P, view); if (!z0) return null; }
+  if (view === '360') pv.pause();
+  drag = { m, part, view, snap: snapOf(m), hadPicked: m.picked, from: P, off: z0 ? P[2] - z0.z : 0, x: ev.clientX, y: ev.clientY, moved: false, cancelled: false, ev: { pointerType: ev.pointerType } };
+  hoverGrab = null; const el = view === 'cloud' ? C.canvas : cv; el.style.cursor = part === 'mid' ? 'ns-resize' : 'move';
+  let raf = 0, last = null;
+  const step = () => {
+    raf = 0; const e = last; if (!drag || drag.cancelled || !e) return;
+    const s = drag.snap;
+    if (part === 'mid') {
+      const h2 = vertAt(e.clientX, e.clientY, drag.from, view); if (!h2) return;
+      // dz, kept so that every moved end stays between just under the floor and just over the ceiling
+      const zs = [s.a[2], s.b[2]], dz = Math.max(Z_LO - Math.min(...zs), Math.min(Z_HI - Math.max(...zs), h2.z + drag.off - drag.from[2]));
+      const eye = r3(Math.hypot(GRID / 2, Math.max(0.02, h2.range * (view === '360' ? st.fov : C.cam.fov) * D2R / Math.max(1, innerWidth)) / 2));
+      for (const end of ['a', 'b']) setEnd(m, end, [s[end][0], s[end][1], r3(s[end][2] + dz)], Math.max(end === 'a' ? s.ea : s.eb, eye), withSrc(end === 'a' ? s.srcA : s.srcB, 'height'));
+    } else {
+      const other = part === 'a' ? 'b' : 'a', fixed = { p: m[other], err: other === 'a' ? m.ea : m.eb, src: other === 'a' ? m.srcA : m.srcB };
+      const q = pickPoint(e.clientX, e.clientY, view, drag.ev, fixed, { m, part });
+      if (!q) return;   // nothing under the pointer (open air, glass): the end stays where it was last
+      setEnd(m, part, q.p.map(r3), q.err, q.src); drag.lock = q.lock || null; drag.onEnd = q.snapped === 'end' ? q.ref : null;
+      if (q.lock) m.lock = q.lock; else delete m.lock;   // moved freely: no longer level / vertical by construction
+    }
+    redraw(); liveRow(m);
+  };
   return {
     move(e) {
       if (!drag || drag.cancelled) return;
-      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;   // a click, not a drag
-      const h2 = heightAt(e.clientX, e.clientY, drag.from); if (!h2) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < (e.pointerType === 'mouse' ? 4 : 8)) return;   // a click, not a drag
       if (!drag.moved) { drag.moved = true; selected = m.id; refreshList(); }
-      const s = drag.snap, zs = part === 'mid' ? [s.a[2], s.b[2]] : [drag.from[2]];
-      // dz, kept so that every moved end stays between just under the floor and just over the ceiling
-      const dz = Math.max(Z_LO - Math.min(...zs), Math.min(Z_HI - Math.max(...zs), h2.z + drag.off - drag.from[2]));
-      // placed by eye: half a screen pixel at that range (at least 1 cm), on top of the 3 cm cloud grid
-      const eye = r3(Math.hypot(GRID / 2, Math.max(0.02, h2.range * st.fov * D2R / Math.max(1, cv.clientWidth)) / 2));
-      for (const end of part === 'mid' ? ['a', 'b'] : [part]) {
-        const p0 = s[end], e0 = end === 'a' ? s.ea : s.eb, src0 = end === 'a' ? s.srcA : s.srcB;
-        setEnd(m, end, [p0[0], p0[1], r3(p0[2] + dz)], Math.max(e0, eye), withSrc(src0, 'height'));
-      }
-      redraw(); liveRow(m);
+      last = { clientX: e.clientX, clientY: e.clientY }; if (!raf) raf = requestAnimationFrame(step);
     },
     end(e, done) {
-      cv.style.cursor = '';
+      el.style.cursor = '';
+      if (raf) { cancelAnimationFrame(raf); step(); }
       endDrag(done, () => {
-        if (mode) { clickAt(e.clientX, e.clientY, '360'); return; }   // measuring: a click on a measurement still places a point
-        selected = m.id; refreshList(); redraw();
+        if (mode) { clickAt(e.clientX, e.clientY, view, e); return; }   // measuring: a click on a measurement still places a point
+        select(m);
       });
     },
   };
-};
-// hovering a measurement in the 360 view: an up/down cursor and a ring on what would move
+}
+const prevPanoGrab = hooks.panoGrab;
+hooks.panoGrab = ev => grabStart(ev, '360') || (prevPanoGrab ? prevPanoGrab(ev) : null);
+// hovering a measurement in the 360 view: a cursor and a ring on what would move
 cv.addEventListener('pointermove', ev => {
   if (ev.buttons || drag || ev.pointerType !== 'mouse') return;
-  const h = NT.drawing ? null : grab360(ev, false), was = hover360;
-  hover360 = h ? { ...h, x: ev.clientX, y: ev.clientY } : null;
-  cv.style.cursor = h ? 'ns-resize' : '';
-  if (!!was !== !!hover360 || (was && hover360 && (was.m !== hover360.m || was.part !== hover360.part))) draw360();
+  if (mode) { hoverAt(ev.clientX, ev.clientY, '360', ev); }
+  const h = NT.drawing || (mode && mode.a) ? null : grab360(ev, false), was = hoverGrab;
+  hoverGrab = h ? { ...h, view: '360' } : null;
+  cv.style.cursor = h ? (h.part === 'mid' ? 'ns-resize' : 'move') : '';
+  if (!sameGrab(was, hoverGrab)) draw360();
 });
-cv.addEventListener('pointerleave', () => { if (hover360 && !drag) { hover360 = null; cv.style.cursor = ''; draw360(); } });
+cv.addEventListener('pointerleave', () => { if (hoverGrab && !drag) { hoverGrab = null; cv.style.cursor = ''; draw360(); } });
 
-// ---------------- hooks into the 360 view ----------------
+// ---------------- hooks into the 360 view and the keys ----------------
 const prevClick = hooks.panoClick;
 hooks.panoClick = ev => {
-  if (mode) { clickAt(ev.clientX, ev.clientY, '360'); return true; }
+  if (mode) { clickAt(ev.clientX, ev.clientY, '360', ev); return true; }
   const h = NT.drawing ? null : grab360(ev, true);   // a tap on a measurement selects it (then a finger can drag it)
-  if (h) { selected = h.m.id; refreshList(); redraw(); return true; }
+  if (h) { select(h.m); return true; }
   return prevClick ? prevClick(ev) : false;
 };
 const prevAfter = hooks.afterDraw;
 hooks.afterDraw = () => { if (prevAfter) prevAfter(); draw360(); };
-cv.addEventListener('pointermove', ev => { if (mode && !ev.buttons) hoverAt(ev.clientX, ev.clientY, '360'); });
+const typing = ev => /^(INPUT|TEXTAREA|SELECT)$/.test((ev.target && ev.target.tagName) || '') || (ev.target && ev.target.isContentEditable);
 const prevKey = hooks.keydown;
 hooks.keydown = ev => {
   const k = ev.key;
   if (drag && k === 'Escape') { if (drag.moved) restore(drag.m, drag.snap); drag.cancelled = true; refreshList(); redraw(); return true; }
+  if ((ev.ctrlKey || ev.metaKey) && (k === 'z' || k === 'Z') && !typing(ev) && !NT.drawing && !mode && undoStack.length) { ev.preventDefault(); undo(); return true; }
   if (mode) {
     if (k === 'Escape') { stop(); return true; }
-    if (k === 'Backspace') { ev.preventDefault(); mode.a = null; hoverPt = null; bannerText(); redraw(); return true; }
+    if (k === 'Backspace') { ev.preventDefault(); mode.a = null; hoverPt = null; paintBar(); redraw(); return true; }
     if (k === 'd' || k === 'D') { stop(); return true; }
   } else if ((k === 'd' || k === 'D') && !NT.drawing && !NT.card) { start(); return true; }
-  if (k === 'Escape' && selected) { selected = null; refreshList(); redraw(); }
+  if ((k === 'Delete' || k === 'Backspace') && selected && !mode && !typing(ev) && !NT.card && !NT.drawing) { ev.preventDefault(); remove(byId(selected)); return true; }
+  if (k === 'Escape' && selected) { select(null); return true; }
   return prevKey ? prevKey(ev) : false;
 };
+// Shift: Level / Vertical for the next point (the live preview follows)
+addEventListener('keydown', ev => { if (ev.key === 'Shift' && !shift) { shift = true; refreshHover(); } });
+addEventListener('keyup', ev => { if (ev.key === 'Shift' && shift) { shift = false; refreshHover(); } });
+addEventListener('blur', () => { shift = false; });
 btn.onclick = () => mode ? stop() : start();
 window.addEventListener('resize', () => draw360());
 
-// ---------------- list ----------------
+// ---------------- go to a measurement (list, plan click, mode switch) ----------------
 function openPanel() { panel.classList.remove('hidden'); }
 function jump(m) {
-  selected = m.id; const mid = [0, 1, 2].map(k => (m.a[k] + m.b[k]) / 2);
-  if (C && C.on) { C.flyTo(mid, Math.max(3, dist(m.a, m.b) * 1.8)); refreshList(); redraw(); return; }
+  selected = m.id; const mid = midOf(m);
+  if (cloudOn()) { frameInCloud(m); refreshList(); redraw(); return; }
   pv.pause(); V.seekFrame(m.frame);
   const cam = NT.camAt(m.frame), d = w2c(cam, [mid[0] - cam.x, mid[1] - cam.y, mid[2] - cam.z]), L = Math.hypot(...d);
   V.setView(Math.atan2(d[0], d[2]) / D2R, Math.asin(d[1] / L) / D2R);
   refreshList(); redraw();
 }
+// the cloud orbits the measurement: seen square-on from the side the robot passed, a little from above, all of it in view
+function frameInCloud(m) {
+  const mid = midOf(m), p = parts(m.a, m.b), cam = NT.camAt(m.frame);
+  let side = [cam.x - mid[0], cam.y - mid[1]];
+  if (p.h > 0.3) {   // square-on to the line, on the camera's side
+    const n = [-(m.b[1] - m.a[1]) / p.h, (m.b[0] - m.a[0]) / p.h]; side = n[0] * side[0] + n[1] * side[1] >= 0 ? n : [-n[0], -n[1]];
+  }
+  C.flyTo(mid);
+  const need = Math.max(p.d, 0.6) * 0.75 / Math.tan((C.cam.fov || 55) * D2R / 2) + 0.5;
+  C.cam.dist = Math.max(3, Math.min(40, need));
+  C.cam.yaw = Math.atan2(side[1], side[0]) / D2R; C.cam.pitch = p.v > p.h ? 12 : 28;
+  C.redraw(); if (C.paint) C.paint();
+}
+
+// ---------------- list ----------------
 function refreshList() {
   headT.textContent = `Measurements (${doc.items.length})`;
-  bShow.textContent = showAll ? 'Hide in view' : 'Show in view';
+  bShow.textContent = showAll ? 'Show: all' : 'Show: selected';
+  bNew.classList.toggle('on', !!mode);
   list.innerHTML = '';
-  if (!doc.items.length) list.append(mk('div', 'ms-empty', 'No measurements yet. Press D, then click two points.'));
+  if (!doc.items.length) list.append(mk('div', 'ms-empty', 'No measurements yet. Press D (or + Measure), then click two points on the 360 view or the cloud.'));
   for (const m of [...doc.items].reverse()) {
-    const p = parts(m.a, m.b), row = mk('div', 'ms-item' + (m.id === selected ? ' sel' : ''));
+    const p = parts(m.a, m.b), sel = m.id === selected, row = mk('div', 'ms-item' + (sel ? ' sel' : ''));
     const top = mk('div', 'ms-top');
     top.append(mk('span', 'ms-num', '#' + m.num), mk('b', 'ms-d', fmtLen(p.d)), mk('span', 'ms-pm', plusMinus(m)));
-    const go = mk('button', 'ms-small', m.view === 'cloud' ? 'show' : fmt(m.frame / FPS)); go.title = m.view === 'cloud' ? 'Show it' : 'Jump to the moment it was measured';
-    go.onclick = () => jump(m);
-    const del = mk('button', 'ms-small ms-del', '×'); del.title = 'Delete';
-    del.onclick = () => {
-      if (del.dataset.sure) { doc.items = doc.items.filter(q => q !== m); if (selected === m.id) selected = null; save(); refreshList(); redraw(); return; }
-      del.dataset.sure = '1'; del.textContent = 'delete?'; setTimeout(() => { if (del.isConnected) { delete del.dataset.sure; del.textContent = '×'; } }, 2500);
-    };
-    if (m.picked) { const rs = mk('button', 'ms-small', 'reset'); rs.title = 'Put the ends back where they were clicked'; rs.onclick = () => resetEnds(m); top.append(rs); }
+    if (!sel && m.label) top.append(mk('span', 'ms-name', m.label));
+    else top.append(mk('span', 'ms-sp'));
+    const go = mk('button', 'ms-small ms-go', 'Go'); go.title = cloudOn() ? 'Show it in the cloud' : `Jump to ${fmt(m.frame / FPS)}, looking at it`;
+    go.onclick = e => { e.stopPropagation(); jump(m); };
+    const del = mk('button', 'ms-small ms-del', '×'); del.title = 'Delete (Delete key; Undo in the message, or Ctrl+Z)';
+    del.onclick = e => { e.stopPropagation(); remove(m); };
     top.append(go, del);
-    const lab = mk('input', 'ms-label'); lab.placeholder = 'What is it? (e.g. door width, plant room)'; lab.value = m.label || '';
-    lab.oninput = () => { m.label = lab.value; save(); draw360(); if (C) C.redraw(); };
-    lab.onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') lab.blur(); e.stopPropagation(); };
-    const det = mk('div', 'ms-det', detText(m));
-    row.dataset.id = m.id; row.append(top, lab, det);
-    row.onclick = e => { if (e.target === row || e.target.classList.contains('ms-det')) jump(m); };
+    row.dataset.id = m.id; row.append(top);
+    if (sel) {
+      const lab = mk('input', 'ms-label'); lab.placeholder = 'Name it (e.g. door width, plant room)'; lab.value = m.label || '';
+      lab.oninput = () => { m.label = lab.value; save(); draw360(); if (C) C.redraw(); };
+      lab.onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') lab.blur(); e.stopPropagation(); };
+      lab.onclick = e => e.stopPropagation();
+      row.append(lab, mk('div', 'ms-det', detText(m)));
+      if (m.picked) { const rs = mk('button', 'ms-small ms-reset', 'Reset ends'); rs.title = 'Put the ends back where they were clicked'; rs.onclick = e => { e.stopPropagation(); resetEnds(m); }; row.append(rs); }
+    } else row.append(mk('div', 'ms-det ms-det1', `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)}`));
+    row.onclick = () => jump(m);
     list.append(row);
   }
 }
+const howMade = m => m.view === 'cloud' ? 'measured on the cloud' : m.view === 'both' ? 'measured on the 360 view and the cloud' : `measured on the 360 view at ${fmt(m.frame / FPS)}`;
 function detText(m) {
   const p = parts(m.a, m.b);
-  return `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)} · ends ${above(m.a).toFixed(2)} m and ${above(m.b).toFixed(2)} m above the floor` +
+  return `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)} · ends ${above(m.a).toFixed(2)} m and ${above(m.b).toFixed(2)} m above the floor · ${howMade(m)}` +
+    (m.lock ? ` · ${m.lock}` : '') +
     (m.srcA === 'plane' || m.srcB === 'plane' ? ' · one end on the floor/ceiling height, not on lidar points' : '') +
     (/plan/.test(m.srcA) || /plan/.test(m.srcB) ? ' · moved on the floor plan' : '') +
     (/height/.test(m.srcA) || /height/.test(m.srcB) ? ' · height set in the 360 view' : '');
 }
 function liveRow(m) {   // while dragging: just the numbers of that row, so the list does not flicker
   const row = list.querySelector(`.ms-item[data-id="${m.id}"]`); if (!row) return;
-  const p = parts(m.a, m.b);
-  row.querySelector('.ms-d').textContent = fmtLen(p.d); row.querySelector('.ms-pm').textContent = plusMinus(m); row.querySelector('.ms-det').textContent = detText(m);
+  const p = parts(m.a, m.b), det = row.querySelector('.ms-det');
+  row.querySelector('.ms-d').textContent = fmtLen(p.d); row.querySelector('.ms-pm').textContent = plusMinus(m);
+  if (det) det.textContent = det.classList.contains('ms-det1') ? `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)}` : detText(m);
 }
 bShow.onclick = () => { showAll = !showAll; refreshList(); redraw(); };
 bClose.onclick = () => panel.classList.add('hidden');
@@ -570,6 +785,20 @@ bCsv.onclick = () => {
   const a = mk('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\r\n')], { type: 'text/csv' }));
   a.download = `${T.id || 'session'}_measurements.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
+
+// ---------------- delete and undo ----------------
+function remember(what) { undoStack.push({ what, items: JSON.stringify(doc.items) }); if (undoStack.length > 30) undoStack.shift(); }
+function remove(m) {
+  if (!m) return;
+  remember('delete #' + m.num);
+  doc.items = doc.items.filter(q => q !== m); if (selected === m.id) selected = null; save(); refreshList(); redraw();
+  toast(`Deleted #${m.num}${m.label ? ' ' + m.label : ''} (${fmtLen(parts(m.a, m.b).d)})`, 6000, { label: 'Undo', fn: undo });
+}
+function undo() {
+  const u = undoStack.pop(); if (!u) { toast('Nothing to undo'); return; }
+  doc.items = JSON.parse(u.items); if (selected && !byId(selected)) selected = null;
+  save(); refreshList(); redraw(); toast('Undone: ' + u.what);
+}
 
 // ---------------- storage ----------------
 function save() { try { localStorage.setItem(LS, JSON.stringify(doc)); } catch { } clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
@@ -589,6 +818,9 @@ async function load() {
 }
 addEventListener('pagehide', () => { if (storage === 'file' && saveTimer) { clearTimeout(saveTimer); fetch('api/measurements', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc), keepalive: true }).catch(() => { }); } });
 
-window.__measure = { get doc() { return doc; }, get mode() { return mode; }, get storage() { return storage; }, get selected() { return selected; }, get dragging() { return !!drag; }, get drag() { return drag; }, start, stop, clickAt, jump, hit360, hitCloud, parts, resetEnds, endAt, grabPlan, grab360, heightAt, wallAt, onSameWall, grazes };
+window.__measure = { get doc() { return doc; }, get mode() { return mode; }, get storage() { return storage; }, get selected() { return selected; }, get dragging() { return !!drag; }, get drag() { return drag; },
+  get opts() { return opts; }, setLock(v) { opts.lock = v; saveOpts(); paintBar(); }, setSnap(v) { opts.snap = !!v; saveOpts(); paintBar(); }, get hover() { return hoverPt; },
+  start, stop, clickAt, jump, select: id => select(byId(id)), remove: id => remove(byId(id)), undo, get undoDepth() { return undoStack.length; },
+  hit360, hitCloud, pickPoint, parts, resetEnds, endAt, grabPlan, grab360, grabCloud, heightAt, vertAt, wallAt, onSameWall, grazes, frameInCloud };
 load();
 })();
