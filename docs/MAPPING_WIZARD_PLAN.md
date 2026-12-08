@@ -183,3 +183,24 @@ Robot360_Data\maps\
   watch the map build in VNC.
 - **Q7.** After mapping a new floor, make it the active map straight away (the vendor default; the wizard then offers
   "Switch back"), or keep the old map active (`-b`) until you load the new one?
+
+---
+
+## 7. Update 8 Dec: dropping the controller step
+
+Hafiz would like the wizard to load maps itself, with no step on the controller. As far as the docs go, the map
+lives only on the robot (the NOS), and the controller app is a client that shows the robot's active map. If that
+holds, "load on the robot" (`drmap apply` + reboot) is all it takes, and the controller shows the new map when it
+reconnects. **This is inferred, not documented.** The vendor docs don't cover the controller app at all, and the
+wizard has no documented way to drive the app (it's an Android app on the controller).
+
+Check during the level-2 mapping on 9 Dec (watch only, no extra steps):
+1. After `drmap stop_mapping` (the new map becomes active), and after any reboot, open the map screen on the
+   controller. Does it show level 2 on its own, or did you have to load or import anything in the app? Note each tap.
+2. After switching back to level 3: same question, and is the saved level-3 route still there (Q2)?
+
+If the controller picks it up on its own, the Maps tab's "Load for route inspection" replaces the controller step.
+If the app needs its own load step, the wizard shows that as a tick box, as it does today for routes.
+
+The capture wizard is now on main (`Robot360/pipeline/wizard/`), with a mapping mode that shows the `drmap` commands
+for you to run in your own SSH window. The build will extend that wizard rather than add a separate page.
