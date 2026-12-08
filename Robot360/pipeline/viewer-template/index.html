@@ -415,7 +415,8 @@ const gx = x => (x - MP.origin[0]) / MP.res, gy = y => MP.h - (y - MP.origin[1])
 // zoom and pan: mv.z (1 = whole route) and an offset in CSS px; "big" enlarges the panel
 const mv = { z: 1, ox: 0, oy: 0, big: false, follow: true };   // follow: keep the robot in view while zoomed in (off after a pan by hand)
 function mapBox() {   // room for the plan: normal (top right) or enlarged
-  const small = innerWidth < 900;
+  const small = innerWidth < 900, W = innerWidth, H = innerHeight;
+  if (Math.min(W, H) < 520) return mv.big ? { w: W - 20, h: H * (H > W ? 0.62 : 0.74) } : H > W ? { w: W * 0.4, h: H * 0.26 } : { w: W * 0.26, h: H * 0.36 };   // phones (mobile.js)
   return mv.big ? { w: Math.min(innerWidth * (small ? 0.92 : 0.5), 760), h: innerHeight * (small ? 0.6 : 0.72) } : { w: small ? Math.min(220, innerWidth * 0.34) : 260, h: innerHeight * (small ? 0.38 : 0.5) };
 }
 function sizeMap() {
@@ -767,5 +768,7 @@ window.__viewer = { st, pv, ctrl, rearV, seekTime, setMode, setSpeed, mapXY, tim
 <script src="bim.js"></script>
 <link rel="stylesheet" href="layout.css">
 <script src="layout.js"></script>
+<link rel="stylesheet" href="mobile.css">
+<script src="mobile.js"></script>
 </body>
 </html>

@@ -159,7 +159,7 @@ $('plan').addEventListener('click', ev => {
   if (p.stop) { const R = fr.filter(r => r.stops.some(q => q.n === p.stop.n)).at(-1); if (R) location.href = `compare.html?run=${encodeURIComponent(R.id)}&stop=${p.stop.n}`; }
   else location.href = `run/${p.it.latestRun}/#note=${p.it.num}`;
 });
-addEventListener('resize', () => drawPlan());
+addEventListener('resize', () => { if (S && floor) drawPlan(); });   // (a phone turning before the site has loaded)
 
 function renderStops() {
   const F = floorOf(floor), box = $('stops'); box.innerHTML = '';

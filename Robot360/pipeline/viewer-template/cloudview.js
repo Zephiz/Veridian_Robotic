@@ -56,6 +56,7 @@ $('addNote').before(toggleBtn);
   }
 }
 
+let P = null, loading = null;   // Float32Array x, y, z (m, map frame)
 // the cloud's info lives in the run box details (layout.js puts #hud there); shown while the cloud is on
 const infoRow = mk('div', 'row cloud-row'); infoRow.id = 'hCloudRow';
 const infoTxt = () => { const n = INFO.points || (P ? P.length / 3 : 0), m = fmtMapped(INFO.mapped);
@@ -64,7 +65,6 @@ infoTxt(); $('hud').append(infoRow);
 const eyeRow = mk('div', 'row cloud-row cloud-free-row'); eyeRow.id = 'hEyeRow'; $('hud').append(eyeRow);
 
 // ---------------- cloud data ----------------
-let P = null, loading = null;   // Float32Array x, y, z (m, map frame)
 function load() {
   if (loading) return loading;
   loading = fetch(T.cloud).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(b => {

@@ -19,12 +19,14 @@ Prove a viewer change on test data, the same way every time. Scope: $ARGUMENTS (
      `node Robot360/pipeline/test/measure-drag-check.mjs <url> --shots ...`
    - `bim`: first `node Robot360/pipeline/test/bim-run003.mjs $F $S`, then
      `node Robot360/pipeline/test/bim-browser.mjs <url> --truth $S/bim_truth_align.json --shots ...`
-   - `site`: run `node Robot360/pipeline/test/site-synthetic.mjs $F $S/data`, then
+   - `site`: run `node Robot360/pipeline/test/site-synthetic.mjs $F $S/data --notes <run003 annotations.json>` (the
+     check "imported issues listed" needs those notes; a copy is in the project files `site-viewer/office/run003_notes/`), then
      `ROBOT360_DATA=$S/data node Robot360/pipeline/robot360.mjs site build hallway-test`, serve it with
      `ROBOT360_DATA=$S/data node Robot360/pipeline/robot360.mjs view --site hallway-test` (port 8370), then run
      `node Robot360/pipeline/test/site-browser.mjs <url> --shots ...`
-   - Always: `node Robot360/pipeline/test/viewer-shot.mjs <url> --shots $S/shots --tablet --cloud`. It is read-only
-     and takes plain evidence shots at 10/50/90% of the run, plus tablet and point cloud views.
+   - Always: `node Robot360/pipeline/test/viewer-shot.mjs <url> --shots $S/shots --tablet --cloud --phone`. It is
+     read-only and takes plain evidence shots at 10/50/90% of the run, plus tablet, phone (upright and on its side,
+     layout checked) and point cloud views.
 5. **Look at the screenshots** that show the thing you changed. Open 2 or 3 with Read; if the change is visible, a
    passing check isn't enough on its own. If a check fails, fix it and rerun only that check.
 6. **Report.** Give the commands, the `N/N` or `all N checks passed` lines, and the screenshots that show the change.

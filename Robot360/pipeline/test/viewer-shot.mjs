@@ -1,9 +1,9 @@
 // Read-only evidence screenshots of ANY running viewer (a real session too): it changes nothing (no notes, rooms,
 // measurements or settings written; localStorage only in its own throw-away browser).
 //   node Robot360/pipeline/viewer-template/serve.mjs --session <session>        (in another window)
-//   node Robot360/pipeline/test/viewer-shot.mjs [http://127.0.0.1:8360/] --shots <folder> [--at 0.1,0.5,0.9] [--tablet] [--cloud]
+//   node Robot360/pipeline/test/viewer-shot.mjs [http://127.0.0.1:8360/] --shots <folder> [--at 0.1,0.5,0.9] [--tablet] [--cloud] [--phone]
 // --at: moments as shares of the run (default 0.1, 0.5, 0.9). --tablet adds a 1024 x 768 touch shot, --cloud a point
-// cloud shot. Checks: the page loads, the video plays to a frame, the floor plan has the path, no script errors.
+// cloud shot, --phone phone portrait and landscape shots (layout checked: rail, bar, plan and run box on the screen, apart). Checks: the page loads, the video plays to a frame, the floor plan has the path, no script errors.
 // Exit 0 = all PASS, 1 = a FAIL.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -58,6 +58,22 @@ try {
     await seek(tb.page, +(AT[Math.floor(AT.length / 2)] * info.dur).toFixed(2));
     await tb.page.screenshot({ path: join(SHOTS, 'tablet.png') });
     check('tablet layout', true, 'tablet.png'); errs = errs.concat(tb.errors); await tb.ctx.close();
+  }
+  if (argv.includes('--phone')) {   // phone held upright and on its side (mobile.js / mobile.css)
+    for (const [name, viewport, want] of [['phone_portrait', { width: 390, height: 664 }, 'phone-p'], ['phone_landscape', { width: 750, height: 342 }, 'phone-l']]) {
+      const ph = await open(viewport, { hasTouch: true, isMobile: true });
+      await seek(ph.page, +(AT[Math.floor(AT.length / 2)] * info.dur).toFixed(2));
+      await ph.page.screenshot({ path: join(SHOTS, name + '.png') });
+      const L = await ph.page.evaluate(() => {
+        const box = id => { const e = document.getElementById(id); if (!e || !e.getClientRects().length) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+        const inside = b => b && b.l >= -1 && b.t >= -1 && b.r <= innerWidth + 1 && b.b <= innerHeight + 1;
+        const apart = (a, b) => !a || !b || a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t;
+        const rail = box('lyRail'), bar = box('bar'), plan = box('mapPanel'), pill = box('lyPill');
+        return { kind: [...document.body.classList].find(c => /^phone-/.test(c)) || '', fit: [rail, bar, plan, pill].every(inside), apart: apart(rail, bar) && apart(pill, plan) && apart(pill, bar) && apart(plan, bar) };
+      });
+      check(`${name.replace('_', ' ')} layout`, L.kind === want && L.fit && L.apart, `${L.kind || 'no phone layout'}${L.fit ? '' : ', a panel is off the screen'}${L.apart ? '' : ', panels overlap'} -> ${name}.png`);
+      errs = errs.concat(ph.errors); await ph.ctx.close();
+    }
   }
 } catch (e) { check('viewer run', false, e.message.split('\n')[0]); }
 check('no script errors', !errs.length, errs.slice(0, 3).join(' | '));

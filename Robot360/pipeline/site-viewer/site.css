@@ -116,3 +116,26 @@ table.iss img { width: 72px; height: 40px; object-fit: cover; border-radius: 4px
 .rp-name { padding: 6px 10px 8px; } .rp-name .why { font-size: 11px; color: var(--dim); margin-top: 3px; }
 .rp-name.need input { outline: 2px solid var(--bad); }
 #rpMsg { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); background: #000d; border: 1px solid var(--line); padding: 7px 14px; border-radius: 8px; z-index: 6; display: none; max-width: 520px; text-align: center; }
+
+/* ---- phones and tablets (site page; the compare page has its own) ---- */
+@media (pointer: coarse) {
+  .sv-page:not(.cp-body) :is(.sv-btn, button, select) { min-height: 36px; touch-action: manipulation; }
+  .sv-page:not(.cp-body) :is(.sv-btn.small, button.small) { min-height: 32px; }
+}
+@media (max-width: 900px) {
+  .sp-top { padding: 10px 12px; gap: 6px 10px; flex-wrap: wrap; }
+  .sp-top h1 { font-size: 16px; }
+  .sp-main { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 12px 10px 30px; }
+  .sp-card { overflow-x: auto; }
+}
+@media (max-width: 560px) {
+  .sp-top #built { order: 5; flex-basis: 100%; font-size: 11.5px; }
+  .sp-card { padding: 10px; }
+  .sp-card h2 { flex-wrap: wrap; }
+  #visitHint { font-size: 11.5px; font-weight: 400; }
+  .run { grid-template-columns: 58px minmax(0, 1fr); gap: 6px 10px; }
+  .run .acts { grid-column: 1 / -1; justify-content: flex-start; }
+  .stops { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  table.iss img { width: 56px; height: 32px; }
+}
+@media (max-height: 500px), (max-width: 560px) { .pane-lbl .s { display: none; } }   /* compare on a phone: each run's label stays one row */
