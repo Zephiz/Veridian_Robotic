@@ -180,3 +180,8 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   12 X5 files of 8 Dec, robot bags _route/_2/_3 + logs; maps, 7 Dec and code untouched). New in step 1: "Start today
   fresh" lists today's sessions, robot recordings and X5 clips with sizes and deletes the ticked ones after one confirm
   (checked with a dummy session + a dummy robot folder; X5 listing checked, X5 delete path is the one used above).
+- 2026-12-08 15:55 Stitch step has its own button (Hafiz: step 6 of Map a floor had nothing to press; it only had Check export).
+  "Stitch the 360 video" runs process-session --only stitch (no map or path needed): progress %, then a decode check of
+  every frame, then a green result (file, 3840 x 1920, length, size, time) and a frame, or a red one with Try this: SDK not
+  found (lists every folder searched), stitcher failed (last lines), no X5 video, damaged output. Tested on a copy of the 9 s
+  7 Dec clip: stitched in 0.3 min, decodes cleanly; SDK-missing and no-X5 cases in the browser; failed stitcher on the CLI.

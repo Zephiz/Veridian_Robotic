@@ -1,5 +1,6 @@
 // Robot360 - turn one recording session into a 360 viewer with a QA report.
-// usage: node process-session.mjs [session folder] [--redo all|stitch,transcode,front,body,calib,cloud] [--stitch 4k|8k|studio] [--no-wait]
+// usage: node process-session.mjs [session folder] [--redo all|stitch,transcode,front,body,calib,cloud] [--stitch 4k|8k|studio] [--no-wait] [--only stitch]
+//   --only stitch: only the stitched 360 export, decode-checked (the wizard's Stitch step).
 //   With no export in export\, the Insta360 MediaSDK stitches one (4K unless --stitch 8k; --stitch studio waits for Studio).
 //   Without a folder it lists the sessions in the data folder (see lib/paths.mjs) and asks which one.
 //   Slow steps are remembered in work\steps.json and skipped next time unless their inputs changed (or --redo).
@@ -21,7 +22,7 @@ import { buildTrack, shiftedHeading, findEvents, tourData } from './lib/track.mj
 import { readPcd, floorCeil, voxel, packForViewer, calibrate, yawOffsets, smoothYaw } from './lib/calib.mjs';
 import { writeReport } from './lib/qa.mjs';
 import { writeLas, checkLas, mapTime } from './lib/las.mjs';
-import { STITCH_SIZES, DEFAULT_STITCH, STITCH_VERSION, EXE, sdkExportName, sdkExportSize, findStitcher, stitch } from './lib/stitch.mjs';
+import { STITCH_SIZES, DEFAULT_STITCH, STITCH_VERSION, EXE, sdkExportName, sdkExportSize, findStitcher, stitch, sdkSearched } from './lib/stitch.mjs';
 
 const VERSION = 1;
 import { SESSIONS, MOUNT_FILE, MOUNT_SEED } from './lib/paths.mjs';
@@ -180,16 +181,64 @@ async function main() {
     }
     mkdirSync(PART_DIR, { recursive: true });
     await encode();
+    log(`  checking every frame of ${basename(vid)} decodes…`);
     const c = await decodeCheck(part(vid));
     if (!c.ok) throw new Error(`The new ${basename(vid)} does not decode cleanly (${c.errors} errors, first: ${c.first}). Left for inspection: ${part(vid)}`);
     log(`  decode check: ${basename(vid)} decodes cleanly`);
     commit(...outs); steps.mark(name, key, { decoded: true });
+  };
+  // Step 4, the stitched export: the Insta360 MediaSDK stitches one into export\ when there is none (lib/stitch.mjs).
+  // Also run on its own with --only stitch (the wizard's Stitch step). Returns who stitched it; sets inp.export.
+  let stitchSecs = null;
+  const sdkStitch = async inp => {
+    const stitchWant = String(opt('--stitch') || cfg.stitch || DEFAULT_STITCH).toLowerCase();
+    if (stitchWant !== 'studio' && !STITCH_SIZES[stitchWant]) throw new Error(`--stitch ${stitchWant}: use ${Object.keys(STITCH_SIZES).join(', ')} or studio.`);
+    const madeSize = sdkExportSize(inp.export);
+    let stitchedBy = inp.export ? (madeSize ? `Insta360 MediaSDK (${madeSize.toUpperCase()})` : 'Insta360 Studio') : null;
+    if (stitchWant !== 'studio') {
+      const out = join(sess, 'export', sdkExportName(id, stitchWant)), key = `${STITCH_VERSION}|${fileSig(inp.insv)}|${stitchWant}`;
+      if (!inp.export || (madeSize && (madeSize !== stitchWant || !done('stitch', key, [out])))) {
+        const exe = findStitcher({ log });
+        if (!exe) log(`  The Insta360 MediaSDK is not on this PC (no ${EXE}; set INSTA360_MEDIASDK to its folder), so the export comes from Studio.`);
+        else {
+          mkdirSync(dirname(out), { recursive: true });
+          await videoStep('stitch', key, [out], async () => {
+            log(`  stitching ${basename(inp.insv)} at ${stitchWant.toUpperCase()} with ${exe}`);
+            const r = await stitch(exe, inp.insv, part(out), stitchWant, { onProgress: f => progress('stitching', f) })
+              .catch(e => { if (e.log && e.log.length) e.message += '\nLast lines from the stitcher:\n' + e.log.slice(-8).map(l => '  ' + l).join('\n'); throw e; });
+            stitchSecs = r.seconds;
+            log(`  stitched in ${(r.seconds / 60).toFixed(1)} min`);
+          });
+          // an export of the other size that this pipeline made earlier is replaced (never a Studio export)
+          for (const f of listFiles(join(sess, 'export'), /_360_sdk_\w+\.mp4$/i)) if (f !== out) { rmSync(f); log(`  removed ${basename(f)} (stitched here earlier at another size)`); }
+          inp.export = out; stitchedBy = `Insta360 MediaSDK (${stitchWant.toUpperCase()})`;
+        }
+      }
+    }
+    return stitchedBy;
+  };
+  // --only stitch: just the stitched export, every frame decode-checked; no map or path needed. Ends with a STITCHED:
+  // line the wizard shows (file, size, length, time, decode check) or an ERROR: that says why.
+  const stitchOnly = async inp => {
+    if (!inp.insv) throw new Error(`No X5 video in this session: there is no VID_…_00_….insv (or .mp4) in ${join(sess, 'x5')}. Collect the X5 clip first.`);
+    log(`  X5 original:  ${inp.insv} (${gb(statSync(inp.insv).size)})`);
+    const had = inp.export, by = await sdkStitch(inp);
+    if (!inp.export) throw new Error(`The Insta360 SDK (${EXE}) was not found on this laptop, so it cannot stitch here. Looked in:\n${sdkSearched().map(l => '  - ' + l).join('\n')}`);
+    if (!(sdkExportSize(inp.export) && steps.info('stitch').decoded)) {
+      log(`  checking every frame of ${basename(inp.export)} decodes…`);
+      const c = await decodeCheck(inp.export);
+      if (!c.ok) throw new Error(`${basename(inp.export)} does not decode cleanly (${c.errors} errors, first: ${c.first}).`);
+    }
+    const pe = probe(inp.export), size = statSync(inp.export).size, mins = s => `${(s / 60).toFixed(1)} min`;
+    const how = stitchSecs != null ? `stitched in ${mins(stitchSecs)}, whole step ${mins((Date.now() - t00) / 1000)}` : had === inp.export ? `already there (${by}), checked in ${mins((Date.now() - t00) / 1000)}` : by;
+    log(`\nSTITCHED: ${basename(inp.export)} · ${pe.video.width} x ${pe.video.height} · ${fmtT(pe.duration)} long · ${size >= 1e9 ? gb(size) : mb(size)} · ${how} · decode check OK`);
   };
   log(`Robot360 pipeline - session ${id}`);
 
   // ---------------------------------------------------------------- 1. inputs
   head('Finding the recordings');
   let inp = findInputs(sess, cfg);
+  if (opt('--only') === 'stitch') return stitchOnly(inp);
   if (!inp.map) throw new Error(`No robot map found. Put the map folder from the robot (map-YYYYMMDD-HHMMSS) into ${join(sess, 'robot')}`);
   if (!inp.insv) throw new Error(`No X5 video found. Put the VID_..._00_....insv file (and its LRV_ file) into ${join(sess, 'x5')}`);
   const pi = probe(inp.insv);
@@ -274,28 +323,7 @@ async function main() {
   // (or session.json "stitch": "8k") for full size, --stitch studio to wait for a Studio export instead. A Studio
   // export in export\ is always used as it is.
   head('Getting the stitched 360 export');
-  const stitchWant = String(opt('--stitch') || cfg.stitch || DEFAULT_STITCH).toLowerCase();
-  if (stitchWant !== 'studio' && !STITCH_SIZES[stitchWant]) throw new Error(`--stitch ${stitchWant}: use ${Object.keys(STITCH_SIZES).join(', ')} or studio.`);
-  const madeSize = sdkExportSize(inp.export);
-  let stitchedBy = inp.export ? (madeSize ? `Insta360 MediaSDK (${madeSize.toUpperCase()})` : 'Insta360 Studio') : null;
-  if (stitchWant !== 'studio') {
-    const out = join(sess, 'export', sdkExportName(id, stitchWant)), key = `${STITCH_VERSION}|${fileSig(inp.insv)}|${stitchWant}`;
-    if (!inp.export || (madeSize && (madeSize !== stitchWant || !done('stitch', key, [out])))) {
-      const exe = findStitcher({ log });
-      if (!exe) log(`  The Insta360 MediaSDK is not on this PC (no ${EXE}; set INSTA360_MEDIASDK to its folder), so the export comes from Studio.`);
-      else {
-        mkdirSync(dirname(out), { recursive: true });
-        await videoStep('stitch', key, [out], async () => {
-          log(`  stitching ${basename(inp.insv)} at ${stitchWant.toUpperCase()} with ${exe}`);
-          const r = await stitch(exe, inp.insv, part(out), stitchWant, { onProgress: f => progress('stitching', f) });
-          log(`  stitched in ${(r.seconds / 60).toFixed(1)} min`);
-        });
-        // an export of the other size that this pipeline made earlier is replaced (never a Studio export)
-        for (const f of listFiles(join(sess, 'export'), /_360_sdk_\w+\.mp4$/i)) if (f !== out) { rmSync(f); log(`  removed ${basename(f)} (stitched here earlier at another size)`); }
-        inp.export = out; stitchedBy = `Insta360 MediaSDK (${stitchWant.toUpperCase()})`;
-      }
-    }
-  }
+  let stitchedBy = await sdkStitch(inp);
   if (!inp.export) {
     log(studioInstructions(sess, inp.insv, inp.lrv));
     if (flag('--no-wait') || !process.stdin.isTTY) { log('\nRun this again once the export is in the export folder.'); process.exitCode = 2; return; }

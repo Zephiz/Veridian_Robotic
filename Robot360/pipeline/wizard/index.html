@@ -155,11 +155,11 @@ const STEPS = [
       '<li><b>X5</b>: downloaded over the X5 Wi-Fi after the robot files (about 30 s per GB; the laptop switches the X5 Wi-Fi on over Bluetooth, then leaves the robot Wi-Fi meanwhile). Or put the X5 card in a card reader and it is copied from there. The card is never wiped.</li></ul>' +
       'Then put the laptop on a Wi-Fi with internet so Google Drive uploads the session.',
     expect: 'Map, on-board recording, X5, front and rear camera all ✓.' },
-  { id: 'stitch', where: 'gaming', title: 'Stitch the 360 video (automatic)', kind: 'stitch',
-    what: () => 'Nothing to do by hand: <b>Process</b> stitches the 360 video at 4K with the Insta360 MediaSDK and saves it in <code>export\\</code>. ' +
+  { id: 'stitch', where: 'gaming', title: 'Stitch the 360 video', kind: 'stitch',
+    what: () => 'Press <b>Stitch the 360 video</b>: the Insta360 MediaSDK stitches the X5 video at 4K into <code>export\\</code> (about as long as the run), then every frame is checked. The page shows how far it is and the result. ' +
       `The SDK comes from the shared Drive copy in <code>Sync_Workspace\\Tools\\Insta360_SDK</code> and is unpacked once per laptop by itself. Only on a laptop without Google Drive: in Insta360 Studio open the <code>VID_…_00_…</code> in <code>My Drive\\Sync_Workspace\\Robot360_Data\\sessions\\${esc(S.session || '<session>')}\\x5</code> and export with Studio's <b>default name and folder</b>; the wizard finds it and puts it in <code>export\\</code>.`,
     checks: ['Studio only: do NOT trim the start (trimming the end is fine)', 'Studio only: FlowState ON · Direction Lock on or off · Tilt Recovery / Jitter restoration OFF', 'Studio only: 360 Video, 4K 3840 x 1920 or larger, frame rate "match source"'],
-    expect: 'After Process, <b>Check export</b> shows 3840x1920 (or larger), 30000/1001 fps and a sensible 360 picture.' },
+    expect: 'A green <b>Stitched and checked</b> with the file, 3840 x 1920, its length and size, and a sensible 360 picture below. Then Process.' },
   { id: 'process', where: 'gaming', title: 'Process and view', kind: 'process',
     what: 'On the processing laptop (any laptop or PC with this code, ffmpeg and Google Drive): <code>git pull</code> in the Veridian_Robotic folder, open this wizard there (<code>Robot360\\Capture Wizard.cmd</code>), pick the session, press <b>Check files</b> and <b>Check this laptop</b>, then <b>Process</b> (15-25 min; it can run unattended). When it is done, open the viewer from here.',
     expect: 'A verdict: <b>ok</b> (green), <b>warn</b> (yellow: read the yellow rows) or <b>fail</b> (red: redo what it names). Then the walkthrough with floor plan, stops, cameras, point cloud and measuring. To share: <b>Viewer folder</b> (the other person double-clicks <code>Open 360 Viewer.cmd</code>).' },
@@ -253,13 +253,21 @@ function jobHtml(J) {
 }
 function liveUpdate() {
   const pb = document.getElementById('procBox'), Pr = ST.processing;
-  if (pb) {
+  if (pb && Pr && Pr.only) setBox(pb, Pr.running ? `<div class="live spin">Stitching ${esc(Pr.session)} (Stitch step)… Process can start when it is done.</div>` : '<div class="note">Not processed in this window yet.</div>', '');
+  else if (pb) {
     const mine = Pr && Pr.session === S.session, R = mine ? Pr.result : null;
     setBox(pb, !mine ? '<div class="note">Not processed in this window yet.</div>'
       : `<div class="live${Pr.running ? ' spin' : ''}">${Pr.running ? `Processing… ${Math.floor(Pr.secs / 60)} min ${Pr.secs % 60} s` : R ? `Finished: verdict <span class="${R.verdict === 'ok' ? 'yes' : R.verdict === 'warn' ? '' : 'no'}">${esc(R.verdict)}</span>` : `Stopped (exit ${Pr.exit})`}</div>${!Pr.running && (R ? !['ok', 'warn'].includes(R.verdict) : Pr.exit) ? fixHtml(Pr.tail, 'process') : ''}`,
       mine ? Pr.tail : '');
     if (pb.dataset.running === 'true' && !Pr?.running) render();
     pb.dataset.running = String(!!(Pr && Pr.running));
+  }
+  const sb = document.getElementById('stitchBox');
+  if (sb) {
+    const mine = Pr && Pr.session === S.session && Pr.only === 'stitch';
+    setBox(sb, stitchHtml(Pr), mine ? Pr.tail : '');
+    if (sb.dataset.running === 'true' && !Pr?.running) { if (mine && Pr.exit === 0) autoCheckExport(); else render(); }
+    sb.dataset.running = String(!!(mine && Pr.running));
   }
   const jb = document.getElementById('jobBox'); if (jb) jb.innerHTML = jobHtml(ST.job);
   const sl = document.getElementById('sessList'); if (sl && sl.dataset.n !== JSON.stringify((ST.sessions || []).map(s => s.name))) renderSessions();
@@ -360,15 +368,16 @@ function body(s) {
         <div class="label">Notes for this run (optional)</div>
         <textarea id="nNotes" style="width:100%;min-height:60px" placeholder="Stops missed or skipped, anything odd"></textarea>
         <div class="row"><button class="b" onclick="doNotes(this)">Save notes</button></div>${outBox('notes')}`;
-    case 'stitch': return `${noSess}<div class="row"><button class="b primary" onclick="doExport(this)">Check export</button></div><div id="jobBox"></div>
-        ${outBox('export')}${EXPORT_FRAME ? `<img class="frame" src="data:image/jpeg;base64,${EXPORT_FRAME}" alt="frame at 10 s">` : ''}`;
+    case 'stitch': { const Pr = ST.processing, run = Pr && Pr.running, mine = run && Pr.session === S.session && Pr.only === 'stitch';
+      return `${noSess}<div class="row"><button class="b primary" onclick="doStitch(this)" ${run ? 'disabled' : ''}>Stitch the 360 video</button>${mine ? '<button class="b stop" onclick="api(\'processStop\')">Stop</button>' : ''}<button class="b" onclick="doExport(this)" ${run ? 'disabled' : ''}>Check export</button></div><div id="stitchBox"></div><div id="jobBox"></div>
+        ${outBox('export')}${EXPORT_FRAME ? `<img class="frame" src="data:image/jpeg;base64,${EXPORT_FRAME}" alt="frame at 10 s">` : ''}`; }
     case 'process': {
-      const Pr = ST.processing, mine = Pr && Pr.session === S.session;
+      const Pr = ST.processing, mine = Pr && Pr.session === S.session && !Pr.only, run = Pr && Pr.running;
       return `<div class="label">Session</div><div id="sessList"></div>
           <div class="label">Session files</div><div class="row"><button class="b" onclick="doCheckFiles(this)">Check files</button></div>${filesHtml()}
           <div class="label">This laptop</div><div class="row"><button class="b" onclick="preflightPass()">Check this laptop</button></div><div id="preBox">${!S.session ? '' : PRE && PRE.session === S.session && PRE.rows ? statusTable(PRE) : PRE && PRE.session === S.session ? '<div class="waiting spin">Checking this laptop… (ffmpeg, free space, Google Drive, code: about 10 s)</div>' : '<div class="note">Checks ffmpeg, free space, the stitcher, and that the code is up to date.</div>'}</div>
-          <div class="row"><button class="b primary" onclick="doProcess(this,false)" ${mine && Pr.running ? 'disabled' : ''}>Process</button>
-          <button class="b" onclick="doProcess(this,true)" ${mine && Pr.running ? 'disabled' : ''}>Redo everything</button>
+          <div class="row"><button class="b primary" onclick="doProcess(this,false)" ${run ? 'disabled' : ''}>Process</button>
+          <button class="b" onclick="doProcess(this,true)" ${run ? 'disabled' : ''}>Redo everything</button>
           ${mine && Pr.running ? '<button class="b stop" onclick="api(\'processStop\')">Stop</button>' : ''}</div>${S.folderHtml || ''}<div id="procBox"></div>
           <div class="label">Results</div><div class="row"><button class="b primary" onclick="openRes('viewer')">Open 360 viewer</button><button class="b" onclick="openRes('site')">Open site</button>
           <button class="b" onclick="openRes('viewerFolder')">Viewer folder (to share)</button><button class="b" onclick="openRes('report')">QA report</button></div>
@@ -440,6 +449,37 @@ async function doNotes(b) { if (!S.session) return alert('Pick the session first
   const r = await api('saveNotes', { session: S.session, fields: { 'Run': P().label, 'Map': S.mapName, 'Notes': nNotes.value } });
   setOut('notes', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad', r.file || r.error); }); }
 let EXPORT_FRAME = null;
+// Stitch step: the button runs process-session --only stitch on this laptop; progress and the result come from its log
+async function doStitch(b, redo) {
+  if (!S.session) return alert('Pick the session first.');
+  await busy(b, 'Starting…', async () => {
+    let r = await api('processStart', { session: S.session, only: 'stitch', redo: !!redo });
+    if (r.otherHost && confirm(r.error + '\n\nStitch on this laptop anyway?')) r = await api('processStart', { session: S.session, only: 'stitch', redo: !!redo, force: true });
+    if (!r.ok && !r.otherHost) alert(r.error + fixText(r.error, 'alert'));
+    await refresh(); render();
+  });
+}
+function stitchHtml(Pr) {
+  if (!S.session) return '';
+  const mine = Pr && Pr.session === S.session && Pr.only === 'stitch';
+  if (Pr && Pr.running && !mine) return `<div class="note">${Pr.only ? 'Stitching' : 'Processing'} ${esc(Pr.session)} is running on this laptop; stitch this one when it is done.</div>`;
+  if (!mine) return '<div class="note">Not stitched in this window yet. If you skip this step, Process stitches it too.</div>';
+  const t = `${Math.floor(Pr.secs / 60)} min ${String(Pr.secs % 60).padStart(2, '0')} s`, tail = Pr.tail || '', lines = tail.split('\n'), last = lines.at(-1) || '';
+  if (Pr.running) {
+    const m = /stitching (\d+)%/.exec(last), pct = m ? +m[1] : null;
+    const what = m ? `Stitching… ${pct}%` : /decodes…\s*$|stitched in [\d.]+ min/.test(last) ? 'Checking every frame of the stitched video decodes…' : /unzipping/.test(last) ? 'Unpacking the Insta360 SDK from Google Drive (first time on this laptop, 1-2 min)…' : 'Finding the X5 video and the stitcher…';
+    return `<div class="waiting spin">${what} · ${t}</div>${pct != null ? `<div class="bar"><div style="width:${pct}%"></div></div>` : ''}`;
+  }
+  const ok = lines.find(l => l.startsWith('STITCHED: '));
+  if (Pr.exit === 0 && ok) return `<div class="verdict ok">Stitched and checked</div><div>${esc(ok.slice(10))}</div><div class="note">Next: Process (the next step). A frame of it is below.</div>`;
+  const i = tail.lastIndexOf('ERROR: '), err = i >= 0 ? tail.slice(i + 7).trim() : Pr.exit == null ? 'Stopped before it finished (Stop pressed, or the wizard was closed).' : `The stitch stopped (exit code ${Pr.exit}). The last lines are under Details.`;
+  const [head, ...more] = err.split('\n');
+  return `<div class="verdict bad">Not stitched</div><div>${esc(head)}</div>${more.length ? `<pre class="out">${esc(more.join('\n'))}</pre>` : ''}${fixHtml(err, 'stitch')}`;
+}
+async function autoCheckExport() {     // after a good stitch: the same check as Check export, with a frame to look at
+  const r = await api('checkExport', { session: S.session }); EXPORT_FRAME = r.frame || null;
+  setOut('export', r.error || (r.ok ? 'Export OK' : 'Export not found or not OK yet'), r.ok ? 'ok' : 'bad', r.out || r.error);
+}
 async function doProcess(b, redo) {
   if (!S.session) return alert('Pick the session first.');
   const f = await api('checkFolders', { session: S.session });

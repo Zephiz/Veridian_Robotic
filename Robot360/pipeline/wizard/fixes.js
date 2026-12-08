@@ -61,6 +61,30 @@ const FIXES = [
   { g: 'parts', test: /path off|front off|rear off|X5 off/i, boxes: ['run'],
     try: 'A part is not recording. If the run is on, start that part on its row (One part at a time); if the run is over, this is expected.' },
 
+  // ---- Stitch step (Stitch the 360 video) ----
+  { g: 'sdk', boxes: ['stitch'], test: /Insta360 SDK \(MediaSDKTest\.exe\) was not found|INSTA360_MEDIASDK is set to/i,
+    try: 'The stitcher comes from the shared Google Drive folder. On this laptop: <b>1.</b> Google Drive for desktop is running and signed in (Drive icon in the taskbar), and it has finished syncing. ' +
+      '<b>2.</b> <code>My Drive\\Sync_Workspace\\Tools\\Insta360_SDK</code> exists. If Sync_Workspace is missing from My Drive, add it: drive.google.com, Shared with me, right-click Sync_Workspace, Organize, Add shortcut, My Drive. ' +
+      '<b>3.</b> That folder holds the unzipped SDK or its <code>MediaSDK-…-win64.zip</code> (the wizard unzips that one by itself). Then press <b>Stitch the 360 video</b> again. ' +
+      'No Google Drive on this laptop: export it in Insta360 Studio as this step says.',
+    fix: ['Stitch again', 'doStitch(this)'] },
+  { g: 'sdk', boxes: ['stitch'], test: /Could not unzip|unzipped, but it holds no|has no MediaSDK-/i,
+    try: 'The SDK zip on Google Drive could not be unpacked: usually Drive has not finished downloading it. Wait until the Drive icon shows it is up to date, then stitch again. If it keeps failing, the zip on Drive is damaged: put a fresh copy there.',
+    fix: ['Stitch again', 'doStitch(this)'] },
+  { g: 'file', boxes: ['stitch'], test: /No X5 video in this session/i,
+    try: 'The X5 clip has not been copied into this session yet. Collect it first (card reader, or over the X5 Wi-Fi), then stitch. Or check that the right session is picked.',
+    fix: ['Go to Collect', "goStep('collect')"] },
+  { g: 'stitchrun', boxes: ['stitch'], test: /Insta360 stitcher failed|Could not start .*MediaSDKTest/i,
+    try: 'The stitcher stopped (its last lines are above). The usual causes: the X5 file is cut short or still syncing (press <b>Check files</b> in the Process step), ' +
+      'the disk is full (it needs about as much free space as the X5 file), or the graphics driver is out of date. Fix what applies and stitch again. If it fails the same way twice, copy the lines above into the chat.',
+    fix: ['Stitch again', 'doStitch(this,true)'] },
+  { g: 'file', boxes: ['stitch'], test: /does not decode cleanly/i,
+    try: 'The stitched video came out damaged. Stitch it again: it is made again from the X5 original, which is never changed.',
+    fix: ['Stitch again', 'doStitch(this,true)'] },
+  { g: 'stitchrun', boxes: ['stitch'], test: /Stopped before it finished/i,
+    try: 'Press <b>Stitch the 360 video</b> to start it again; keep the wizard window open until it says Stitched and checked.',
+    fix: ['Stitch again', 'doStitch(this)'] },
+
   // ---- session files (Check files, step 5) ----
   { g: 'file', test: /ffprobe not found/i,
     try: 'ffmpeg is missing on this laptop: run <code>winget install Gyan.FFmpeg</code>, then close and reopen the wizard.' },

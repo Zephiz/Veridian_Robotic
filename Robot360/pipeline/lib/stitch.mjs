@@ -93,6 +93,18 @@ function fromDriveZip(root, { extract, log }) {
   return findExe(dest, 4);
 }
 
+// Every place findStitcher looks, and what is there: for the "SDK not found" result in the wizard's Stitch step.
+export function sdkSearched() {
+  const out = [], ls = d => { try { return readdirSync(d); } catch { return []; } };
+  if (process.env.INSTA360_MEDIASDK) out.push(`${process.env.INSTA360_MEDIASDK} (INSTA360_MEDIASDK): no ${EXE} there`);
+  const drive = driveSdkRoots();
+  if (!drive.length) out.push(`${DRIVE_SDK}: no such folder (also looked under every drive letter's My Drive and Shared drives)`);
+  for (const r of drive) { const n = ls(r); out.push(`${r}: ${n.length ? `holds ${n.slice(0, 5).join(', ')}${n.length > 5 ? ', …' : ''}, but no ${EXE} and no MediaSDK-…-win64.zip` : 'empty (Google Drive may still be downloading it)'}`); }
+  for (const d of [join(os.homedir(), 'Desktop', 'Insta360_SDK'), join(os.homedir(), 'OneDrive', 'Desktop', 'Insta360_SDK')]) out.push(`${d}: ${existsSync(d) ? `no ${EXE} in it` : 'no such folder'}`);
+  out.push(`${LOCAL_SDK}: ${existsSync(LOCAL_SDK) ? `no ${EXE} in it` : 'nothing unzipped here yet'}`);
+  return out;
+}
+
 // The stitcher's path, or null when this PC can't get the SDK. extract: unzip the shared Drive copy if needed.
 export function findStitcher({ env = process.env, extract = true, log = null, driveRoots = null } = {}) {
   if (process.platform !== 'win32') return null;

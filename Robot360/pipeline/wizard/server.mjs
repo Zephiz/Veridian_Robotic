@@ -286,7 +286,7 @@ function lastResult(dir) {      // written by process-session at the end: verdic
 const procView = () => {
   if (!proc.session) return null;
   const lines = proc.text.split('\n').map(l => l.split('\r').filter(s => s.trim()).pop() || '').filter(Boolean);
-  return { running: !!proc.proc, session: proc.session, secs: Math.round((Date.now() - proc.started) / 1000), exit: proc.exit, result: proc.result, tail: lines.slice(-400).join('\n') };
+  return { running: !!proc.proc, session: proc.session, only: proc.only || null, secs: Math.round((Date.now() - proc.started) / 1000), exit: proc.exit, result: proc.result, tail: lines.slice(-400).join('\n') };
 };
 let job = null;
 const jobView = () => job && { state: job.state, what: job.what, files: job.files, done: job.done, total: job.total,
@@ -751,7 +751,7 @@ const actions = {
     return { ok: true, dir: DOWNLOADS, list };
   },
   // ---- processing and viewing (on the PC that has the files and ffmpeg: the processing laptop) ----
-  async processStart({ session, redo, force }) {
+  async processStart({ session, redo, force, only }) {     // only: 'stitch' = the Stitch step's button
     const dir = sessionDir(session);
     if (proc.proc) throw new Error(`Already processing ${proc.session}.`);
     const lk = readJson(join(dir, 'processing.json'));
@@ -759,9 +759,10 @@ const actions = {
       return { ok: false, otherHost: lk.host, error: `${lk.host} started processing this session at ${new Date(lk.started).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. Two laptops on the same session would overwrite each other's results.` };
     writeFileSync(join(dir, 'processing.json'), JSON.stringify({ host: os.hostname(), started: new Date().toISOString() }));
     await collect(dir, { robot: false, parts: ['export'] });      // an export Studio saved next to the .insv goes into export\
-    const args = [join(PIPE, 'process-session.mjs'), dir, '--no-wait', ...(redo ? ['--redo', 'all'] : [])];
+    only = only === 'stitch' ? 'stitch' : null;
+    const args = [join(PIPE, 'process-session.mjs'), dir, '--no-wait', ...(redo ? ['--redo', only ? 'stitch' : 'all'] : []), ...(only ? ['--only', 'stitch'] : [])];
     const p = spawn(process.execPath, args, { windowsHide: true, cwd: PIPE });
-    Object.assign(proc, { proc: p, session, text: '', started: Date.now(), exit: null, result: null });
+    Object.assign(proc, { proc: p, session, only, text: '', started: Date.now(), exit: null, result: null });
     const add = d => { proc.text += d; if (proc.text.length > 400000) proc.text = proc.text.slice(-200000); };
     p.stdout.on('data', add); p.stderr.on('data', add);
     p.on('close', code => { proc.exit = code; proc.proc = null; proc.result = lastResult(dir); try { unlinkSync(join(dir, 'processing.json')); } catch { } });
