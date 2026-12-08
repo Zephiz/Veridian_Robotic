@@ -185,3 +185,8 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   every frame, then a green result (file, 3840 x 1920, length, size, time) and a frame, or a red one with Try this: SDK not
   found (lists every folder searched), stitcher failed (last lines), no X5 video, damaged output. Tested on a copy of the 9 s
   7 Dec clip: stitched in 0.3 min, decodes cleanly; SDK-missing and no-X5 cases in the browser; failed stitcher on the CLI.
+- 2026-12-08 16:05 Data folder one level too high: the colleague's laptop had Sync_Workspace saved as its data folder, so its
+  sessions went to Sync_Workspace\sessions and the session moved into Robot360_Data was "No such session". A data folder
+  that holds a Robot360_Data folder now means that one (lib/paths.mjs dataFolderOf; also when set in the wizard). A session
+  that is in another data folder is named with where it is and a Try this. Checked: Sync_Workspace setting resolves to
+  Robot360_Data\sessions; moved-session message on a test folder.

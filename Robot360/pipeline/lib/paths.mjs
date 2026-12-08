@@ -19,10 +19,15 @@ const bases = [join(os.homedir(), 'My Drive'), ...roots.flatMap(r => [join(r, 'M
 export const DATA_CANDIDATES = [...new Set(bases.flatMap(b => [join(b, 'Sync_Workspace', 'Robot360_Data'), join(b, 'Robot360_Data')]))].filter(d => existsSync(d));
 export const DATA_CONF = join(CODE_ROOT, 'data_folder.local.json');
 let setting = null; try { setting = JSON.parse(readFileSync(DATA_CONF, 'utf8')).dataRoot || null; } catch { }
+// A folder chosen one level too high (Sync_Workspace instead of Sync_Workspace\Robot360_Data, 8 Dec on a colleague's
+// laptop: its sessions went to Sync_Workspace\sessions where no other laptop looks) means the Robot360_Data inside it.
+export const dataFolderOf = p => p && !/[\\/]Robot360_Data[\\/]?$/i.test(p) && existsSync(join(p, 'Robot360_Data')) ? join(p, 'Robot360_Data') : p;
+export const DATA_SETTING = setting;      // as saved on this laptop, before dataFolderOf
+setting = dataFolderOf(setting);
 // where the data folder came from: env | setting | drive (the one found) | choose (several found) | none (not found)
 export const DATA_SOURCE = process.env.ROBOT360_DATA ? 'env' : setting && existsSync(setting) ? 'setting'
   : DATA_CANDIDATES.length === 1 ? 'drive' : DATA_CANDIDATES.length ? 'choose' : 'none';
-export const DATA_ROOT = DATA_SOURCE === 'env' ? resolve(process.env.ROBOT360_DATA) : DATA_SOURCE === 'setting' ? resolve(setting)
+export const DATA_ROOT = DATA_SOURCE === 'env' ? resolve(dataFolderOf(process.env.ROBOT360_DATA)) : DATA_SOURCE === 'setting' ? resolve(setting)
   : DATA_CANDIDATES[0] || CODE_ROOT;
 export const SESSIONS = join(DATA_ROOT, 'sessions');
 export const SITES = join(DATA_ROOT, 'sites');               // repeat-inspection sites built from the sessions (lib/site.mjs)

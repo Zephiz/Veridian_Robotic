@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSy
 import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
-import { SESSIONS, DATA_ROOT, SITES, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES } from '../lib/paths.mjs';
+import { SESSIONS, DATA_ROOT, SITES, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES, dataFolderOf } from '../lib/paths.mjs';
 import { findStitcher } from '../lib/stitch.mjs';
 import net from 'node:net';
 import { withX5, wlanSsid, LOCK } from '../lib/x5wifi.mjs';
@@ -141,7 +141,12 @@ const localStamp = () => new Date().toLocaleString('en-GB', { hour12: false });
 function sessionDir(name) {
   if (!name || !SAFE_NAME.test(name)) throw new Error('Pick a session first.');
   const d = join(SESSIONS, name);
-  if (!existsSync(d)) throw new Error(`No such session: ${d}`);
+  if (!existsSync(d)) {
+    // the same session in another data folder this laptop can see (moved, or made with another data folder setting)
+    const other = [...DATA_CANDIDATES, dirname(DATA_ROOT), join(DATA_ROOT, 'Robot360_Data')].map(r => join(r, 'sessions', name)).find(p => p !== d && existsSync(p));
+    if (other) throw new Error(`Session ${name} is not in this wizard's data folder (${SESSIONS}) but in ${dirname(other)}. Move that session folder into ${SESSIONS} (Google Drive keeps it in sync), then pick it again.`);
+    throw new Error(`No such session: ${d}`);
+  }
   return d;
 }
 
@@ -851,8 +856,9 @@ const actions = {
   },
   // the data folder for this laptop (used from the next time the wizard is opened)
   async setDataRoot({ path }) {
-    const p = String(path || '').trim().replace(/^"|"$/g, '');
-    if (!p || !isAbsolute(p) || !existsSync(p) || !statSync(p).isDirectory()) return { ok: false, error: `Not a folder on this laptop: ${p || '(empty)'}` };
+    const p0 = String(path || '').trim().replace(/^"|"$/g, '');
+    if (!p0 || !isAbsolute(p0) || !existsSync(p0) || !statSync(p0).isDirectory()) return { ok: false, error: `Not a folder on this laptop: ${p0 || '(empty)'}` };
+    const p = dataFolderOf(p0);      // Sync_Workspace picked: its Robot360_Data is meant
     writeFileSync(DATA_CONF, JSON.stringify({ dataRoot: p }, null, 2));
     return { ok: true, out: `Saved for this laptop: ${p}${existsSync(join(p, 'sessions')) ? '' : '\n(It has no sessions folder yet: the first session makes one.)'}\n\nClose the black wizard window and open Capture Wizard.cmd again to use it.` };
   },

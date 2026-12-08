@@ -61,6 +61,10 @@ const FIXES = [
   { g: 'parts', test: /path off|front off|rear off|X5 off/i, boxes: ['run'],
     try: 'A part is not recording. If the run is on, start that part on its row (One part at a time); if the run is over, this is expected.' },
 
+  { g: 'session', test: /is not in this wizard's data folder/i,
+    try: 'The session is in another folder than the one this wizard uses (the first folder named above, in Robot360_Data, is the shared one every laptop uses). Move the session folder there in File Explorer, then pick it again. If the wizard\'s own folder is not Robot360_Data, close the black wizard window, run Update (git pull).cmd and open the wizard again: it then finds Robot360_Data by itself.',
+    fix: ['Go to step 1', 'go(0)'] },
+
   // ---- Stitch step (Stitch the 360 video) ----
   { g: 'sdk', boxes: ['stitch'], test: /Insta360 SDK \(MediaSDKTest\.exe\) was not found|INSTA360_MEDIASDK is set to/i,
     try: 'The stitcher comes from the shared Google Drive folder. On this laptop: <b>1.</b> Google Drive for desktop is running and signed in (Drive icon in the taskbar), and it has finished syncing. ' +
