@@ -294,7 +294,7 @@ function liveUpdate() {
 }
 // Process, stage by stage, from its log ([3/11] Syncing the X5 to the robot …): done, running (with %), and the line that
 // says what came out of each stage. The whole log stays below it.
-const STAGE_RESULT = { 1: /X5 original/, 11: /^Done in/, 3: /robot_t = x5_t/, 4: /x \d+, [\d.]+ fps/, 6: /sound|picture motion/, 7: /front_t =|cam_t =|front-camera video/, 10: /camera|height|fit/i };
+const STAGE_RESULT = { 1: /X5 original/, 11: /^Done in/, 3: /robot_t = x5_t/, 4: /x \d+, [\d.]+ fps/, 6: /sound|picture motion/, 7: /gyro clock/, 8: /front_t =|cam_t =|front-camera video/, 10: /camera|height|fit/i };
 // the stages still to come, named as process-session.mjs names them
 const STAGE_NAMES = ['Finding the recordings', 'Reading the robot map', 'Syncing the X5 to the robot (gyro vs. robot turns)', 'Getting the stitched 360 export',
   'Making the 4K playback copy', 'Checking the export starts at the first recorded frame', 'Syncing the front camera', 'Tracking which way the robot faces in every frame',

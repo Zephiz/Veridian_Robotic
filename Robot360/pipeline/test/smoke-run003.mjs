@@ -17,7 +17,7 @@ import { DATA_ROOT } from '../lib/paths.mjs';
 import { readMap, pathOnMap } from '../lib/map.mjs';
 import { readImu, activity, gyroBias, yawRate } from '../lib/insv.mjs';
 import { fitRobot } from '../lib/sync.mjs';
-import { buildTrack, shiftedHeading, findEvents } from '../lib/track.mjs';
+import { buildTrack, shiftedHeading, findEvents, gyroLag } from '../lib/track.mjs';
 import { bodyShift, smoothShift } from '../lib/bodyshift.mjs';
 import { readPcd, floorCeil, voxel, packForViewer, calibrate } from '../lib/calib.mjs';
 
@@ -81,6 +81,10 @@ try {
     let d = 0, dm = 0; for (let f = 0; f < N; f++) { const x = Math.abs(wrap180(sm[f] - rsm[f])); d += x * x / N; dm = Math.max(dm, x); }
     check('robot body tracking', `${body.frames} frames, match ${body.nccMean.toFixed(3)}, ${(body.lowShare * 100).toFixed(1)}% poor; vs reference ${Math.sqrt(d).toFixed(2)} deg rms, worst ${dm.toFixed(1)} (${((Date.now() - t0) / 1000).toFixed(0)} s)`,
       body.frames === N && body.nccMean >= 0.85 && Math.sqrt(d) < 1);
+    // process-session measures how far the X5 gyro clock runs ahead of the frames; on run 003 it was fitted by hand
+    // (0.19 s, a door seen in the turns), the measurement gives 0.17 s
+    const gl = gyroLag({ imu, W, sm, fps, E: 0 });
+    check('X5 gyro clock vs. frames', `${gl.lag.toFixed(3)} s ahead (hand fit 0.19), turning match ${gl.r.toFixed(2)} (${gl.r0.toFixed(2)} without)`, Math.abs(gl.lag - 0.19) <= 0.05 && gl.r >= 0.6);
   }
 
   // ---- lidar: floor / ceiling, camera fit, viewer cloud

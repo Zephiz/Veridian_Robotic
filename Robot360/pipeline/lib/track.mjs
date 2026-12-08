@@ -31,7 +31,33 @@ export function buildTrack({ imu, W, k, D, act, poses, frames, fps, E }) {
   return { rows, keyframes: K.map(q => ({ k: q.k, t: q.vt - E, x: q.x, y: q.y, yaw: q.yawRaw })), driftRms: residual, driftMax: Math.max(...KR.map(Math.abs)) };
 }
 
-// Heading read `shift` s later than the frame (fitted on run 003: 0.19 s), linear between frames.
+// How far the X5 gyro clock runs ahead of the video frames, in s: gyro time of export frame f = f / fps + E + lag.
+// The gyro times count from the first frame time the X5 logged (trailer record 4), and the X5 logs frames the video
+// does not keep: 8 Dec route 2 logged 26 frame times more than its video has frames, and its gyro ran 0.90 s ahead;
+// run 003 0.17 s (0.19 s was fitted there by hand, on a door seen in the turns). Found by matching the gyro's turning
+// with the robot body turning at the bottom of the picture (sm: robot-forward longitude per frame, from bodyShift).
+export function gyroLag({ imu, W, sm, fps, E, range = [-1, 2.5] }) {
+  const T = imu.T, n = imu.n, Y = new Float64Array(n);
+  for (let i = 1; i < n; i++) Y[i] = Y[i - 1] - W[i] * (T[i] - T[i - 1]);
+  const N = sm.length, dS = new Float64Array(N);
+  for (let f = 1; f < N; f++) dS[f] = -wrap180(sm[f] - sm[f - 1]);   // the body moves the other way in the picture
+  const corr = L => {
+    let sxy = 0, sxx = 0, syy = 0, ya = interp(T, Y, E + L);
+    for (let f = 1; f < N; f++) {
+      const b = f / fps + E + L, yb = interp(T, Y, b);
+      if (b - 1 / fps >= T[0] && b <= T[n - 1]) { const dh = yb - ya; sxy += dS[f] * dh; sxx += dS[f] * dS[f]; syy += dh * dh; }
+      ya = yb;
+    }
+    return sxy / Math.sqrt(sxx * syy || 1);
+  };
+  let best = { L: 0, r: -Infinity };
+  for (let L = range[0]; L <= range[1] + 1e-9; L += 1 / fps) { const r = corr(L); if (r > best.r) best = { L, r }; }
+  for (let L = best.L - 1 / fps; L <= best.L + 1 / fps + 1e-9; L += 1 / fps / 8) { const r = corr(L); if (r > best.r) best = { L, r }; }
+  return { lag: best.L, r: best.r, r0: corr(0), edge: best.L - range[0] < 2 / fps || range[1] - best.L < 2 / fps };
+}
+
+// Heading read `shift` s later than the frame, linear between frames. (process-session now moves the whole gyro
+// clock by the measured gyroLag instead; the run 003 tests still compare against the 5 Dec reference made with 0.19 s.)
 export function shiftedHeading(rows, fps, shift) {
   const m = rows.length;
   return rows.map((_, i) => { const x = Math.max(0, Math.min(m - 1.0001, i + shift * fps)), a = Math.floor(x), u = x - a; return rows[a][2] + (rows[Math.min(m - 1, a + 1)][2] - rows[a][2]) * u; });

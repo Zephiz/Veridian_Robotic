@@ -18,7 +18,7 @@ import { findBags, readBagPoses } from './lib/bag.mjs';
 import { readImu, activity, gyroBias, yawRate } from './lib/insv.mjs';
 import { fitRobot, xcorrMotion, audioLag } from './lib/sync.mjs';
 import { bodyShift, smoothShift } from './lib/bodyshift.mjs';
-import { buildTrack, shiftedHeading, findEvents, tourData } from './lib/track.mjs';
+import { buildTrack, gyroLag, findEvents, tourData } from './lib/track.mjs';
 import { readPcd, floorCeil, voxel, packForViewer, calibrate, yawOffsets, smoothYaw } from './lib/calib.mjs';
 import { writeReport } from './lib/qa.mjs';
 import { writeLas, checkLas, mapTime } from './lib/las.mjs';
@@ -29,7 +29,7 @@ import { SESSIONS, MOUNT_FILE, MOUNT_SEED } from './lib/paths.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE = join(HERE, 'viewer-template');
-const HEADING_SHIFT = 0.19;   // s - the heading is read this much later than the frame (fitted on run 003 with a red door seen in turns)
+const GYRO_LAG_DEFAULT = 0.19;   // s - X5 gyro clock ahead of the video frames when it cannot be measured (run 003, fitted on a door)
 const AAC_DELAY = 0;          // s - audio lag of an untrimmed Studio export against the .insv
 const AAC_FRAME = 1024 / 48000; // s - one AAC frame of the X5's 48 kHz audio (the encoder delay, see step 6)
 const DEFAULT_MOUNT = { cz: 0.6, dfwd: 0, dleft: 0 };
@@ -311,7 +311,7 @@ async function main() {
     }
   }
   log(`  robot_t = x5_t ${fit.D >= 0 ? '+' : '-'} ${Math.abs(fit.D).toFixed(3)} s; turn match ${fit.rms.toFixed(2)} deg per keyframe (next best offset ${fit.runnerUp.D.toFixed(1)} s: ${fit.runnerUp.rms.toFixed(2)} deg)`);
-  check('X5 <-> robot timing', fit.rms <= 1.5 ? 'ok' : fit.rms <= 3 ? 'warn' : 'fail', `x5_t = robot_t ${-fit.D >= 0 ? '+' : '-'} ${Math.abs(fit.D).toFixed(3)} s (match ${fit.rms.toFixed(2)} deg/keyframe)`,
+  check('X5 <-> robot timing', fit.rms <= 1.5 ? 'ok' : fit.rms <= 3 ? 'warn' : 'fail', `x5 gyro_t = robot_t ${-fit.D >= 0 ? '+' : '-'} ${Math.abs(fit.D).toFixed(3)} s (match ${fit.rms.toFixed(2)} deg/keyframe)`,
     'Every robot turn between keyframes compared with the X5 gyro over the same moment. Under 1.5 deg is good.');
   const sep = fit.runnerUp.rms / Math.max(0.01, fit.rms);
   check('Timing is unambiguous', sep >= 2 ? 'ok' : sep >= 1.4 ? 'warn' : 'fail', `next best offset fits ${sep.toFixed(1)}x worse`, 'If another offset fits almost as well, do the sync turns more clearly next time.');
@@ -402,19 +402,43 @@ async function main() {
   }
   const E = Ef / fps; // x5_t = export_t + E
 
-  // ---------------------------------------------------------------- 7. front camera
+  // ---------------------------------------------------------------- 7. robot body -> robot-forward direction per frame
+  head('Tracking which way the robot faces in every frame');
+  const refF = Math.max(0, Math.min(N - 1, Math.round(((gb_.still[0] + gb_.still[1]) / 2 - E) * fps)));
+  const bodyFile = join(work, 'bodyshift.json'), bodyKey = `${VERSION}|${tcKey}|${refF}`;
+  let body;
+  if (done('body', bodyKey, [bodyFile])) { body = readJson(bodyFile); log('  already done'); }
+  else {
+    const t0 = Date.now(); body = bodyShift(readFileSync(bandRaw), 960, 120, refF, f => progress('tracking the robot body', f));
+    writeJson(bodyFile, body); steps.mark('body', bodyKey); log(`  took ${((Date.now() - t0) / 60000).toFixed(1)} min`);
+  }
+  log(`  match ${body.nccMean.toFixed(3)} on average; ${(body.lowShare * 100).toFixed(1)}% of frames poor; ${body.stablePixels} robot pixels used`);
+  check('Robot body tracking', body.nccMean >= 0.85 && body.lowShare <= 0.05 ? 'ok' : body.nccMean >= 0.7 ? 'warn' : 'fail', `match ${body.nccMean.toFixed(2)}, ${(body.lowShare * 100).toFixed(1)}% poor frames`,
+    'The robot body at the bottom of the 360 picture shows which way the robot faces. Poor frames are filled in from their neighbours.');
+  const sm = smoothShift(body);
+
+  // the X5 gyro clock against the video frames: everything from the gyro and the robot (heading, position, robot-clock
+  // cameras, task points) is read at gyro time = video time + E + G
+  const gl = gyroLag({ imu, W, sm, fps, E }), glOk = gl.r >= 0.5 && !gl.edge;
+  const G = glOk ? +gl.lag.toFixed(3) : GYRO_LAG_DEFAULT, Eg = E + G, DV = fit.D + G;   // DV: robot_t = video x5_t + DV
+  log(`  X5 gyro clock ${G >= 0 ? 'ahead of' : 'behind'} the video frames by ${Math.abs(G).toFixed(3)} s (turning matches ${gl.r.toFixed(2)}; ${gl.r0.toFixed(2)} without the correction)`);
+  log(`  video vs. robot: robot_t = x5_t ${DV >= 0 ? '+' : '-'} ${Math.abs(DV).toFixed(3)} s`);
+  check('X5 gyro clock vs. video', glOk ? 'ok' : 'warn', glOk ? `gyro ${G.toFixed(2)} s ${G >= 0 ? 'ahead' : 'behind'}, corrected (turning match ${gl.r.toFixed(2)}, ${gl.r0.toFixed(2)} before)` : `could not be measured (match ${gl.r.toFixed(2)}): ${G} s assumed`,
+    'The X5 counts its gyro time from frames the video does not keep. Measured from the robot body turning in the picture against the gyro; without it the floor path and the heading run late and swing at every turn.');
+
+  // ---------------------------------------------------------------- 8. front camera
   head('Syncing the front camera');
   let ctrlOffset = 0, hasFront = false, fr = null;
   // Robot cameras recorded on the robot (lib/frontcam.mjs) carry robot-clock times, the clock of the on-board pose
   // recording. Then robot clock at video_t = R0 + robotOffset + video_t (R0 = first keyframe), so
-  // cam_t = video_t + R0 + D + E - epoch0, with no picture matching needed. Picture motion is still compared near that
+  // cam_t = video_t + R0 + D + E + G - epoch0, with no picture matching needed. Picture motion is still compared near that
   // offset, as a check only.
   const R0 = map.poses[0].t, onRobotClock = !!(plog && plog.clock === 'robot');
   const robotCam = async (name, file, outName) => {
     const clk = robotCamClock(inp, file);
     if (!clk) return null;
     if (!onRobotClock) { warn(`${name} camera: ${basename(file)} has robot-clock times, but the robot path is not from the on-board recording - matched by picture instead`); return null; }
-    const off = R0 + fit.D + E - clk.epoch0, pf = probe(file);
+    const off = R0 + fit.D + Eg - clk.epoch0, pf = probe(file);
     const m = await cachedMotion(name, file, 80, 60), ref = lrvMotion || expMotion, refOff = lrvMotion ? Ef : 0;
     const L0 = Math.round(off * fps) - refOff, near = xcorrMotion(ref, m, { range: [L0 - Math.round(2 * fps), L0 + Math.round(2 * fps)] });
     const dm = (near.L - L0) / fps;
@@ -475,29 +499,15 @@ async function main() {
     }
   }
 
-  // ---------------------------------------------------------------- 8. robot body -> robot-forward direction per frame
-  head('Tracking which way the robot faces in every frame');
-  const refF = Math.max(0, Math.min(N - 1, Math.round(((gb_.still[0] + gb_.still[1]) / 2 - E) * fps)));
-  const bodyFile = join(work, 'bodyshift.json'), bodyKey = `${VERSION}|${tcKey}|${refF}`;
-  let body;
-  if (done('body', bodyKey, [bodyFile])) { body = readJson(bodyFile); log('  already done'); }
-  else {
-    const t0 = Date.now(); body = bodyShift(readFileSync(bandRaw), 960, 120, refF, f => progress('tracking the robot body', f));
-    writeJson(bodyFile, body); steps.mark('body', bodyKey); log(`  took ${((Date.now() - t0) / 60000).toFixed(1)} min`);
-  }
-  log(`  match ${body.nccMean.toFixed(3)} on average; ${(body.lowShare * 100).toFixed(1)}% of frames poor; ${body.stablePixels} robot pixels used`);
-  check('Robot body tracking', body.nccMean >= 0.85 && body.lowShare <= 0.05 ? 'ok' : body.nccMean >= 0.7 ? 'warn' : 'fail', `match ${body.nccMean.toFixed(2)}, ${(body.lowShare * 100).toFixed(1)}% poor frames`,
-    'The robot body at the bottom of the 360 picture shows which way the robot faces. Poor frames are filled in from their neighbours.');
-  const sm = smoothShift(body);
 
   // ---------------------------------------------------------------- 9. track
   head('Building the robot track');
-  const track = buildTrack({ imu, W, k: fit.k, D: fit.D, act, poses: map.poses, frames: N, fps, E });
-  const heading = shiftedHeading(track.rows, fps, HEADING_SHIFT), events = findEvents(track.rows, heading, track.keyframes, fps, KIND);
+  const track = buildTrack({ imu, W, k: fit.k, D: fit.D, act, poses: map.poses, frames: N, fps, E: Eg });
+  const heading = track.rows.map(r => r[2]), events = findEvents(track.rows, heading, track.keyframes, fps, KIND);
   if (plog) {
     // task points reached (navigation state 1007/1 -> "point reached"), in export time
     const r0 = map.poses[0].t;
-    for (const e of navEvents(plog)) { const t = e.t - r0 - fit.D - E; if (e.status === 4 && t >= 0 && t <= N / fps) events.push({ t: +t.toFixed(2), label: `Task point ${e.point} reached` }); }
+    for (const e of navEvents(plog)) { const t = e.t - r0 - fit.D - Eg; if (e.status === 4 && t >= 0 && t <= N / fps) events.push({ t: +t.toFixed(2), label: `Task point ${e.point} reached` }); }
     events.sort((a, b) => a.t - b.t);
   }
   log(`  gyro drift corrected to the keyframes: ${track.driftRms.toFixed(2)} deg rms (max ${track.driftMax.toFixed(1)})`);
@@ -511,7 +521,7 @@ async function main() {
   const pcd = readPcd(map.cloud), fc = floorCeil(pcd.xyz);
   log(`  ${pcd.n} lidar points; floor at ${fc.floorZ} m, ceiling at ${fc.ceilZ} m (lidar height)`);
   const prior = existsSync(MOUNT_FILE) ? readJson(MOUNT_FILE) : existsSync(MOUNT_SEED) ? readJson(MOUNT_SEED) : DEFAULT_MOUNT;
-  const calFile = join(work, 'calib.json'), calKey = `${VERSION}|${tcKey}|${fileSig(map.cloud)}|${fit.D.toFixed(3)}|${Ef}|${bodyKey}|${JSON.stringify([prior.cz, prior.dfwd, prior.dleft])}`;
+  const calFile = join(work, 'calib.json'), calKey = `${VERSION}|${tcKey}|${fileSig(map.cloud)}|${fit.D.toFixed(3)}|${Ef}|${G}|${bodyKey}|${JSON.stringify([prior.cz, prior.dfwd, prior.dleft])}`;
   let cal;
   if (done('calib', calKey, [calFile])) { cal = readJson(calFile); log('  already done'); }
   else {
@@ -600,14 +610,14 @@ async function main() {
   // ---------------------------------------------------------------- 11. viewer + QA
   head('Writing the viewer and the QA report');
   for (const f of TEMPLATE_FILES) copyFileSync(join(TEMPLATE, f), join(viewer, f));
-  const robotOffset = fit.D + E;
+  const robotOffset = fit.D + Eg;
   const tour = tourData({ id, title, fps, rows: track.rows, heading, fwd, keyframes: track.keyframes, events, map, camera, ctrlOffset, robotOffset, hasFront, rearOffset, kind: KIND, cloudInfo, thumbs,
-    sync: `x5_t = robot_t ${-fit.D >= 0 ? '+' : '-'} ${Math.abs(fit.D).toFixed(3)} s; export frame n = X5 frame n${Ef ? (Ef > 0 ? ' + ' : ' - ') + Math.abs(Ef) : ''}${hasFront ? `; front_t = export_t ${ctrlOffset >= 0 ? '+' : '-'} ${Math.abs(ctrlOffset).toFixed(3)} s` : ''}` });
+    sync: `x5_t = robot_t ${-DV >= 0 ? '+' : '-'} ${Math.abs(DV).toFixed(3)} s; X5 gyro clock ${G} s ahead of the frames; export frame n = X5 frame n${Ef ? (Ef > 0 ? ' + ' : ' - ') + Math.abs(Ef) : ''}${hasFront ? `; front_t = export_t ${ctrlOffset >= 0 ? '+' : '-'} ${Math.abs(ctrlOffset).toFixed(3)} s` : ''}` });
   writeFileSync(join(viewer, 'data', 'track.js'), '// generated by Robot360 process-session.mjs\nwindow.TOUR = ' + JSON.stringify(tour) + ';\n');
   const insideSess = !relative(sess, inp.export).startsWith('..') && !isAbsolute(relative(sess, inp.export));
   writeJson(join(viewer, 'data', 'viewer.json'), { id, title, master: insideSess ? relative(viewer, inp.export).replace(/\\/g, '/') : inp.export, masterName: basename(inp.export),
     width: pe.video.width, height: pe.video.height, fps });
-  writeFileSync(join(viewer, 'README.txt'), viewerReadme({ title, inp, fit, Ef, fps, ctrlOffset, hasFront, cal, camHeight, fc, map, pe, plog }));
+  writeFileSync(join(viewer, 'README.txt'), viewerReadme({ title, inp, fit, Ef, fps, ctrlOffset, hasFront, cal, camHeight, fc, map, pe, plog, DV, G, glOk }));
 
   // pictures for the QA: front camera side by side with the 360 view straight ahead, and a contact sheet
   if (hasFront) {
@@ -638,7 +648,8 @@ async function main() {
     { what: '360 export', file: inp.export, details: `${pe.video.width} x ${pe.video.height}, ${pe.duration.toFixed(1)} s, ${gb(pe.size)}` },
   ];
   sections.unshift({ title: 'Results', head: ['What', 'Value'], rows: [
-    ['X5 video time vs. robot time', `x5_t = robot_t ${-fit.D >= 0 ? '+' : '-'} ${Math.abs(fit.D).toFixed(3)} s`],
+    ['X5 video time vs. robot time', `x5_t = robot_t ${-DV >= 0 ? '+' : '-'} ${Math.abs(DV).toFixed(3)} s`],
+    ['X5 gyro clock vs. video', `${G >= 0 ? 'ahead' : 'behind'} by ${Math.abs(G).toFixed(3)} s${glOk ? ' (measured)' : ' (assumed)'}`],
     ['Export frame vs. X5 frame', Ef ? `export n = X5 n ${Ef > 0 ? '-' : '+'} ${Math.abs(Ef)}` : 'same frame numbers'],
     ['Front camera time', hasFront ? `front_t = video_t ${ctrlOffset >= 0 ? '+' : '-'} ${Math.abs(ctrlOffset).toFixed(3)} s` : 'no front camera'],
     ['Camera on the robot', `${camHeight.toFixed(2)} m above the floor, ${cal.dfwd.toFixed(2)} m ahead / ${(-cal.dleft).toFixed(2)} m right of the lidar`],
@@ -650,7 +661,7 @@ async function main() {
   const verdict = writeReport(join(qa, 'report.html'), { title, when: new Date().toLocaleString('en-GB'), checks, inputs, sections, images });
 
   cfg.processed = { at: new Date().toISOString(), pipeline: VERSION, verdict, viewer: 'viewer', report: 'qa/report.html', path_source: plog ? (plog.onboard ? 'onboard_bag' : 'pose_log') : 'mapping', stitched_by: stitchedBy,
-    sync: { x5_minus_robot_s: +(-fit.D).toFixed(3), export_frame_offset: Ef, front_minus_export_s: hasFront ? +ctrlOffset.toFixed(3) : null, rear_minus_export_s: rearOffset !== null ? +rearOffset.toFixed(3) : null },
+    sync: { x5_minus_robot_s: +(-DV).toFixed(3), gyro_ahead_of_video_s: G, export_frame_offset: Ef, front_minus_export_s: hasFront ? +ctrlOffset.toFixed(3) : null, rear_minus_export_s: rearOffset !== null ? +rearOffset.toFixed(3) : null },
     camera: { height_above_floor_m: +camHeight.toFixed(3), cz: cal.cz, dfwd: cal.dfwd, dleft: cal.dleft, mount_yaw_deg: +wrap180(cal.dyaw).toFixed(2) },
     inputs: { map: inp.map, poselog: plog ? plog.files : [], insv: inp.insv, lrv: inp.lrv, frontcam: inp.frontcam, rearcam: inp.rearcam, export: inp.export } };
   writeJson(cfgFile, cfg);
@@ -669,7 +680,7 @@ async function main() {
   }
 }
 
-function viewerReadme({ title, inp, fit, Ef, fps, ctrlOffset, hasFront, cal, camHeight, fc, map, pe, plog }) {
+function viewerReadme({ title, inp, fit, Ef, fps, ctrlOffset, hasFront, cal, camHeight, fc, map, pe, plog, DV, G, glOk }) {
   return `${title.toUpperCase()}
 ${'='.repeat(title.length)}
 
@@ -701,8 +712,8 @@ How it lines up (worked out by the Robot360 pipeline - see ..\\qa\\report.html)
   - 360 video: ${basename(inp.export)} (${pe.video.width} x ${pe.video.height}); the viewer plays a 4K copy
     (media\\pano_4k.mp4) and shows the full-size frame from the export when paused.
     Export frame n = X5 frame n${Ef ? ` ${Ef > 0 ? '+' : '-'} ${Math.abs(Ef)}` : ''}.
-  - Robot position/heading: ${plog ? plog.label + ' on map ' + basename(map.dir) : basename(map.dir) + ' poses'}, synced to the X5 gyro: x5_t = robot_t ${-fit.D >= 0 ? '+' : '-'} ${Math.abs(fit.D).toFixed(3)} s
-    (turn match ${fit.rms.toFixed(2)} deg per keyframe). The heading is read ${HEADING_SHIFT} s later than the frame.
+  - Robot position/heading: ${plog ? plog.label + ' on map ' + basename(map.dir) : basename(map.dir) + ' poses'}, synced to the X5 gyro: x5_t = robot_t ${-DV >= 0 ? '+' : '-'} ${Math.abs(DV).toFixed(3)} s
+    (turn match ${fit.rms.toFixed(2)} deg per keyframe). The X5 gyro clock runs ${G.toFixed(3)} s ahead of the video frames${glOk ? ' (measured from the robot turning in the picture)' : ' (assumed)'}.
 ${hasFront ? `  - Front camera: ${basename(inp.frontcam)}, front_t = video_t ${ctrlOffset >= 0 ? '+' : '-'} ${Math.abs(ctrlOffset).toFixed(3)} s.\n` : '  - No front-camera video in this session.\n'}  - 360 camera on the robot (fitted to the lidar): ${camHeight.toFixed(2)} m above the floor, ${cal.dfwd.toFixed(2)} m ahead of and
     ${(-cal.dleft).toFixed(2)} m right of the lidar pose. Floor ${fc.floorZ} m, ceiling ${fc.ceilZ} m (lidar height).
   - Robot forward in the export is measured every frame from the robot body at the bottom of the picture.

@@ -209,3 +209,9 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   now also goes on in the background (and after a reload) until everything is in. A top-bar pill shows what runs
   (Processing 5/11 · 45%, Stitching 62%, Collecting) and goes to its step on click. Checked: collect kept polling on the
   Process step and stopped when all was in; a real stitch tracked 21%..100% from the Collect step, result there on return.
+- 2026-12-08 17:40 Floor path swung on every turn (Hafiz, route 2): the X5 gyro clock counts from frames the video does
+  not keep, so on route 2 it ran 0.89 s ahead of the picture and heading, position and the robot-clock cameras were late.
+  process-session now measures that per run (gyroLag in lib/track.mjs: gyro turning vs the robot body turning in the
+  picture; body tracking moved to step 7, before the cameras) instead of the fixed 0.19 s heading shift. Route 2
+  reprocessed: image-vs-map direction within 6.6 deg on 95% of frames (was 29, worst 46 -> 11); front camera check
+  agrees within 0.13 s (was 1.00), rear 0.29 s (was 1.21). Run 003 measures 0.164 s (hand fit 0.19), smoke test check added.
