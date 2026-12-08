@@ -86,6 +86,7 @@
   <span class="pill" id="x5Pill" style="display:none;cursor:pointer" onclick="x5PillCheck(this)"></span>
   <span class="pill" id="connPill" style="display:none" title="Checked every 5 s. Out of range is normal while the robot walks its route: everything keeps recording on the robot and the X5."></span>
   <span class="pill" id="recPill" style="display:none"></span>
+  <span class="pill on spin" id="jobPill" style="display:none"></span>
   <span class="pill" id="sessPill">no session</span>
   <span class="pill" id="updPill" style="cursor:pointer" onclick="restartWizard(this)" title="Gets the latest code (git pull) and restarts the wizard in about 5 s. Recordings on the robot and the X5 are not touched. Not while recording, collecting or stitching.">Update &amp; restart</span>
 </header>
@@ -151,7 +152,7 @@ const STEPS = [
     cmds: [{ label: 'stop mapping', cmd: () => 'sudo drmap stop_mapping' }],
     expect: 'The end message; the new map is now active.' },
   { id: 'collect', where: 'laptop', title: 'Collect the files', kind: 'collect',
-    what: 'Press <b>Collect the files</b>: the wizard then fills the session by itself while this page is open (it looks every 5 s). It only copies; originals stay where they are.<ul>' +
+    what: 'Press <b>Collect the files</b>: the wizard then fills the session by itself while this page is open (it looks every 5 s, also while another step is open, until everything is in). It only copies; originals stay where they are.<ul>' +
       '<li><b>Map and on-board recording</b>: copied from the robot while the laptop is still on the robot Wi-Fi.</li>' +
       '<li><b>Robot front and rear cameras</b>: copied from the robot at the same time, checked, then deleted on the robot.</li>' +
       '<li><b>X5</b>: downloaded over the X5 Wi-Fi after the robot files (about 30 s per GB; the laptop switches the X5 Wi-Fi on over Bluetooth, then leaves the robot Wi-Fi meanwhile). Or put the X5 card in a card reader and it is copied from there. The card is never wiped.</li></ul>' +
@@ -199,12 +200,16 @@ async function refresh() {
 setInterval(refresh, 1500);
 
 // collect: one pass every 5 s while the step is open
-let COL = null, colBusy = false, COL_ON = null;   // COL_ON: the session the operator pressed Collect for
+// COL_ON: the session the operator pressed Collect for. Collecting goes on whichever step is open (and after a reload)
+// until every file of the run is in (COL_DONE).
+let COL = null, colBusy = false, COL_ON = sessionStorage.getItem('colOn'), COL_DONE = null;
 async function collectPass() {
-  if (colBusy || !S.session || COL_ON !== S.session || (cur() || {}).kind !== 'collect') return;
+  if (colBusy || !S.session || COL_ON !== S.session || COL_DONE === S.session) return;
   colBusy = true;
   try { COL = await api('collect', { session: S.session }); } catch (e) { COL = { ok: false, error: e.message }; }
-  colBusy = false; drawCollect();
+  const need = COL && COL.status ? COL.status.rows.filter(r => r.need && !/export/.test(r.name)) : null;
+  if (need && need.length && need.every(r => r.ok) && !(COL.job && COL.job.state === 'copying')) COL_DONE = S.session;
+  colBusy = false; drawCollect(); header();
 }
 setInterval(collectPass, 5000);
 
@@ -217,6 +222,15 @@ function header() {
   else { sp.textContent = S.session ? 'session: ' + S.session : 'no session'; sp.className = 'pill' + (S.session ? ' on' : ''); }
   sp.title = ST.dataRoot ? `Sessions are saved in ${ST.dataRoot}\\sessions${S.session ? '\\' + S.session : ''}` : '';
   if (needsSetup() && !ST.offline) { sp.textContent = 'set the data folder (step 1)'; sp.className = 'pill bad'; }
+  // what is running in the background, whichever step is open; click to go to its step
+  const jp = document.getElementById('jobPill'), Pr = ST.processing, J = [];
+  if (Pr && Pr.running) {
+    const ls = String(Pr.tail || '').split('\n'), st = [...ls].reverse().find(l => /^\[\d+\/\d+\]/.test(l)), pc = /(\d+)%\s*$/.exec(ls.at(-1) || '');
+    J.push([Pr.only ? `Stitching ${pc ? pc[1] + '%' : '…'}` : `Processing${st ? ' ' + st.match(/^\[(\d+\/\d+)\]/)[1] : ''}${pc ? ' · ' + pc[1] + '%' : ''}`, Pr.only ? 'stitch' : 'process', Pr.session]);
+  }
+  if (COL_ON && COL_DONE !== COL_ON && COL_ON === S.session) J.push([ST.job && ST.job.state === 'copying' ? `Collecting · copying ${ST.job.pct}%` : 'Collecting the files', 'collect', COL_ON]);
+  jp.style.display = J.length && !ST.offline ? '' : 'none';
+  jp.innerHTML = J.map(([t, step, s]) => `<span style="cursor:pointer" onclick="goStep('${step}')" title="${esc(s)}: runs on while other steps are open. Click to see it.">● ${esc(t)}</span>`).join(' · ');
   const rp = document.getElementById('recPill');
   rp.style.display = S.rec ? '' : 'none'; if (S.rec) { rp.textContent = `● robot recording since ${S.rec}`; rp.className = 'pill on'; }
   const cp = document.getElementById('connPill'), C = ST.conn;
@@ -340,7 +354,7 @@ function renderNav() {
 }
 const goStep = id => { const i = steps().findIndex(s => s.id === id); if (i >= 0) go(i); };
 function go(i) { S.step = Math.max(0, Math.min(steps().length - 1, i)); PRE = null; save(); render(); window.scrollTo(0, 0); if ((cur() || {}).kind === 'collect' && COL_ON === S.session) collectPass(); }
-function startCollect() { COL_ON = S.session; COL = null; drawCollect(); collectPass(); }
+function startCollect() { COL_ON = S.session; COL_DONE = null; sessionStorage.setItem('colOn', COL_ON); COL = null; drawCollect(); collectPass(); }
 function copyText(t, btn) {
   const done = () => { const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1200); };
   if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, () => fallback()); else fallback();

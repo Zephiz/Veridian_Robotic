@@ -205,3 +205,7 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 - 2026-12-08 16:35 Process step says in plain words what Process does (Hafiz), shows its 11 stages live (done, running with %,
   to come, and what came out of each), and after it finishes how everything lined up (360 video vs. robot path, export
   first frame, front/rear camera offsets), which stitched video it used and where the viewer is. Checked with the 7 Dec log.
+- 2026-12-08 16:45 Jobs run on whichever step is open (Hafiz): Process and Stitch already ran in the wizard server; Collect
+  now also goes on in the background (and after a reload) until everything is in. A top-bar pill shows what runs
+  (Processing 5/11 · 45%, Stitching 62%, Collecting) and goes to its step on click. Checked: collect kept polling on the
+  Process step and stopped when all was in; a real stitch tracked 21%..100% from the Collect step, result there on return.
