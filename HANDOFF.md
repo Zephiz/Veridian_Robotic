@@ -169,3 +169,8 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   `.githooks/pre-commit` refuses SDK files, footage/point clouds/bags and files over 10 MB; Claude's session start and
   `Update (git pull).cmd` switch it on. CLAUDE.md is shorter; area rules moved to `.claude/rules/` (robot, pipeline,
   viewer, wizard). Checks: `npm run test:hooks` 60/60.
+- 2026-12-08 (cloud): Skills. `.claude/skills/`: /check-viewer (builds the run 003 test viewer, runs the browser checks
+  for the scope, screenshots), /process-session (a real run on the PC: input check, process, verdict, ffprobe, read-only
+  viewer shots; stops in the cloud), /get-fixtures (copies the Drive fixtures into a cloud thread from Hafiz's computer).
+  New `test/viewer-shot.mjs`: read-only evidence shots of any viewer. Checked in the cloud on fixtures copied that way:
+  `npm run test:quick` all passed, `viewer-browser.mjs` 38/38, `viewer-shot.mjs` 8/8.

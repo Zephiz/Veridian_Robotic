@@ -8,6 +8,8 @@ layout, stitching, processing stages, timing), `docs/HARDWARE.md` (robot, X5, ro
 (operator guide), `Robot360/pipeline/README.txt` (code map, every test), `docs/BACKLOG.md`, `HANDOFF.md` (log). Design
 records in `docs/design/`; `docs/archive/` is history only. Read only the parts your task needs.
 Area rules load by themselves from `.claude/rules/` (robot, pipeline, viewer, wizard) when you open that code.
+Skills in `.claude/skills/`: /check-viewer (screenshot evidence on the fixtures), /process-session (a real run, on
+the PC), /get-fixtures (copy the test fixtures into a cloud thread).
 
 # Commands (Node 18+, ffmpeg on PATH)
 - One entry point: `node Robot360/pipeline/robot360.mjs <check|new|process|view|las|site|bim>` (`Robot360\robot360.cmd`)
