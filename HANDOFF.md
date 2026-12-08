@@ -214,3 +214,11 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   is within about 1 deg (overlays). Run 003: `viewer-browser.mjs` 38/38, measure checks, `camera-height-browser.mjs`
   13/13, `bim-browser.mjs` 14/14, `viewer-shot.mjs` 8/8; cloud-mode scratch check 24/24 on run 003 (900 and 768 px
   tall) and on the office L3 run.
+- 2026-12-08 (cloud): Site viewer compare plays both sides (OpenSpace style). Each side has its own date picker and
+  timeline (stop dots) with play; Linked (default) makes the other side follow to the same place on the floor (its own
+  run's nearest frame, played at a matched rate so a slower or waiting robot keeps up) and look the same way in the
+  building, turning with the robot; Unlinked plays each side alone. Reveal plays too; upright phones / tablets stack the
+  two runs. New `/api/track?run=` in the site server. No fixtures in this thread, so tested on a new rendered-room
+  synthetic site (`test/compare-synthetic.mjs`, 3 SYNTHETIC runs): `compare-browser.mjs` 22/22 (follow gap median
+  ~0.1 m, view turns 91 deg through the corner, tablet + phone sizes). `site-browser.mjs` not run here (needs run003
+  fixtures): run it on the PC before the demo.
