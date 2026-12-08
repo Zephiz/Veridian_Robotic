@@ -230,4 +230,5 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   900 px; compare stacks the two runs on a tall screen and pinch zooms; the site run bar scrolls in one row. Desktop
   and tablet layouts unchanged (before/after shots). `viewer-browser.mjs` 38/38, `site-browser.mjs` 25/25 (with
   `site-synthetic.mjs --notes <run003 annotations.json>`: without it "imported issues listed" fails, also on main),
-  measure checks pass, `viewer-shot.mjs --tablet --cloud --phone` 10/10, `test:quick` passes.
+  measure checks pass, `viewer-shot.mjs --tablet --cloud --phone` 10/10, `test:quick` passes. Also fixed: the point
+  cloud failed to start in the site viewer's run pages (cloudview.js used `P` before it was declared, from #40).
