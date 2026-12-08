@@ -30,6 +30,8 @@ if errorlevel 1 (
   echo ============================================================
   goto end
 )
+rem Switch on the commit check (no Insta360 SDK, footage or files over 10 MB in git): .githooks\pre-commit
+git config core.hooksPath .githooks
 echo.
 echo ============================================================
 for /f "delims=" %%L in ('git log -1 --format^="%%h  %%s  (%%cr)"') do echo  UP TO DATE: %%L

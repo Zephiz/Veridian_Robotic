@@ -160,3 +160,12 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   drags only the selected one. Also: the robot camera panel's title bar is one slim row (with both cameras only the
   Front/Rear/Both buttons), and a zoomed floor plan stays where it is panned to (it snapped back to the robot) until ⟲, a
   click on the path or the timeline. Checks on the run 003 fixtures: `measure-drag-check.mjs` 37/37, `viewer-browser.mjs` 38/38.
+- 2026-12-08 (cloud): Guardrails for Claude threads. `.claude/settings.json` wires three hooks: `guard.mjs` (before each
+  command or file write) asks Hafiz before robot motion (say how far and how long), robot clock changes, non-query
+  protocol messages, robot config/map changes over SSH (writes in `~/robot360_bags` / `~/robot360_cams` are minor and go
+  through), deleting recordings or Drive data, changing `.insv`/`.lrv`/exports, and switching the guardrails off. It only
+  sees Claude's own calls, so the wizard is unaffected. `stop-check.mjs` runs `npm run test:quick` when pipeline code
+  changed (skips with a note when there are no fixtures) and decode-checks videos written during the session.
+  `.githooks/pre-commit` refuses SDK files, footage/point clouds/bags and files over 10 MB; Claude's session start and
+  `Update (git pull).cmd` switch it on. CLAUDE.md is shorter; area rules moved to `.claude/rules/` (robot, pipeline,
+  viewer, wizard). Checks: `npm run test:hooks` 60/60.

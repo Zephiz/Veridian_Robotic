@@ -1,0 +1,3 @@
+#!/bin/sh
+# Robot360 pre-commit check (SDK, footage, files over 10 MB): see pre-commit.mjs
+exec node "$(git rev-parse --show-toplevel)/.githooks/pre-commit.mjs"
