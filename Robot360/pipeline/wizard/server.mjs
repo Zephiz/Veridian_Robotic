@@ -12,7 +12,7 @@
 //   node pipeline/wizard/server.mjs [--port 8377] [--no-open]
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, appendFileSync, statfsSync, unlinkSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, appendFileSync, statfsSync, unlinkSync, rmSync, renameSync, openSync, readSync, closeSync } from 'node:fs';
 import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
@@ -30,6 +30,21 @@ const PORT = Number(opt('--port') || 8377);
 const NOS = '10.21.31.106';
 const MAPS = '/var/opt/robot/data/maps';
 const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
+
+// ---------- log file (Hafiz 8 Dec): the window starts minimised, so everything it prints also goes to a file ----------
+// %LOCALAPPDATA%\Robot360\wizard.log, opened from the wizard's Log button (/log). Over 2 MB it moves to wizard.old.log.
+const LOG_DIR = join(process.env.LOCALAPPDATA || join(os.homedir(), 'AppData', 'Local'), 'Robot360');
+const LOG = join(LOG_DIR, 'wizard.log');
+try {
+  mkdirSync(LOG_DIR, { recursive: true });
+  if (existsSync(LOG) && statSync(LOG).size > 2e6) renameSync(LOG, join(LOG_DIR, 'wizard.old.log'));
+  appendFileSync(LOG, `\n===== ${new Date().toString().slice(0, 24)}  capture wizard started (${argv.join(' ') || 'no options'}) =====\n`);
+  for (const k of ['stdout', 'stderr']) {
+    const w = process[k].write.bind(process[k]);
+    process[k].write = (chunk, ...rest) => { try { appendFileSync(LOG, String(chunk)); } catch { } return w(chunk, ...rest); };
+  }
+  process.on('uncaughtExceptionMonitor', e => { try { appendFileSync(LOG, `\nCRASH: ${e.stack || e}\n`); } catch { } });
+} catch { }
 
 // ---------- helpers ----------
 function run(cmd, args, { cwd, env, timeoutMs = 120000, input, verbatim } = {}) {
@@ -845,7 +860,7 @@ const actions = {
     if (!p0 || !isAbsolute(p0) || !existsSync(p0) || !statSync(p0).isDirectory()) return { ok: false, error: `Not a folder on this computer: ${p0 || '(empty)'}` };
     const p = dataFolderOf(p0);      // Sync_Workspace picked: its Robot360_Data is meant
     writeFileSync(DATA_CONF, JSON.stringify({ dataRoot: p }, null, 2));
-    return { ok: true, out: `Saved for this computer: ${p}${existsSync(join(p, 'sessions')) ? '' : '\n(It has no sessions folder yet: the first session makes one.)'}\n\nClose the black wizard window and open Capture Wizard.cmd again to use it.` };
+    return { ok: true, out: `Saved for this computer: ${p}${existsSync(join(p, 'sessions')) ? '' : '\n(It has no sessions folder yet: the first session makes one.)'}\n\nPress Quit (top right) and open Capture Wizard.cmd again to use it.` };
   },
   async checkFolders({ session }) { return folderStatus(sessionDir(session)); },
   async checkFiles({ session }) { return checkFiles(sessionDir(session)); },
@@ -920,11 +935,17 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/logo.svg') {
       const f = join(PIPE, '..', 'brand', 'veridian-mark.svg'); return existsSync(f) ? send(200, readFileSync(f), 'image/svg+xml') : send(404, {});
     }
+    if (req.method === 'GET' && url.pathname === '/log') {     // the end of the log file, newest last
+      if (!existsSync(LOG)) return send(200, `No log yet: ${LOG}`, 'text/plain; charset=utf-8');
+      const size = statSync(LOG).size, n = Math.min(size, 512 * 1024), buf = Buffer.alloc(n), fd = openSync(LOG, 'r');
+      try { readSync(fd, buf, 0, n, size - n); } finally { closeSync(fd); }
+      return send(200, `${LOG}${n < size ? '  (last 512 KB)' : ''}\n\n${buf.toString('utf8')}`, 'text/plain; charset=utf-8');
+    }
     const m = url.pathname.match(/^\/api\/(\w+)$/);
     if (!m || !actions[m[1]]) return send(404, { error: 'not found' });
     let body = '';
     for await (const c of req) body += c;
-    const quiet = m[1] === 'status' || m[1] === 'restart';    // everything else counts as the wizard being busy
+    const quiet = ['status', 'restart', 'quit'].includes(m[1]);    // everything else counts as the wizard being busy
     if (!quiet) inflight++;
     let r; try { r = await actions[m[1]](body ? JSON.parse(body) : {}); } finally { if (!quiet) inflight--; }
     send(200, r);
@@ -942,9 +963,11 @@ function restartNow() {
   console.log('The wizard goes on in a new window. You can close this one.');
   setTimeout(() => process.exit(0), 300);
 }
+// what would be cut off if the server stopped now (Update & restart and Quit both refuse while there is something)
+const busyNow = () => proc.proc ? `${proc.only ? 'Stitching' : 'Processing'} ${proc.session} is running` : job && job.state === 'copying' ? 'Files are being copied into the session'
+  : CONN.recording || X5S.recording ? 'A run is recording' : inflight > 0 ? 'The wizard is still busy with a button (collecting, a check or a copy)' : null;
 actions.restart = async () => {
-  const busy = proc.proc ? `${proc.only ? 'Stitching' : 'Processing'} ${proc.session} is running` : job && job.state === 'copying' ? 'Files are being copied into the session'
-    : CONN.recording || X5S.recording ? 'A run is recording' : inflight > 0 ? 'The wizard is still busy with a button (collecting, a check or a copy)' : null;
+  const busy = busyNow();
   if (busy) return { ok: false, error: `${busy}: update and restart once it has finished or been stopped.` };
   const repo = resolve(PIPE, '..', '..'), git = a => run('git', a, { cwd: repo, timeoutMs: 90000 });
   const h0 = (await git(['rev-parse', 'HEAD'])).out.trim(), pull = await git(['pull', '--ff-only']);
@@ -954,12 +977,22 @@ actions.restart = async () => {
   return { ok: true, changed: h0 !== h1, out: `${h0 !== h1 ? 'Updated to' : 'Already up to date:'} ${last}` };
 };
 
+// Quit (Hafiz 8 Dec): the server stops and its minimised window closes. Start it again with Capture Wizard.cmd.
+actions.quit = async () => {
+  const busy = busyNow();
+  if (busy) return { ok: false, error: `${busy}: quit once it has finished or been stopped.` };
+  console.log('\nQuit from the wizard page. Start it again with Capture Wizard.cmd.');
+  setTimeout(() => { server.close(); process.exit(0); }, 300);
+  return { ok: true };
+};
+
 server.listen(PORT, '127.0.0.1', () => {
   const url = `http://localhost:${PORT}/`;
   console.log(`Robot360 capture wizard: ${url}`);
   console.log(`  sessions: ${SESSIONS}`);
   if (DATA_SOURCE === 'none' || DATA_SOURCE === 'choose') console.log(`  The Google Drive Robot360_Data folder is ${DATA_SOURCE === 'none' ? 'not found' : 'found more than once'}: set it up in the wizard (step 1).`);
-  console.log('  Keep this window open while the wizard is in use. Close it when you are done.');
+  console.log(`  log: ${LOG}`);
+  console.log('  This window can stay minimised. Quit in the wizard (top right), or closing this window, stops the wizard.');
   if (!argv.includes('--no-open')) spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 });
 let listenTries = 0;

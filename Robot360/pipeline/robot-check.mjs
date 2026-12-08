@@ -51,7 +51,7 @@ async function check() {
   console.log('');
   if (!best) {
     console.log('RESULT: FAIL - the robot did not answer.');
-    console.log('  1. Is this laptop on the robot Wi-Fi (CA9B_NO...)? Try:  ping 10.21.31.103');
+    console.log('  1. Is this computer on the robot Wi-Fi (CA9B_NO...)? Try:  ping 10.21.31.103');
     console.log('  2. If Windows asked about Node.js and the firewall, allow it (private and public), then run the check again.');
     console.log('  3. Still nothing: send the output above in the project chat.');
     process.exitCode = 1; return;

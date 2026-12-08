@@ -33,7 +33,7 @@ const FIXES = [
     try: 'The robot is already recording: don\'t stop it. Press record on the X5 itself, or start only the X5 here.',
     fix: ['Start the X5 only', "doX5(this,'start')"] },
   { g: 'x5', test: /busy with another X5 command/i,
-    try: 'Another X5 command still has the laptop on the X5 Wi-Fi. Wait half a minute, then press it again.' },
+    try: 'Another X5 command still has this computer on the X5 Wi-Fi. Wait half a minute, then press it again.' },
   { g: 'ble', test: /Python with bleak not found/i,
     try: 'Bluetooth control is not set up on this computer, so the X5 goes over its Wi-Fi (slower). To set it up: install Python 3.12, run <code>python -m pip install bleak</code>, reopen the wizard (README, New laptop setup).' },
   { g: 'x5', test: /No X5 Wi-Fi details/i,
@@ -62,7 +62,7 @@ const FIXES = [
     try: 'A part is not recording. If the run is on, start that part on its row (One part at a time); if the run is over, this is expected.' },
 
   { g: 'session', test: /is not in this wizard's data folder/i,
-    try: 'The session is in another folder than the one this wizard uses (the first folder named above, in Robot360_Data, is the shared one every laptop uses). Move the session folder there in File Explorer, then pick it again. If the wizard\'s own folder is not Robot360_Data, close the black wizard window, run Update (git pull).cmd and open the wizard again: it then finds Robot360_Data by itself.',
+    try: 'The session is in another folder than the one this wizard uses (the first folder named above, in Robot360_Data, is the shared one every laptop uses). Move the session folder there in File Explorer, then pick it again. If the wizard\'s own folder is not Robot360_Data, press Quit at the top right of the wizard, run Update (git pull).cmd and open the wizard again: it then finds Robot360_Data by itself.',
     fix: ['Go to step 1', 'go(0)'] },
 
   { g: 'update', test: /Update failed, nothing was changed/i,
@@ -110,7 +110,7 @@ const FIXES = [
   { g: 'file', test: /much shorter than the path recording/i,
     try: 'This video stopped long before the path recording ended, or it is a different clip. Check the camera was recording the whole route; if the right clip is elsewhere, put it in this session folder instead.' },
   { g: 'file', test: /not copied from the X5 card|copy the clip from the X5 card|copied together with the X5 clip/i,
-    try: 'Put the X5 card in a card reader (or keep the X5 near the laptop: it downloads over the X5 Wi-Fi), then open <b>Collect the files</b>: it finds the clip by its time.',
+    try: 'Put the X5 card in a card reader (or keep the X5 near this computer: it downloads over the X5 Wi-Fi), then open <b>Collect the files</b>: it finds the clip by its time.',
     fix: ['Go to Collect', "goStep('collect')"] },
   { g: 'file', test: /not copied from the robot|copy the map again|copy it again from the robot/i,
     try: 'Put this computer on the robot Wi-Fi and open <b>Collect the files</b>: it copies the map, the path recording and the robot camera videos by itself.',

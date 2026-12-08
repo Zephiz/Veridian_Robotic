@@ -28,7 +28,7 @@ function findPython() {
     const r = spawnSync(c, ['-c', 'import bleak'], { windowsHide: true, timeout: 20000 });
     if (r.status === 0) return (py = c);
   }
-  why = 'Python with bleak not found on this laptop (install Python 3.12, then: python -m pip install bleak; see README, New laptop setup)';
+  why = 'Python with bleak not found on this computer (install Python 3.12, then: python -m pip install bleak; see README, New laptop setup)';
   return (py = null);
 }
 
