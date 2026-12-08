@@ -3,16 +3,30 @@
 // start frame and camera fit as Studio's export, docs/SDK_STITCHING.md). The SDK is licensed: it is never in git and
 // never copied into Robot360_Data. Where it is found, first hit wins:
 //   1. INSTA360_MEDIASDK (its folder, or the .exe itself)
-//   2. the shared Drive copy, My Drive\Sync_Workspace\Tools\Insta360_SDK: an unzipped MediaSDKTest.exe there, else its
-//      MediaSDK-...-win64 zip (inside Windows_CameraSDK-2.2.4_MediaSDK-3.2.0\ or that folder's .zip), unzipped once on
-//      this PC into %LOCALAPPDATA%\Robot360\Insta360_SDK\ (about 3 GB, 1-2 min) and used from there afterwards
+//   2. the unzipped SDK in the shared Drive folder Sync_Workspace\Tools\Insta360_SDK (Hafiz, 8 Dec: every laptop gets
+//      it through Drive), run straight from there; any subfolder holding bin\MediaSDKTest.exe counts. Looked for under
+//      <home>\My Drive and under each drive letter's My Drive and Shared drives\*.
 //   3. Insta360_SDK on the Desktop (or OneDrive Desktop) of this PC
+//   4. last resort: the MediaSDK-...-win64 zip in that Drive folder (or the whole package .zip), unzipped once on this
+//      PC into %LOCALAPPDATA%\Robot360\Insta360_SDK\ and used from there afterwards
 import { existsSync, readdirSync, statSync, mkdirSync, rmSync, renameSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
 
-export const DRIVE_SDK = join(os.homedir(), 'My Drive', 'Sync_Workspace', 'Tools', 'Insta360_SDK');
+const SDK_REL = join('Sync_Workspace', 'Tools', 'Insta360_SDK');
+export const DRIVE_SDK = join(os.homedir(), 'My Drive', SDK_REL);
+// Every place the shared Drive folder can show up on a PC (Drive for desktop: mirrored My Drive in the home folder, or
+// a drive letter with My Drive and Shared drives).
+export function driveSdkRoots() {
+  const roots = [DRIVE_SDK];
+  for (const l of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
+    const base = `${l}:\\`; if (!existsSync(base)) continue;
+    roots.push(join(base, 'My Drive', SDK_REL));
+    try { for (const d of readdirSync(join(base, 'Shared drives'))) roots.push(join(base, 'Shared drives', d, SDK_REL)); } catch { }
+  }
+  return roots.filter((r, i, a) => a.indexOf(r) === i && existsSync(r));
+}
 export const LOCAL_SDK = join(process.env.LOCALAPPDATA || join(os.homedir(), 'AppData', 'Local'), 'Robot360', 'Insta360_SDK');
 const TAR = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');   // Windows 10+ tar reads zip files
 
@@ -80,7 +94,7 @@ function fromDriveZip(root, { extract, log }) {
 }
 
 // The stitcher's path, or null when this PC can't get the SDK. extract: unzip the shared Drive copy if needed.
-export function findStitcher({ env = process.env, extract = true, log = null, driveRoot = DRIVE_SDK } = {}) {
+export function findStitcher({ env = process.env, extract = true, log = null, driveRoots = null } = {}) {
   if (process.platform !== 'win32') return null;
   const set = env.INSTA360_MEDIASDK;
   if (set) {
@@ -88,10 +102,14 @@ export function findStitcher({ env = process.env, extract = true, log = null, dr
     const f = findExe(set, 3); if (f) return f;
     throw new Error(`INSTA360_MEDIASDK is set to ${set}, but there is no ${EXE} in it.`);
   }
-  const inDrive = findExe(driveRoot, 4); if (inDrive) return inDrive;
-  const viaZip = fromDriveZip(driveRoot, { extract, log }); if (viaZip) return viaZip;
+  const roots = driveRoots || driveSdkRoots();
+  for (const r of roots) { const f = findExe(r, 5); if (f) return f; }
   for (const d of [join(os.homedir(), 'Desktop', 'Insta360_SDK'), join(os.homedir(), 'OneDrive', 'Desktop', 'Insta360_SDK')]) {
     const f = findExe(d, 4); if (f) return f;
+  }
+  for (const r of roots) {
+    const f = fromDriveZip(r, { extract, log });
+    if (f) { if (log) log(`  (the MediaSDK in ${r} is still a .zip; once it is unzipped there, every PC runs it straight from Drive)`); return f; }
   }
   return null;
 }

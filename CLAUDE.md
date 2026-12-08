@@ -13,8 +13,8 @@ Read only the parts your task needs.
 - Process a session: `node Robot360/pipeline/process-session.mjs [session folder] [--redo all|stitch,transcode,front,body,calib,cloud] [--stitch 4k|8k|studio] [--no-wait]`
   (steps are cached in `<session>/work/steps.json`; outputs land in `<session>/viewer/`). With `export\` empty it stitches
   the 360 video itself with the Insta360 MediaSDK (`lib/stitch.mjs`, 4K at 30 Mbps by default; takes `MediaSDKTest.exe`
-  from `INSTA360_MEDIASDK`, else the shared Drive copy `My Drive\Sync_Workspace\Tools\Insta360_SDK` (its MediaSDK zip is
-  unzipped once per PC into `%LOCALAPPDATA%\Robot360\Insta360_SDK`), else `Desktop\Insta360_SDK`). Results of the SDK test: `docs/SDK_STITCHING.md`.
+  from `INSTA360_MEDIASDK`, else the unzipped SDK in the shared Drive folder `Sync_Workspace\Tools\Insta360_SDK` (run in
+  place), else `Desktop\Insta360_SDK`; a still-zipped Drive copy is unzipped once into `%LOCALAPPDATA%\Robot360\Insta360_SDK`). Results of the SDK test: `docs/SDK_STITCHING.md`.
 - One entry point for all of these: `node Robot360/pipeline/robot360.mjs <log|new|process|view|las|site|bim>` (`Robot360\robot360.cmd`)
 - Pose logger for route runs (read-only): `robot360 log` (`--check` = robot check); writes `<session>/robot/pose_log.jsonl`
 - View: `node Robot360/pipeline/viewer-template/serve.mjs [--session <name>] [--lan]`, then open the printed URL (`--lan` for tablets)
