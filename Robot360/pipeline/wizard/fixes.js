@@ -78,6 +78,9 @@ const FIXES = [
   { g: 'file', boxes: ['stitch'], test: /No X5 video in this session/i,
     try: 'The X5 clip has not been copied into this session yet. Collect it first (card reader, or over the X5 Wi-Fi), then stitch. Or check that the right session is picked.',
     fix: ['Go to Collect', "goStep('collect')"] },
+  { g: 'stitchrun', boxes: ['stitch'], test: /exit code (3221225734|-1073741818)/,
+    try: 'Windows could not load the stitcher from Google Drive (it was not downloaded to this laptop yet). In File Explorer, right-click <code>Sync_Workspace\\Tools\\Insta360_SDK</code>, choose <b>Offline access</b>, <b>Available offline</b>, wait until it is downloaded, then stitch again.',
+    fix: ['Stitch again', 'doStitch(this)'] },
   { g: 'stitchrun', boxes: ['stitch'], test: /Insta360 stitcher failed|Could not start .*MediaSDKTest/i,
     try: 'The stitcher stopped (its last lines are above). The usual causes: the X5 file is cut short or still syncing (press <b>Check files</b> in the Process step), ' +
       'the disk is full (it needs about as much free space as the X5 file), or the graphics driver is out of date. Fix what applies and stitch again. If it fails the same way twice, copy the lines above into the chat.',
