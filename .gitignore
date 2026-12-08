@@ -17,3 +17,4 @@ node_modules/
 Robot360/pipeline/viewer-template/data/
 
 *.local.json
+!Robot360/pipeline/wizard/x5.local.json
