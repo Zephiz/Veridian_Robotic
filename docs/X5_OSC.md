@@ -18,7 +18,7 @@ In the wizard, the **Start X5** and **Stop X5** buttons are in the record and st
 The laptop has one Wi-Fi adapter, so it is on either the robot Wi-Fi or the X5 Wi-Fi, never both. The wizard handles
 this: it hops to the X5, sends the command, and hops back. Each press takes about 10-20 s (battery check on 7 Dec: 10 s, robot reachable again after), so press it while the robot
 stands still. Internet stays up through the Ethernet cable. The X5 switches its Wi-Fi off by itself after a while
-(it was gone about 5 minutes after the test), so switch it on again before a run.
+(it was gone about 5 minutes after the test), so switch it on again before a run. Ways to fix that: [X5_WIFI_OPTIONS.md](X5_WIFI_OPTIONS.md).
 
 ## Calls used (all worked)
 
