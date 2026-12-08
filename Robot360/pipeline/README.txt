@@ -55,6 +55,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                                            fixtures ROBOT360_FIXTURES_ROUTE2, else <data folder>\fixtures\route2)
   npm run test:maps (also in npm test; no fixtures needed, about 10 s)
                              test\maps-synthetic.mjs: map library + alignment on SYNTHETIC maps (13 checks)
+  test\lan-share.mjs         network sharing: QR codes, addresses, firewall verdicts, viewer + site viewer on the network
+                             and --local-only (no fixtures; --site-data <folder from compare-synthetic> adds the site)
   test\fake-robot.mjs        a stand-in robot for trying robot360 check without the robot (--host 127.0.0.1)
   test\viewer-run003.mjs     builds a scratch viewer from the fixtures (then: viewer-template\serve.mjs --session <scratch>)
   Browser checks (Playwright + Chromium; each file's first lines say how to start it):

@@ -11,6 +11,17 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
 
 ## Log
 
+- 2026-12-09 (cloud): Viewers open to the local network by default (Hafiz: others on the same Wi-Fi should see them
+  with nothing to switch on). The 360 viewer, the site viewer and every launcher (Open 360 Viewer.cmd, Open Site.cmd,
+  robot360 view, the wizard's buttons) listen on the network; `--local-only` / ROBOT360_LOCAL_ONLY=1 keeps one to the
+  PC (`--lan` no longer needed). The link is printed with a console QR code, shown in the viewer (Share > Open on a
+  phone or tablet, this moment's link), the site viewer ("On a phone") and the wizard (box with QR after Open 360
+  viewer / Open site; it also refreshes viewers processed before this so they share too). New
+  `viewer-template/lan.mjs` (addresses, /api/share, read-only Windows Firewall check that says what blocks others),
+  `qr.js` (own QR encoder, no dependency; decoded with jsqr at every length 1-400). Fixed on the way: the rail's Share
+  and Display menus were clipped on desktop and tablet since the rail scrolls (PR #40). Operator guide SHARING has the
+  firewall first-run prompt and fixes. Checks: `test/lan-share.mjs` 23/23 (with the synthetic site), compare-browser
+  22/22, screenshots in project files lan-share/. Firewall check not yet tried on a Windows PC.
 - 2026-12-08 19:30 (cloud): Map a floor refreshed with what route capture taught (Hafiz: remove what no longer applies,
   bring over the route-capture lessons). One "Record the mapping run" step (Start/Stop all = robot cameras + X5, no
   path recording; drmap commands to copy; start over; guards and connection watch), the 5 s stand-still timer and the

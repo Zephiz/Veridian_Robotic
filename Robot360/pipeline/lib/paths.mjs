@@ -35,3 +35,7 @@ export const MAPS = join(DATA_ROOT, 'maps');                 // map library: eve
 export const TEMPLATE_SESSION = join(SESSIONS, '_template');   // copied by New Session; skipped in the session list
 export const MOUNT_FILE = join(DATA_ROOT, 'camera_mount.json');        // updated after each good camera fit
 export const MOUNT_SEED = join(CODE_ROOT, 'pipeline', 'camera_mount.json'); // starting value kept in git
+
+// The viewer template's files that go into each session's viewer folder (process-session; the wizard's "Open 360 viewer"
+// brings an older viewer up to date with them, as the site viewer always uses the template's own)
+export const VIEWER_FILES = ['index.html', 'notes.js', 'notes.css', 'cloudview.js', 'measure.js', 'measure.css', 'tools.js', 'tools.css', 'veridian-logo.js', 'veridian-mark.svg', 'rooms.js', 'layout.js', 'layout.css', 'mobile.js', 'mobile.css', 'bim.js', 'bim.css', 'serve.mjs', 'lan.mjs', 'qr.js', 'Open 360 Viewer.cmd'];

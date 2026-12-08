@@ -2,7 +2,8 @@ VIEWER TEMPLATE
 ===============
 
 These files become each session's viewer\ when "Process Session" runs (index.html, notes.js, notes.css,
-cloudview.js, measure.js, measure.css, tools.js, tools.css, veridian-logo.js, veridian-mark.svg, rooms.js, bim.js, bim.css, layout.js, layout.css, mobile.js, mobile.css, serve.mjs, Open 360 Viewer.cmd are copied;
+cloudview.js, measure.js, measure.css, tools.js, tools.css, veridian-logo.js, veridian-mark.svg, rooms.js, bim.js, bim.css, layout.js, layout.css, mobile.js, mobile.css, serve.mjs, lan.mjs, qr.js, Open 360 Viewer.cmd are copied
+(the list: VIEWER_FILES in lib\paths.mjs);
 data\ and media\ are written for that run).
 
   notes.js       notes pinned to the building (data\annotations.json)
@@ -51,8 +52,11 @@ data\ and media\ are written for that run).
                  Point cloud on touch: pinch zooms, two fingers move. Desktop and tablet layouts are unchanged.
   Help (? or H) lists every key; tools.js, bim.js and the site viewer's run-panel.js add their own rows to it.
 
-Tablets on site (same Wi-Fi as the PC running the viewer):  node serve.mjs --lan   (or robot360 view --site <s> --lan)
-  prints the address to open on the tablet. Without --lan the viewer is only reachable from this PC.
+Phones, tablets and laptops on the same Wi-Fi as the PC running the viewer can open it (by default since 9 Dec):
+  serve.mjs prints the address and a QR code; in the viewer Share > Open on a phone or tablet (lan.mjs, qr.js; the
+  server's /api/share gives the links and what blocks others, such as Windows Firewall). --local-only (or
+  ROBOT360_LOCAL_ONLY=1) keeps it to this PC. --lan, the old switch, is no longer needed. Firewall help:
+  Robot360\README.txt, SHARING.
 
 Try changes before processing a run
   Double-click "Open 360 Viewer.cmd" in this folder. It opens the template with the data of the first

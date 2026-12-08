@@ -12,6 +12,7 @@
   <span class="grow"></span>
   <span class="dim" id="built"></span>
   <button id="rebuild" title="Look for new or re-processed runs of this site">Look for new runs</button>
+  <span class="sp-share"><button id="phoneBtn" title="QR code and link for phones, tablets and laptops on the same Wi-Fi">On a phone</button><div class="sp-phone" id="phoneBox" hidden></div></span>
 </div>
 <div class="sp-main">
   <div>
@@ -39,6 +40,7 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<script src="/qr.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -51,6 +53,25 @@ const STATE_CLS = { new: 'new', present: 'present', gone: 'gone', 'not visible':
 const STATE_LBL = { new: 'new', present: 'still there', gone: 'gone', 'not visible': 'not visible', 'not checked': 'not checked', closed: 'closed' };
 let toastT = 0; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2800); };
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; });
+
+// "On a phone" (Hafiz 8 Dec): the site viewer is open to the local network by default; the server's /api/share has
+// this computer's network links, and says what stops others (--local-only, no network, Windows Firewall)
+$('phoneBtn').onclick = async ev => {
+  ev.stopPropagation(); const box = $('phoneBox');
+  if (!box.hidden) { box.hidden = true; $('phoneBtn').classList.remove('on'); return; }
+  box.hidden = false; $('phoneBtn').classList.add('on'); box.replaceChildren(mk('div', 'dim', 'Looking for this computer\'s network address…'));
+  const net = await fetch('/api/share', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
+  box.replaceChildren(mk('div', 'dim', 'On a phone, tablet or laptop on the same Wi-Fi'));
+  const here = !/^(127\.|localhost$|\[::1\]$)/.test(location.hostname);
+  if (!(net && net.lan && net.urls.length) && !here) { box.append(mk('div', 'warn', net && net.text ? net.text : 'The site viewer server did not answer.')); return; }
+  const url = (here || !net.urls.length ? location.origin : new URL(net.urls[0]).origin) + location.pathname + location.search;
+  const code = mk('div', 'qr'), inp = mk('input'); code.innerHTML = window.QR ? QR.svg(url, { level: 'M' }) : '';
+  inp.type = 'text'; inp.readOnly = true; inp.value = url; inp.onfocus = () => inp.select();
+  box.append(code, mk('div', 'dim', 'Scan with the camera, or type the address.'), inp);
+  if (net && net.urls.length > 1) box.append(mk('div', 'dim', `Other addresses of this computer: ${net.urls.slice(1).map(u => u.replace(/^http:\/\/|\/$/g, '')).join(', ')}`));
+  if (net && net.text) box.append(mk('div', 'warn', net.text));
+};
+document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.sp-share')) { $('phoneBox').hidden = true; $('phoneBtn').classList.remove('on'); } });
 
 let S = null, floor = new URLSearchParams(location.search).get('floor') || localStorage.getItem('robot360.site.floor') || null, issues = { items: [], categories: [] }, ifilter = 'open';
 const runById = id => S.runs.find(r => r.id === id);
