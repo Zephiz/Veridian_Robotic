@@ -162,3 +162,8 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   missing / not passing / over 30 min old, or the X5 was not reached or is under 25%; says so if the X5 alone did not
   start. Processing laptop check (Drive files, ffmpeg, space, code, SDK); one laptop per session (processing.json);
   Drive found on G: etc. too. Tested on the page with robot calls stubbed; nothing sent to the robot.
+- 2026-12-08 11:50 Data folder per laptop: Robot360_Data is found in My Drive (home or a drive letter), a shared-folder
+  shortcut (G:\.shortcut-targets-by-id\...) or a shared drive. None or several: the wizard asks once (step 1, saved in
+  Robot360\data_folder.local.json) and makes no session until then; it never quietly saves into the code folder.
+  The page shows where sessions are saved. README: new laptop setup. Tested with a spare drive letter (subst).
+  Also: git main ref here was zeroed at 11:23 (crash mid-commit), restored to db906b7 from the reflog; fsck clean.

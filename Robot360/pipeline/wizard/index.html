@@ -203,6 +203,8 @@ function header() {
   const sp = document.getElementById('sessPill');
   if (ST.offline) { sp.textContent = 'wizard window closed?'; sp.className = 'pill bad'; }
   else { sp.textContent = S.session ? 'session: ' + S.session : 'no session'; sp.className = 'pill' + (S.session ? ' on' : ''); }
+  sp.title = ST.dataRoot ? `Sessions are saved in ${ST.dataRoot}\\sessions${S.session ? '\\' + S.session : ''}` : '';
+  if (needsSetup() && !ST.offline) { sp.textContent = 'set the data folder (step 1)'; sp.className = 'pill bad'; }
   const rp = document.getElementById('recPill');
   rp.style.display = S.rec ? '' : 'none'; if (S.rec) { rp.textContent = `● robot recording since ${S.rec}`; rp.className = 'pill on'; }
   const cp = document.getElementById('connPill'), C = ST.conn;
@@ -327,8 +329,8 @@ function body(s) {
         ${dl('dlSite', sites)}${dl('dlFloor', floors)}${dl('dlRoute', routes)}
         ${isMap() ? '' : `<label class="tick"><input type="checkbox" ${r.staged ? 'checked' : ''} onchange="setRun('staged', this.checked)"> Change-detection run: stage changes before recording (adds a step)</label>`}
         <div class="grid2" style="margin-top:10px"><span>Session name</span><input type="text" id="sName" value="${esc(P().name)}"></div>
-        <div class="row"><button class="b primary" onclick="doNew(this)">Start this run</button></div>${outBox('session')}
-        <div class="label">Or continue a session made earlier today</div><div id="sessList"></div>`;
+        ${needsSetup() ? dataHtml() : ''}<div class="row"><button class="b primary" onclick="doNew(this)" ${needsSetup() ? 'disabled title="Set the data folder first"' : ''}>Start this run</button></div>${outBox('session')}
+        <div class="label">Or continue a session made earlier today</div><div id="sessList"></div>${needsSetup() ? '' : dataHtml()}`;
     }
     case 'staged': return `${noSess}<div class="row"><button class="b" onclick="openF('staged')">Open staged_changes.txt</button></div>`;
     case 'run': return `${noSess}<div class="label">1. Check</div><div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button><button class="b primary" onclick="doX5(this,'status','x5ready')">Check X5</button></div>${outBox('ready')}${outBox('x5ready')}
@@ -344,7 +346,7 @@ function body(s) {
         ${partsHtml()}
         <div class="row"><button class="b" onclick="clearResults()" title="Only empties the result boxes on this page. Nothing on the robot, the X5 or in the session is touched.">Clear the results on this page</button></div>`;
     case 'x5': return partsHtml(['x5']);
-    case 'collect': return `${noSess}<div id="collectBox"></div>
+    case 'collect': return `${noSess}${dataHtml()}<div id="collectBox"></div>
         <div class="row"><button class="b" onclick="openF('folder')">Open session folder</button></div>
         <div class="label">Notes for this run (optional)</div>
         <textarea id="nNotes" style="width:100%;min-height:60px" placeholder="Stops missed or skipped, anything odd"></textarea>
@@ -380,6 +382,25 @@ function pickSession(n) {
   const x = (ST.sessions || []).find(v => v.name === n);
   if (x && x.site) S.run = { ...(S.run || {}), site: x.site, floor: x.floor || '', ...(isMap() || /-mapping$/.test(x.route || '') ? {} : { route: x.route || '' }) };
   S.session = n; PRE = null; save(); render();
+}
+// Where the sessions go on this laptop. Not found or found more than once: a one-time setup (saved for this laptop).
+const needsSetup = () => ST.dataSource === 'none' || ST.dataSource === 'choose';
+function dataHtml() {
+  if (!ST.dataRoot) return '';
+  const C = ST.dataCandidates || [];
+  if (ST.dataSource === 'none') return `<div class="warnbox"><b>One-time setup: where are the sessions saved?</b> The Robot360_Data folder of Google Drive was not found on this laptop.
+    <ol><li>Install Google Drive for desktop and sign in.</li><li>In Google Drive on the web, open the shared <b>Sync_Workspace</b> folder and choose <b>Organise, Add shortcut</b> to My Drive.</li>
+    <li>Wait until it shows in File Explorer, then close this black window and open <code>Capture Wizard.cmd</code> again: the wizard finds it by itself.</li></ol>
+    Or paste its path: <a href="#" onclick="setDataRoot();return false">Set the folder</a></div>`;
+  if (ST.dataSource === 'choose') return `<div class="warnbox"><b>One-time setup:</b> more than one Robot360_Data folder is on this laptop. Pick the one to use here:
+    ${C.map((c, i) => `<div class="row"><button class="b" onclick="useDataRoot(${i})">Use</button><code>${esc(c)}</code></div>`).join('')}
+    <a href="#" onclick="setDataRoot();return false">Another folder</a></div>`;
+  return `<div class="note" style="margin-top:10px">Sessions are saved in <code>${esc(ST.dataRoot + '\\sessions' + (S.session ? '\\' + S.session : ''))}</code>${ST.dataSource === 'setting' ? ' (set on this laptop)' : ''}. <a href="#" onclick="setDataRoot();return false">Change</a></div>`;
+}
+async function useDataRoot(i) { const r = await api('setDataRoot', { path: (ST.dataCandidates || [])[i] }); alert(r.ok ? r.out : r.error); }
+async function setDataRoot() {
+  const p = prompt('Full path of the Robot360_Data folder in Google Drive (copy it from the File Explorer address bar), for example G:\\My Drive\\Sync_Workspace\\Robot360_Data', needsSetup() ? '' : ST.dataRoot || '');
+  if (!p) return; const r = await api('setDataRoot', { path: p }); alert(r.ok ? r.out : r.error);
 }
 function setRun(k, v) { (S.run ||= {})[k] = typeof v === 'string' ? v.trim() : v; save(); render(); }
 

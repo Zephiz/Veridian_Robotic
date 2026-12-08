@@ -16,7 +16,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSy
 import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
-import { SESSIONS, DATA_ROOT, SITES } from '../lib/paths.mjs';
+import { SESSIONS, DATA_ROOT, SITES, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES } from '../lib/paths.mjs';
 import { findStitcher } from '../lib/stitch.mjs';
 import net from 'node:net';
 import { withX5, wlanSsid, LOCK } from '../lib/x5wifi.mjs';
@@ -384,7 +384,7 @@ async function afterHop(maxMs = 150000) { const t = Date.now(); while (existsSyn
 
 // ---------- actions ----------
 const actions = {
-  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() }, x5: { ...X5S, now: Date.now() }, sites: siteNames() }; },
+  async status() { return { dataRoot: DATA_ROOT, dataSource: DATA_SOURCE, dataCandidates: DATA_CANDIDATES, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() }, x5: { ...X5S, now: Date.now() }, sites: siteNames() }; },
 
   // robot check: answers on its app port (position, battery, localisation), read-only
   async check() {
@@ -404,6 +404,7 @@ const actions = {
   },
 
   async newSession({ name, site, floor, route }) {
+    if (DATA_SOURCE === 'none' || DATA_SOURCE === 'choose') throw new Error('Set the data folder first (step 1): sessions must go into Google Drive.');
     if (!name || !name.trim()) throw new Error('Type a short name for the run.');
     const args = [join(PIPE, 'new-session.mjs'), name.trim(), '--no-open'];
     for (const [k, v] of Object.entries({ site, floor, route })) if (v && v.trim()) args.push('--' + k, v.trim());
@@ -670,6 +671,13 @@ const actions = {
       return { ok: true, ...r, out: `${r.out}\n${r.log.join('\n')}\n(${((Date.now() - t0) / 1000).toFixed(0)} s)` };
     } catch (e) { return { ok: false, error: e.message + (e.log ? '\n' + e.log.join('\n') : '') }; }
   },
+  // the data folder for this laptop (used from the next time the wizard is opened)
+  async setDataRoot({ path }) {
+    const p = String(path || '').trim().replace(/^"|"$/g, '');
+    if (!p || !isAbsolute(p) || !existsSync(p) || !statSync(p).isDirectory()) return { ok: false, error: `Not a folder on this laptop: ${p || '(empty)'}` };
+    writeFileSync(DATA_CONF, JSON.stringify({ dataRoot: p }, null, 2));
+    return { ok: true, out: `Saved for this laptop: ${p}${existsSync(join(p, 'sessions')) ? '' : '\n(It has no sessions folder yet: the first session makes one.)'}\n\nClose the black wizard window and open Capture Wizard.cmd again to use it.` };
+  },
   async checkFolders({ session }) { return folderStatus(sessionDir(session)); },
   // before Process: what this laptop has (ffmpeg, space, the SDK, up-to-date code) and whether Drive has the whole session
   async preflight({ session }) {
@@ -754,6 +762,7 @@ server.listen(PORT, '127.0.0.1', () => {
   const url = `http://localhost:${PORT}/`;
   console.log(`Robot360 capture wizard: ${url}`);
   console.log(`  sessions: ${SESSIONS}`);
+  if (DATA_SOURCE === 'none' || DATA_SOURCE === 'choose') console.log(`  The Google Drive Robot360_Data folder is ${DATA_SOURCE === 'none' ? 'not found' : 'found more than once'}: set it up in the wizard (step 1).`);
   console.log('  Keep this window open while the wizard is in use. Close it when you are done.');
   if (!argv.includes('--no-open')) spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 });

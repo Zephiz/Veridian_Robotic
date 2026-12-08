@@ -21,8 +21,19 @@ Folders
   Code and data live in two places:
     Desktop\Veridian_Robotic\Robot360\        (GitHub)  this README, the .cmd launchers, pipeline\
     My Drive\Sync_Workspace\Robot360_Data\    (Google Drive, same on every PC)  sessions\ and camera_mount.json
-  The scripts find the Drive folder by themselves (<home>\My Drive\Sync_Workspace\Robot360_Data). To use another
-  folder, set the ROBOT360_DATA environment variable to it. Without either, sessions\ go next to this README.
+  The scripts find the Drive folder by themselves: Sync_Workspace\Robot360_Data in My Drive (home folder or a drive
+  letter such as G:), in a shortcut to a shared folder (G:\.shortcut-targets-by-id\...) or in a shared drive. If there is
+  none or more than one, the wizard asks once and remembers it for that laptop (Robot360\data_folder.local.json, not in
+  git). ROBOT360_DATA (environment variable) overrides it.
+
+New laptop setup (to record or process)
+  1. winget install OpenJS.NodeJS.LTS   and   winget install Gyan.FFmpeg   (ffmpeg only to process)
+  2. git clone https://github.com/Zephiz/Veridian_Robotic  to the Desktop (not inside Google Drive)
+  3. Google Drive for desktop, signed in. Add the shared Sync_Workspace folder to My Drive (Add shortcut) if it isn't there.
+  4. Double-click Robot360\Capture Wizard.cmd. The top bar shows where sessions are saved; if it says
+     "set the data folder", step 1 walks through it once.
+  5. Stitching on that laptop needs the Insta360 SDK in Desktop\Insta360_SDK (licensed: copy it by hand, never into
+     git or Drive). Without it, export the 360 video in Insta360 Studio instead.
 
   sessions\_template\               (in the Drive folder) what New Session copies; its README.txt says what goes where
   sessions\<date>_<name>\           (in the Drive folder)
