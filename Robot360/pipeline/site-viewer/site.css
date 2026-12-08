@@ -117,10 +117,10 @@ table.iss img { width: 72px; height: 40px; object-fit: cover; border-radius: 4px
 .rp-name.need input { outline: 2px solid var(--bad); }
 #rpMsg { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); background: #000d; border: 1px solid var(--line); padding: 7px 14px; border-radius: 8px; z-index: 6; display: none; max-width: 520px; text-align: center; }
 
-/* ---- phones and tablets (site page, compare page) ---- */
+/* ---- phones and tablets (site page; the compare page has its own) ---- */
 @media (pointer: coarse) {
-  .sv-btn, .sv-page button, .sv-page select { min-height: 36px; touch-action: manipulation; }
-  .sv-btn.small, .sv-page button.small, .pane-lbl button { min-height: 32px; }
+  .sv-page:not(.cp-body) :is(.sv-btn, button, select) { min-height: 36px; touch-action: manipulation; }
+  .sv-page:not(.cp-body) :is(.sv-btn.small, button.small) { min-height: 32px; }
 }
 @media (max-width: 900px) {
   .sp-top { padding: 10px 12px; gap: 6px 10px; flex-wrap: wrap; }
@@ -137,19 +137,5 @@ table.iss img { width: 72px; height: 40px; object-fit: cover; border-radius: 4px
   .run .acts { grid-column: 1 / -1; justify-content: flex-start; }
   .stops { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
   table.iss img { width: 56px; height: 32px; }
-  .cp-top { padding: 6px 8px; gap: 6px; }
-  .cp-top .ttl { font-size: 12px; }
-  .cp-top .grow { display: none; }
-  .pane-lbl .s { display: none; }
-  #help { width: calc(100vw - 16px) !important; max-height: calc(100dvh - 16px); overflow-y: auto; }
 }
-.pane-lbl { overflow: hidden; }
-.pane-lbl .t { white-space: nowrap; }
-.pane-lbl .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-@media (max-height: 500px) {   /* phone on its side: a slimmer top bar and strip, more picture */
-  .cp-top { padding: 4px 8px; }
-  .sheet { min-height: 0; padding: 4px 8px; }
-  .sheet .th { width: 112px; }
-  .sheet .th img { height: 44px; }
-  .pane-lbl { bottom: 6px; }
-}
+@media (max-height: 500px), (max-width: 560px) { .pane-lbl .s { display: none; } }   /* compare on a phone: each run's label stays one row */

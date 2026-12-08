@@ -227,8 +227,9 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   plan top right; on its side a slim rail on the left. Pinch zooms (zoom buttons hidden), menus and lists open as
   sheets, robot camera starts hidden, safe areas kept clear, turning the phone keeps the zoom, a portrait screen opens
   with 90 deg up and down. Point cloud on touch: pinch zooms, two fingers move. Site page goes to one column under
-  900 px; compare stacks the two runs on a tall screen and pinch zooms; the site run bar scrolls in one row. Desktop
+  900 px; on the compare page (#42, already stacks upright) each run's label keeps to one row on a phone; the
+  site run bar scrolls in one row. Desktop
   and tablet layouts unchanged (before/after shots). `viewer-browser.mjs` 38/38, `site-browser.mjs` 25/25 (with
   `site-synthetic.mjs --notes <run003 annotations.json>`: without it "imported issues listed" fails, also on main),
-  measure checks pass, `viewer-shot.mjs --tablet --cloud --phone` 10/10, `test:quick` passes. Also fixed: the point
+  measure checks pass, `compare-browser.mjs` 22/22, `viewer-shot.mjs --tablet --cloud --phone` 10/10, `test:quick` passes. Also fixed: the point
   cloud failed to start in the site viewer's run pages (cloudview.js used `P` before it was declared, from #40).
