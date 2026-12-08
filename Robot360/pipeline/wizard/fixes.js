@@ -88,7 +88,7 @@ const FIXES = [
     try: 'Windows could not load the stitcher from Google Drive (it was not downloaded to this computer yet). In File Explorer, right-click <code>Sync_Workspace\\Tools\\Insta360_SDK</code>, choose <b>Offline access</b>, <b>Available offline</b>, wait until it is downloaded, then stitch again.',
     fix: ['Stitch again', 'doStitch(this)'] },
   { g: 'stitchrun', boxes: ['stitch'], test: /Insta360 stitcher failed|Could not start .*MediaSDKTest/i,
-    try: 'The stitcher stopped (its last lines are above). The usual causes: the X5 file is cut short or still syncing (press <b>Check files</b> in the Process step), ' +
+    try: 'The stitcher stopped (its last lines are above). The usual causes: the X5 file is cut short or still syncing (see the checks in the Process step), ' +
       'the disk is full (it needs about as much free space as the X5 file), or the graphics driver is out of date. Fix what applies and stitch again. If it fails the same way twice, copy the lines above into the chat.',
     fix: ['Stitch again', 'doStitch(this,true)'] },
   { g: 'file', boxes: ['stitch'], test: /does not decode cleanly/i,
@@ -102,10 +102,10 @@ const FIXES = [
   { g: 'file', test: /ffprobe not found/i,
     try: 'ffmpeg is missing on this computer: run <code>winget install Gyan.FFmpeg</code>, then close and reopen the wizard.' },
   { g: 'file', test: /empty file \(0 bytes\)|still copying|still downloading/i,
-    try: 'Google Drive may still be bringing this file to the laptop (look at the Drive icon in the taskbar). When it has finished, press <b>Check files</b> again. If it stays bad, copy it in again from where it was recorded.',
-    fix: ['Check files again', 'doCheckFiles(this)'] },
+    try: 'Google Drive may still be bringing this file to this computer (look at the Drive icon in the taskbar). When it has finished, press <b>Re-check</b> in the Process step. If it stays bad, copy it in again from where it was recorded.',
+    fix: ['Re-check', 'runChecks(true)'] },
   { g: 'file', test: /does not decode|damaged/i,
-    try: 'The file is cut short or damaged. Copy it in again from where it was recorded (X5 card, robot or controller), then press <b>Check files</b> again. Keep the original until the copy checks out.',
+    try: 'The file is cut short or damaged. Copy it in again from where it was recorded (X5 card, robot or controller), then press <b>Re-check</b> in the Process step. Keep the original until the copy checks out.',
     fix: ['Go to Collect', "goStep('collect')"] },
   { g: 'file', test: /much shorter than the path recording/i,
     try: 'This video stopped long before the path recording ended, or it is a different clip. Check the camera was recording the whole route; if the right clip is elsewhere, put it in this session folder instead.' },
