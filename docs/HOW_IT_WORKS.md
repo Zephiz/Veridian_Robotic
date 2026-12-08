@@ -30,7 +30,7 @@ Nothing on the robot side needs internet. Drive uploads the session once the lap
   drive, each looked in for `Sync_Workspace\Robot360_Data`. None or several found: the wizard asks once. A folder picked
   one level too high (`Sync_Workspace`) means the `Robot360_Data` inside it.
 - The data folder holds `sessions\` (`_template\` is copied for new sessions; names starting with `_` are skipped),
-  `sites\`, `camera_mount.json` (last good camera fit, the start for the next one; the copy in git is only the first
+  `sites\`, `maps\` (the map library, below), `camera_mount.json` (last good camera fit, the start for the next one; the copy in git is only the first
   seed), `fixtures\` (test data) and `tests\` (evidence from one-off tests).
 - **Insta360 SDK** (licensed, never in git, never in `Robot360_Data`): in the shared Drive folder
   `Sync_Workspace\Tools\Insta360_SDK`. See [Stitching](#stitching).
@@ -142,6 +142,13 @@ Clocks are never set and never trusted on their own; every offset is measured fr
 - `Robot360_Data\sites\<site>\`: built from the sessions that name the site (`lib/site.mjs`): `site.json`,
   `issues.json`, `reports\`, `snapshots\`, `bim\<floor>\`. Served by `site-viewer\serve.mjs`
   ([site viewer README](../Robot360/pipeline/site-viewer/README.txt)).
+- `Robot360_Data\maps\<site>\<floor>\` (`lib/maplib.mjs`, `robot360 maps`): every robot map of that floor as the
+  robot's own folder (`<site>-<floor>-<date>-<time>`, hidden `.sessions` included) plus our `map.json` (site, floor,
+  session, grid size, point count, every file's size and SHA-256). Saved by the wizard's Collect step after a mapping
+  run; never written over (same files: nothing written; different files under the same name: refused). `floor.json`:
+  the map route runs on that floor use, every map, map-to-map alignments (turn and shift from an older map into a
+  newer one, with an overlay picture `align_<old>__<new>.png`; only accepted ones count), history; the previous
+  version is kept as `floor.bak.json`.
 
 ## Tests
 

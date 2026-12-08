@@ -46,10 +46,25 @@ A ROUTE RUN (Capture Wizard, Route capture tab)
   A staged-changes run (repeat inspection with changes set up on purpose) adds a "Stage the changes" step.
 
 A MAPPING RUN (Capture Wizard, Map a floor tab)
-  The wizard shows the steps and the commands to copy; you run them in your own SSH window (ssh user@10.21.31.106):
-  sudo drmap mapping -n <name>, walk the route with the controller (smooth, loops back through places already
-  seen), one turn on the spot about 90 deg left and back at the end, stand 5 s, sudo drmap stop_mapping.
-  The new map becomes the active one. Then Collect, Stitch, Process as above.
+  1. Which floor?      Site and floor. Shows the maps of that floor already in the map library. Mapping a floor
+                       again makes a NEW map beside the old one (nothing is written over), with its own coordinates:
+                       routes on the controller must be set and saved again on the new map.
+  2. Record the mapping run   Check robot, Check X5, Start all recording (front + rear robot cameras and the X5; no
+                       path recording, the new map has the path). Then in your own SSH window (ssh user@10.21.31.106):
+                       sudo drmap mapping -n <site>-<floor>, wait for "Building map", walk the route with the
+                       controller (smooth, loops back through places already seen, doors open, at most about
+                       50 x 50 m), one turn on the spot about 90 deg left and back at the end, sudo drmap
+                       stop_mapping (again if it stutters). Then Stop all recording. Start over works as on a route
+                       run; a half-made map stays on the robot.
+  3. Collect the files The new map (<site>-<floor>-<date>-<time>, once mapping has stopped), the cameras and the X5
+                       clip. The map is also saved in the map library by itself (Robot360_Data\maps\<site>\<floor>\,
+                       a dated copy, checked file by file, never written over).
+  4. Save the map      The floor plan; "Use this map for <floor>" (route runs on that floor expect it; the first map
+                       of a floor is used by itself); after a re-map "Line them up": the old map's walls are fitted
+                       onto the new map's (about a minute), you check the picture and accept.
+  5-6. Stitch, Process and view as above.
+  The wizard never moves the robot and never runs drmap itself. Loading another map on the robot (sudo drmap apply
+  <map folder>, then a restart) is done by you, as before.
 
 WITHOUT THE WIZARD (command line, in this folder)
   .\robot360 check                     does the robot answer? (read-only, laptop on the robot Wi-Fi)
@@ -58,6 +73,9 @@ WITHOUT THE WIZARD (command line, in this folder)
   .\robot360 view --session <name>     (--lan: tablets on the same Wi-Fi open the printed address)
   .\robot360 view --site <site>        .\robot360 site build <site>
   .\robot360 las <pcd|map|session>     every map point as LAS (CloudCompare)
+  .\robot360 maps list                 the map library: every floor's maps, the one in use, alignments
+  .\robot360 maps import               save the map of every session that names a site and floor (once)
+  .\robot360 maps align <site> <floor> line the older map up with the newer one (then: maps accept ...)
   Without the SDK on a laptop (or --stitch studio), Process waits for an Insta360 Studio export in export\:
   do NOT trim the start, FlowState ON, Tilt Recovery / Jitter restoration OFF, 360 Video 4K or larger,
   frame rate "match source".

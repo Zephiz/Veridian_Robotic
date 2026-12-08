@@ -8,6 +8,9 @@
 // asks for pose/state, and SSH is used for readlink/ls/find, scp FROM the robot and starting/stopping
 // "ros2 bag record". Robot motion, routes, mapping and map switches stay with the operator (controller or their own
 // SSH); the wizard shows those as tick boxes and copyable commands only. Nothing touches the robot clock.
+// Map a floor (docs/design/MAPPING_WIZARD_PLAN.md): the same recording minus the path recording (a mapping run has its
+// own path in the map), the operator runs drmap in their SSH window, and Collect copies the new map into the session
+// and the map library (Robot360_Data\maps, lib/maplib.mjs: dated copies, never written over).
 //
 //   node pipeline/wizard/server.mjs [--port 8377] [--no-open]
 import http from 'node:http';
@@ -16,7 +19,8 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSy
 import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
-import { SESSIONS, DATA_ROOT, SITES, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES, dataFolderOf } from '../lib/paths.mjs';
+import { SESSIONS, DATA_ROOT, SITES, MAPS as MAPLIB, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES, dataFolderOf } from '../lib/paths.mjs';
+import { saveMap, useMap, listLibrary, acceptAlign, readFloor, floorDir } from '../lib/maplib.mjs';
 import { findStitcher } from '../lib/stitch.mjs';
 import net from 'node:net';
 import { withX5, wlanSsid, LOCK } from '../lib/x5wifi.mjs';
@@ -163,6 +167,29 @@ function sessionDir(name) {
     throw new Error(`No such session: ${d}`);
   }
   return d;
+}
+
+// A mapping run (route "<floor>-mapping", Map a floor tab) records no path (the map has its own) and makes a new map
+const isMapping = dir => /-mapping$/.test((readJson(join(dir, 'session.json')) || {}).route || '');
+const mapPrefix = dir => { const m = readJson(join(dir, 'session.json')) || {}, sl = v => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return `${sl(m.site) || 'site'}-${sl(m.floor) || 'floor'}`; };
+// the map library for the page: per floor the map in use, its maps and alignments (no file lists); read at most every 10 s
+let LIB = { at: 0, floors: [] };
+function library(fresh) {
+  if (fresh || Date.now() - LIB.at > 10000) {
+    try { LIB = { at: Date.now(), floors: listLibrary(MAPLIB).map(F => ({ site: F.site, floor: F.floor, inUse: F.inUse, aligns: F.aligns, maps: F.maps.map(m => ({ name: m.name, robotDate: m.robotDate, savedAt: m.savedAt, session: m.session, grid: m.grid, points: m.points, pathM: m.pathM })) })) }; }
+    catch (e) { LIB = { at: Date.now(), floors: [], error: e.message }; }
+  }
+  return LIB;
+}
+// the session's map, saved into the library (a mapping run's new map; done by Collect, again by the Save the map step)
+function saveSessionMap(dir) {
+  const meta = readJson(join(dir, 'session.json')) || {}, robot = join(dir, 'robot');
+  const m = safeList(robot).filter(e => e.isDirectory() && existsSync(join(robot, e.name, 'occ_grid.yaml'))).map(e => e.name).sort().pop();
+  if (!m) return { ok: false, status: 'none', out: 'No map in the session yet (Collect the files copies it from the robot).' };
+  if (!meta.site || !meta.floor) return { ok: false, status: 'none', out: 'The session has no site and floor (session.json), so the map has no place in the library.' };
+  let r; try { r = saveMap(MAPLIB, join(robot, m), { site: meta.site, floor: meta.floor, session: basename(dir), madeBy: 'mapping run' }); } catch (e) { r = { ok: false, status: 'bad', name: m, out: e.message }; }
+  setRun(dir, { mapSaved: { status: r.status, name: r.name || m, at: new Date().toISOString(), out: r.out } }); library(true);
+  return r;
 }
 
 const siteNames = () => existsSync(SITES) ? readdirSync(SITES, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith('_')).map(d => d.name) : [];
@@ -353,7 +380,8 @@ function folderStatus(dir) {
   const row = (name, ok, detail, need = true) => ({ name, ok, detail, need });
   const rows = [
     row('robot\\ map', maps.length > 0 || !!(inp('map') && existsSync(inp('map'))), maps.join(', ') || 'missing: "Copy map into session"'),
-    row('robot\\ path (on-board recording)', poseLogs.length > 0 || bags.length > 0,
+    /-mapping$/.test(meta.route || '') ? row('robot\\ path', maps.length > 0, maps.length ? 'the mapping path, in the new map' : 'comes with the new map', false)
+      : row('robot\\ path (on-board recording)', poseLogs.length > 0 || bags.length > 0,
       [poseLogs.length ? `pose log: ${poseLogs.join(', ')}` : '', bags.length ? `on-board: ${bags.join(', ')} (used first when it covers the video)` : ''].filter(Boolean).join(' · ') || 'missing'),
     row('x5\\ 360 original', insv.length > 0 || !!(inp('insv') && existsSync(inp('insv'))), insv.join(', ') || (meta2.x5File ? `missing: ${meta2.x5File} downloads over the X5 Wi-Fi (or copy it from the card)` : 'missing: copy from the X5 card')),
     row('x5\\ .lrv', lrv.length > 0 || !!(inp('lrv') && existsSync(inp('lrv'))), lrv.join(', ') || 'missing: copied together with the 360 original'),
@@ -454,19 +482,21 @@ function x5WifiDownload(dir, name) {
 async function collect(dir, { robot = true, parts = ['robot', 'x5', 'front', 'export'] } = {}) {
   const fs = folderStatus(dir), w = runWindow(dir), log = [], want = k => parts.includes(k);
   const sess = basename(dir), now = Date.now(), run = (readJson(join(dir, 'session.json')) || {}).run || {};
-  const camsMissing = !!run.cams && (!fs.has.front || !fs.has.rear);
+  const camsMissing = !!run.cams && (!fs.has.front || !fs.has.rear), mapping = isMapping(dir), needBag = !mapping;
   // 1. map + on-board recording + robot cameras from the robot (needs the robot Wi-Fi)
-  if (robot && want('robot') && (!fs.has.map || !fs.has.bag || camsMissing) && now - (lastRobotTry.get(sess) || 0) > 60000 && !(job && job.state === 'copying')) {
+  if (robot && want('robot') && (!fs.has.map || (needBag && !fs.has.bag) || camsMissing) && now - (lastRobotTry.get(sess) || 0) > 60000 && !(job && job.state === 'copying')) {
     lastRobotTry.set(sess, now);
     if (!fs.has.map) { const r = await actions.copyMap({ session: sess }); log.push(r.ok ? `map ${r.name}: copied, sizes match` : `map: not copied yet (${(r.out || '').split('\n')[0] || 'robot not reachable'})`); }
-    if (!fs.has.bag) { const r = await actions.bagCopy({ session: sess }); log.push(r.ok ? 'on-board recording: copied, sizes match' : `on-board recording: not copied yet (${(r.out || '').split('\n')[0]})`); }
+    if (needBag && !fs.has.bag) { const r = await actions.bagCopy({ session: sess }); log.push(r.ok ? 'on-board recording: copied, sizes match' : `on-board recording: not copied yet (${(r.out || '').split('\n')[0]})`); }
     if (camsMissing) {
       // copies every closed recording, checks size + md5 + full decode, then deletes the robot copy (approved by Hafiz 7 Dec)
       const r = await cams.copy(dir).catch(e => ({ ok: false, out: e.message }));
       log.push(r.ok && (r.files || []).length ? `robot cameras: ${(r.files || []).map(f => basename(f.file || '')).join(', ')} copied and checked, robot copies deleted` : `robot cameras: not copied yet (${(r.out || '').split('\n').find(l => l.trim()) || 'robot not reachable'})`);
     }
   }
-  const after = folderStatus(dir), robotDone = after.has.map && after.has.bag && (!run.cams || (after.has.front && after.has.rear));
+  // a mapping run's new map goes into the map library as soon as it is in the session (once; the Save the map step shows it)
+  if (mapping && folderStatus(dir).has.map && !run.mapSaved) { const r = saveSessionMap(dir); log.push(`map library: ${r.out.split('\n')[0]}`); }
+  const after = folderStatus(dir), robotDone = after.has.map && (after.has.bag || !needBag) && (!run.cams || (after.has.front && after.has.rear));
   const busy = job && job.state === 'copying';
   // 2. X5 originals from the card: the VID whose name time falls in the run (X5 recording starts just after the
   //    on-board recording; 3 min slack before for clock differences). Several in the window: the longest one.
@@ -497,7 +527,7 @@ async function afterHop(maxMs = 150000) { const t = Date.now(); while (existsSyn
 
 // ---------- actions ----------
 const actions = {
-  async status() { return { ble: BLE_SETUP, dataRoot: DATA_ROOT, dataSource: DATA_SOURCE, dataCandidates: DATA_CANDIDATES, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() }, x5: { ...X5S, now: Date.now() }, sites: siteNames() }; },
+  async status() { return { ble: BLE_SETUP, dataRoot: DATA_ROOT, dataSource: DATA_SOURCE, dataCandidates: DATA_CANDIDATES, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() }, x5: { ...X5S, now: Date.now() }, sites: siteNames(), library: library() }; },
 
   // robot check: answers on its app port (position, battery, localisation), read-only
   async check() {
@@ -516,6 +546,34 @@ const actions = {
     return { ok: r.code === 0 && !!name, name, grids, out: r.out };
   },
 
+  // ---- map library (Robot360_Data\maps). Reading the robot's map list is read-only (ls, readlink).
+  async robotMaps() {
+    await afterHop();
+    const r = await ssh(`readlink -f ${MAPS}/active; echo ---; ls -t ${MAPS}`);
+    const [act, list] = r.out.split('---\n'), active = (act || '').trim().split('/').pop() || null;
+    return { ok: r.code === 0, active, names: (list || '').split('\n').map(x => x.trim()).filter(n => n && n !== 'active' && SAFE_NAME.test(n)), out: r.out };
+  },
+  async mapSave({ session }) { const r = saveSessionMap(sessionDir(session)); return { ...r, library: library(true) }; },
+  async mapUse({ site, floor, name }) { const r = useMap(MAPLIB, site, floor, name); return { ok: r.ok, out: r.out, library: library(true) }; },
+  // map-to-map alignment takes 10-60 s of number crunching: run it as its own process so the page keeps updating
+  async mapAlign({ site, floor, from, to }) {
+    for (const v of [site, floor, from, to]) if (v && !SAFE_NAME.test(v)) throw new Error('Bad map name.');
+    const r = await run(process.execPath, [join(PIPE, 'maps.mjs'), 'align', site, floor, ...(from ? ['--from', from] : []), ...(to ? ['--to', to] : [])], { timeoutMs: 600000 });
+    const F = readFloor(MAPLIB, site, floor), a = F.aligns.filter(x => (!from || x.from === from) && (!to || x.to === to)).at(-1) || null;
+    return { ok: r.code === 0 && !!a, align: a, out: r.out, library: library(true) };
+  },
+  async mapAccept({ site, floor, from, to }) { const r = acceptAlign(MAPLIB, site, floor, from, to); return { ok: r.ok, out: r.out, library: library(true) }; },
+  // a library picture (alignment overlay) or a library map's floor plan, as base64 PNG
+  async mapPicture({ site, floor, file, map }) {
+    const fdir = floorDir(MAPLIB, site, floor);
+    if (file) { if (!/^align_[A-Za-z0-9._-]+\.png$/.test(file)) throw new Error('Bad picture name.'); const f = join(fdir, file); return { ok: existsSync(f), png: existsSync(f) ? readFileSync(f).toString('base64') : null }; }
+    if (!SAFE_NAME.test(map || '')) throw new Error('Bad map name.');
+    const pgm = join(fdir, map, 'occ_grid.pgm'), tmp = join(os.tmpdir(), `robot360_plan_${process.pid}.png`);
+    const r = await run('ffmpeg', ['-v', 'error', '-y', '-i', pgm, '-vf', 'scale=640:-2:flags=area', tmp], { timeoutMs: 30000 });
+    const png = r.code === 0 && existsSync(tmp) ? readFileSync(tmp).toString('base64') : null; try { unlinkSync(tmp); } catch { }
+    return { ok: !!png, png };
+  },
+
   async newSession({ name, site, floor, route }) {
     if (DATA_SOURCE === 'none' || DATA_SOURCE === 'choose') throw new Error('Set the data folder first (step 1): sessions must go into Google Drive.');
     if (!name || !name.trim()) throw new Error('Type a short name for the run.');
@@ -526,9 +584,20 @@ const actions = {
     return { ok: !!m, session: m ? basename(m[1].trim()) : null, out: r.out };
   },
 
+  // Route run: the active map (the one the run was localised on). Mapping run: the newest map named <site>-<floor>-<date>-<time>
+  // (drmap mapping -n <site>-<floor>), whether or not it was made active, and only once mapping has finished writing it.
   async copyMap({ session }) {
     const dir = sessionDir(session), robot = join(dir, 'robot'); mkdirSync(robot, { recursive: true });
-    const a = await actions.activeMap();
+    let a;
+    if (isMapping(dir)) {
+      const pre = mapPrefix(dir), l = await ssh(`ls -t ${MAPS}`);
+      if (l.code !== 0) return { ok: false, out: 'robot not reachable\n' + l.out };
+      const name = l.out.split('\n').map(x => x.trim()).find(n => n.startsWith(pre + '-') && SAFE_NAME.test(n));
+      if (!name) return { ok: false, out: `no map named ${pre}-<date>-<time> on the robot yet (mapping not started with -n ${pre}, or not stopped yet)` };
+      const done = await ssh(`test -s ${MAPS}/${name}/occ_grid.yaml && test -s ${MAPS}/${name}/occ_grid.pgm && test -s ${MAPS}/${name}/full_cloud.pcd && echo DONE`);
+      if (!/^DONE$/m.test(done.out)) return { ok: false, out: `${name} is not finished yet (no grid or point cloud): stop mapping first (sudo drmap stop_mapping)` };
+      a = { ok: true, name };
+    } else a = await actions.activeMap();
     if (!a.ok || !SAFE_NAME.test(a.name)) return { ok: false, out: 'Could not read the active map name.\n' + a.out };
     const remote = `${MAPS}/${a.name}`;
     const cnt = await ssh(`find ${remote} -type f -printf '%s\\n' | awk '{s+=$1} END {print NR, s}'`);
@@ -537,7 +606,7 @@ const actions = {
     const [ln, lb] = existsSync(local) ? walk(local) : [0, 0];
     const [rn, rb] = (cnt.out.trim().split(/\s+/).map(Number));
     const ok = scp.code === 0 && ln === rn && lb === rb && ln > 0;
-    const out = `Active map: ${a.name}\nRobot:  ${rn} files, ${rb} bytes\nLaptop: ${ln} files, ${lb} bytes  (${local})\n` +
+    const out = `${isMapping(dir) ? 'New map' : 'Active map'}: ${a.name}\nRobot:  ${rn} files, ${rb} bytes\nLaptop: ${ln} files, ${lb} bytes  (${local})\n` +
       `${ok ? 'MATCH - copy complete.' : 'MISMATCH or error - press Copy again.'}\n${scp.out}`;
     return { ok, name: a.name, local, out };
   },
@@ -551,8 +620,11 @@ const actions = {
     const sp = await robotSpace();
     if (sp.freeMB !== null && sp.freeMB < MIN_FREE_MB) return { ok: false, lowSpace: true, parts: {}, out: `Not enough space on the robot: ${sp.text}. Nothing was started.\nCopy the last run's files in (Collect the files), or delete set-aside attempts in ~/robot360_cams/discarded and ~/robot360_bags/discarded.` };
     out.push(`ROBOT STORAGE: ${sp.text}`);
-    const bag = await actions.bagStart({ session });
-    res.bag = bag.ok; out.push(`POSE RECORDING: ${bag.ok ? 'started' : 'FAILED'}\n${bag.out.trim()}`);
+    // mapping run: no path recording (the new map holds the mapping path); the run's window starts here instead
+    const mapping = isMapping(dir), bag = mapping ? { ok: true, out: 'not needed: a mapping run has its own path in the new map' } : await actions.bagStart({ session });
+    if (mapping) setRun(dir, { started: new Date().toISOString(), stopped: null, bag: false });
+    else res.bag = bag.ok;
+    out.push(`POSE RECORDING: ${mapping ? 'not needed (mapping run: the new map has the path)' : bag.ok ? 'started' : 'FAILED'}\n${bag.out.trim()}`);
     const c = await cams.start({ cams: 'front,rear' }).catch(e => ({ ok: false, out: e.message }));
     res.cams = c.ok; out.push(`ROBOT CAMERAS: ${c.ok ? 'front + rear recording on the robot' : 'FAILED'}\n${(c.out || '').trim()}`);
     if (c.ok) setRun(dir, { cams: ['front', 'rear'] });
@@ -604,6 +676,7 @@ const actions = {
     for (let i = 0; i < 10 && !await reach(); i++) await new Promise(r => setTimeout(r, 3000));
     const c = await cams.stop({ cams: 'front,rear' }).catch(e => ({ ok: false, out: e.message }));
     res.cams = c.ok; out.push(`ROBOT CAMERAS: ${c.ok ? 'stopped' : 'FAILED'}\n${(c.out || '').trim()}`);
+    if (isMapping(dir)) { setRun(dir, { stopped: new Date().toISOString() }); if (c.ok) CONN.recording = null; return { ok: Object.values(res).every(Boolean), parts: res, out: out.join('\n\n') }; }
     const bag = await actions.bagStop({ session });
     const bagIdle = !bag.ok && /^NOT RUNNING/m.test(bag.out);   // never started, or already stopped: nothing to stop
     res.bag = bag.ok || bagIdle; out.push(`POSE RECORDING: ${bag.ok ? 'stopped' : bagIdle ? 'was not running' : 'FAILED'}\n${bag.out.trim()}`);
@@ -617,7 +690,7 @@ const actions = {
     const dir = sessionDir(session);
     if (!await reach()) return { ok: false, unreachable: true, out: `Robot not reachable yet (${NOS}). Nothing was stopped or discarded: the robot and the X5 keep recording.\nWhen the top bar shows "robot connected", press it again.` };
     const stop = await actions.runStop({ session });
-    if (!stop.parts?.cams || !stop.parts?.bag) return { ok: false, out: `Could not stop everything, so nothing was discarded.\n\n${stop.out}` };
+    if (!stop.parts?.cams || !(stop.parts?.bag || isMapping(dir))) return { ok: false, out: `Could not stop everything, so nothing was discarded.\n\n${stop.out}` };
     const r0 = (readJson(join(dir, 'session.json')) || {}).run || {};
     const D = r0.bagDir && /^\/home\/[A-Za-z0-9._-]+\/robot360_bags\/[A-Za-z0-9._-]+$/.test(r0.bagDir) ? r0.bagDir : null;
     const T = /^\d{9,11}$/.test(r0.camsT || '') ? r0.camsT : null;

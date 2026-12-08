@@ -11,6 +11,18 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
 
 ## Log
 
+- 2026-12-08 19:30 (cloud): Map a floor refreshed with what route capture taught (Hafiz: remove what no longer applies,
+  bring over the route-capture lessons). One "Record the mapping run" step (Start/Stop all = robot cameras + X5, no
+  path recording; drmap commands to copy; start over; guards and connection watch), the 5 s stand-still timer and the
+  ShareMe front camera gone. Collect copies the newest `<site>-<floor>-*` robot map once mapping has stopped and saves
+  it in the new map library `Robot360_Data\maps\<site>\<floor>\` (lib/maplib.mjs: checked, SHA-256, never written
+  over; floor.json = map in use, backup kept). New step "Save the map": use it for the floor, and after a re-map line
+  the older map up with the new one (FFT correlation over turns + ICP on the walls, overlay to accept). Route capture
+  takes the floor's map from the library. `robot360 maps list|save|import|use|align|accept`. Plan rewritten as built:
+  docs/design/MAPPING_WIZARD_PLAN.md (replaces PR 19). Checked: test/maps-synthetic.mjs 13/13 (alignment within
+  0.02 deg / 3 cm on a turned, moved, partly changed synthetic floor, 9 s); the wizard page on a temp data folder
+  (steps, save, line up, accept, use; no robot calls); `npm run test:hooks`. Not tried on the robot or on real maps;
+  the site build does not use alignments yet.
 - 2026-12-08 18:50 (gaming PC): Route-run test fixture and template READMEs (Hafiz: cleanup Q4, Q5). New Drive
   `Robot360_Data\fixtures\route2\` (318 MB, copies only; README.md there): route 2 of 8 Dec with its map (no
   lidar_cloud/.blocks), on-board `.db3`, cams.json, front/rear `.mkv`, `.insv` trailer (readImu identical to the original,
