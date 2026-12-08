@@ -422,7 +422,7 @@ async function doRun(b, action, box) {
 // X5 over its own Wi-Fi (bench option): the laptop hops to the X5 Wi-Fi and back, about 20 s, so press it while standing still.
 // One part at a time: each part has Start and Stop side by side (box suffix '' on the Start step, 'stop' on the Stop step).
 function partsHtml(sfx) {
-  return `<details><summary class="note">One part at a time (if a part failed)</summary>
+  return `<details ${S.partsOpen ? 'open' : ''} ontoggle="S.partsOpen = this.open; save()"><summary class="note">One part at a time (if a part failed)</summary>
     <div class="label">Robot path recording</div><div class="row"><button class="b" onclick="doBag(this,'bagStart','bag${sfx}')">Start</button><button class="b stop" onclick="doBag(this,'bagStop','bag${sfx}')">Stop</button><button class="b" onclick="doBag(this,'bagStatus','bag${sfx}')">Is it recording?</button></div>${outBox('bag' + sfx)}
     <div class="label">Robot front and rear cameras</div><div class="row"><button class="b" onclick="doCams(this,'camsStart','cams${sfx}')">Start</button><button class="b stop" onclick="doCams(this,'camsStop','cams${sfx}')">Stop</button><button class="b" onclick="doCams(this,'camsStatus','cams${sfx}')">Are they recording?</button></div>${outBox('cams' + sfx)}
     ${x5Row(sfx ? 'stop' : 'start')}</details>`;
