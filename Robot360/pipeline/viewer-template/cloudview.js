@@ -6,6 +6,11 @@
 // It opens in robot view: the eye at the 360 camera, looking where the 360 view looks, moving with the robot as the
 // video plays or the timeline is scrubbed; dragging there turns the 360 view too. Top view / Go to robot / moving the
 // camera switch to the free orbit view; "Robot view" (V) goes back.
+// Cloud mode (Hafiz 8 Dec): the cloud's own tools sit on the left rail (layout.js) - Robot, Free, Top, Layers, Measure,
+// LAS - and its info in the run box details. Free (F): walk through the cloud on your own, away from the robot: click
+// the floor plan to stand there, drag to look, wheel or arrow keys to move, Q / E down / up. Switching to the 360 view
+// and back keeps the place you were looking at (a measurement, a free position): the 360 view goes to the nearest
+// moment of the run and looks at it, and the cloud comes back as it was if the 360 view was not moved meanwhile.
 (() => {
 'use strict';
 const V = window.__viewer;
@@ -51,6 +56,13 @@ $('addNote').before(toggleBtn);
   }
 }
 
+// the cloud's info lives in the run box details (layout.js puts #hud there); shown while the cloud is on
+const infoRow = mk('div', 'row cloud-row'); infoRow.id = 'hCloudRow';
+const infoTxt = () => { const n = INFO.points || (P ? P.length / 3 : 0), m = fmtMapped(INFO.mapped);
+  infoRow.innerHTML = `Cloud <b>${n ? fmtInt(n) + ' points' : 'loading'}</b> &nbsp;·&nbsp; ${Math.round((INFO.grid || 0.03) * 100)} cm grid${m ? ` &nbsp;·&nbsp; mapped <b>${m}</b>` : ''}`; };
+infoTxt(); $('hud').append(infoRow);
+const eyeRow = mk('div', 'row cloud-row cloud-free-row'); eyeRow.id = 'hEyeRow'; $('hud').append(eyeRow);
+
 // ---------------- cloud data ----------------
 let P = null, loading = null;   // Float32Array x, y, z (m, map frame)
 function load() {
@@ -58,7 +70,7 @@ function load() {
   loading = fetch(T.cloud).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }).then(b => {
     const a = new Int16Array(b), f = new Float32Array(a.length); for (let i = 0; i < a.length; i++) f[i] = a[i] / 100; P = f;
     if (!INFO.points) sub.textContent = `${fmtInt(P.length / 3)} points · ` + sub.textContent;
-    upload(); dirty = true;
+    infoTxt(); upload(); dirty = true;
   }).catch(e => { sub.textContent = 'The point cloud could not be loaded (' + e.message + ')'; });
   return loading;
 }
@@ -108,6 +120,8 @@ const pathArr = new Float32Array(pathPts.length * 3); pathPts.forEach((f, k) => 
 const cam = { tx: 0, ty: 0, tz: 0, yaw: 0, pitch: 45, dist: 12, fov: 55 };
 const ORBIT_FOV = cam.fov;
 let cut = 'ceiling', dirty = true, on = false, mvp = null, eye = [0, 0, 0], follow = true;
+let view = 'robot';   // 'robot' (the eye at the 360 camera), 'free' (walking on your own), 'orbit' (around a point: top view, measurements)
+const FREE_FOV = 75, eyeZ = () => CAM.cz + (V.camDz || 0);   // free: eye at the 360 camera's height above the floor
 const camPos = i => { const h = fh(i) * D2R, c = Math.cos(h), s = Math.sin(h); return [fx(i) + CAM.dfwd * c - CAM.dleft * s, fy(i) + CAM.dfwd * s + CAM.dleft * c, (T.camZ ? T.camZ[i] / 100 : CAM.cz) + (V.camDz || 0)]; };   // V.camDz: camera height set by hand (tools.js)
 // robot view: the orbit camera put at the 360 camera, looking along the 360 view (heading, pitch, same field of view),
 // its target 1 m ahead. Written into cam so everything that reads cam (bim.js) sees the same view.
@@ -119,10 +133,30 @@ function syncRobot() {
   cam.tx = p[0] - cam.dist * cp * cy; cam.ty = p[1] - cam.dist * cp * sy; cam.tz = p[2] - cam.dist * sp;
 }
 function setFollow(v) {
-  if (v === follow) { if (v) dirty = true; return; }
-  follow = v; bFollow.classList.toggle('on', v); hint.textContent = HINTS[v ? 'follow' : 'orbit'];
-  if (!v) { cam.fov = ORBIT_FOV; cam.pitch = clamp(cam.pitch, -10, 89.5); }   // free view from where the robot view was
-  dirty = true;
+  if (v) return setView('robot');
+  if (view !== 'orbit') setView('orbit'); else dirty = true;
+}
+function setView(v) {
+  if (v === view) { dirty = true; return paintState(); }
+  const was = view; view = v; follow = v === 'robot';
+  bFollow.classList.toggle('on', follow); hint.textContent = HINTS[follow ? 'follow' : 'orbit'];
+  if (v === 'free') {   // stand where the eye is now (the 360 camera in robot view), looking the same way
+    const e = was === 'robot' ? camPos(st.frame) : [cam.tx, cam.ty, eyeZ()], fwd = [Math.cos((cam.yaw + 180) * D2R), Math.sin((cam.yaw + 180) * D2R)];
+    cam.dist = 0.02; cam.fov = FREE_FOV; cam.pitch = clamp(was === 'robot' ? -st.pitch : 8, -80, 80);
+    cam.tx = e[0] + fwd[0] * 0.02; cam.ty = e[1] + fwd[1] * 0.02; cam.tz = was === 'robot' ? e[2] : eyeZ();
+  } else if (v === 'orbit') { cam.fov = ORBIT_FOV; cam.pitch = clamp(cam.pitch, -10, 89.5); if (was === 'free') cam.dist = 6; }
+  dirty = true; paintState(); V.drawMap();
+}
+function paintState() {
+  eyeRow.textContent = view === 'free' ? `Free view at x ${cam.tx.toFixed(2)} m, y ${cam.ty.toFixed(2)} m, ${(cam.tz - CAM.floorZ).toFixed(2)} m above the floor` : '';
+  if (C.onChange) C.onChange();
+}
+// free view: stand at (x, y) on the floor plan, eye at camera height, keep looking the same way
+function standAt(x, y) { if (view !== 'free') setView('free'); cam.tx = x; cam.ty = y; cam.tz = Math.max(cam.tz, CAM.floorZ + 0.3); dirty = true; paintState(); V.drawMap(); }
+function walk(fwd, side, up) {   // metres along the floor (forward / right) and up
+  const y = (cam.yaw + 180) * D2R, f = [Math.cos(y), Math.sin(y)], r = [Math.sin(y), -Math.cos(y)];
+  cam.tx += f[0] * fwd + r[0] * side; cam.ty += f[1] * fwd + r[1] * side; cam.tz = clamp(cam.tz + up, CAM.floorZ + 0.2, CAM.ceilZ + 3);
+  dirty = true; paintState(); V.drawMap();
 }
 function goRobot(keepAngle) {
   setFollow(false);
@@ -159,9 +193,10 @@ function project(p, M = mvp) {
   return [(x / w + 1) / 2 * cv.clientWidth, (1 - y / w) / 2 * cv.clientHeight, w];
 }
 // what is drawn (and can be picked): everything, all but the ceiling, or a 1.0-1.5 m slice (walls as on a plan)
-const CUTS = { ceiling: 'Ceiling: hidden', all: 'Ceiling: shown', slice: 'Slice 1.0-1.5 m' };
+const CUTS = { ceiling: 'No ceiling', nofloor: 'No ceiling or floor', all: 'Everything', slice: 'Slice 1.0-1.5 m' };
+const CUT_ORDER = ['ceiling', 'nofloor', 'all', 'slice'];
 const zmax = () => cut === 'all' ? 1e9 : cut === 'slice' ? CAM.floorZ + 1.5 : CAM.ceilZ - 0.3;
-const zmin = () => cut === 'slice' ? CAM.floorZ + 1.0 : -1e9;
+const zmin = () => cut === 'slice' ? CAM.floorZ + 1.0 : cut === 'nofloor' ? CAM.floorZ + 0.12 : -1e9;
 
 // nearest cloud point under the cursor: the front-most surface within R px, then the point closest to the cursor on it
 function pick(cx, cy, R = 7) {
@@ -223,8 +258,9 @@ function draw() {
   gl.enable(gl.DEPTH_TEST);
   // robot view: points sized to their grid cell at their distance (close walls stay solid); orbit: small dots
   const focal = cv.height / 2 / Math.tan(cam.fov * D2R / 2);
-  gl.uniform1f(u.pmax, follow ? 16 * dpr : 3 * dpr);
-  if (P) { gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuf); gl.vertexAttribPointer(aLoc, 3, gl.FLOAT, false, 0, 0); gl.uniform1f(u.mode, 0); gl.uniform1f(u.size, follow ? 1.25 * (INFO.grid || 0.03) * focal : 16 * dpr); gl.drawArrays(gl.POINTS, 0, P.length / 3); }
+  const near = view !== 'orbit';   // robot and free views: the eye is among the points
+  gl.uniform1f(u.pmax, near ? 16 * dpr : 3 * dpr);
+  if (P) { gl.bindBuffer(gl.ARRAY_BUFFER, cloudBuf); gl.vertexAttribPointer(aLoc, 3, gl.FLOAT, false, 0, 0); gl.uniform1f(u.mode, 0); gl.uniform1f(u.size, near ? 1.25 * (INFO.grid || 0.03) * focal : 16 * dpr); gl.drawArrays(gl.POINTS, 0, P.length / 3); }
   gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   drawDyn(pathArr, 1, gl.LINE_STRIP, 1, [1, 0.70, 0.28, 0.85]);
   // where the 360 camera is and which way the 360 view looks (not in robot view: the eye is there)
@@ -259,6 +295,10 @@ cv.addEventListener('pointermove', ev => {
     const k = st.fov / (cv.clientWidth || 1);
     V.lookAz(V.viewMapHeading() + dx * k); st.pitch = clamp(st.pitch + dy * k, -85, 85); V.updateHud(); dirty = true; return;
   }
+  if (view === 'free') {   // free: drag looks around (like the 360 view), right-drag slides sideways and up / down
+    if (drag.pan) { const k = 0.01; walk(0, -dx * k, dy * k); return; }
+    const k = cam.fov / (cv.clientHeight || 1); cam.yaw += dx * k; cam.pitch = clamp(cam.pitch - dy * k, -80, 80); dirty = true; return;
+  }
   if (drag.pan) {
     setFollow(false);
     const { right, up } = matrices(), k = 2 * cam.dist * Math.tan(cam.fov * D2R / 2) / cv.clientHeight;
@@ -271,31 +311,65 @@ cv.addEventListener('pointerup', ev => {
   // double-click (same spot, quickly) centres the view there; not while measuring, where two quick clicks are two points
   const now = performance.now(), dbl = !(C.busy && C.busy()) && now - lastClick.t < 320 && Math.hypot(ev.clientX - lastClick.x, ev.clientY - lastClick.y) < 6;
   lastClick = { t: dbl ? 0 : now, x: ev.clientX, y: ev.clientY };
-  if (dbl) { const h = pick(ev.clientX, ev.clientY, 10); if (h) { setFollow(false); cam.tx = h.p[0]; cam.ty = h.p[1]; cam.tz = h.p[2]; dirty = true; } return; }
+  if (dbl) { const h = pick(ev.clientX, ev.clientY, 10); if (h) { if (view === 'free') { standAt(h.p[0], h.p[1]); return; } setFollow(false); cam.tx = h.p[0]; cam.ty = h.p[1]; cam.tz = h.p[2]; dirty = true; } return; }
   if (C.click && C.click(ev)) return;
   const n = pickNote(ev.clientX, ev.clientY);
   if (n && window.__notes) { show(false); window.__notes.jumpTo(n, true); return; }
   const f = pickPath(ev.clientX, ev.clientY);
   if (f >= 0) { pv.pause(); V.seekFrame(f); dirty = true; }
 });
-cv.addEventListener('wheel', ev => { ev.preventDefault(); if (follow) { V.zoom(ev.deltaY > 0 ? 1.08 : 1 / 1.08); dirty = true; return; } cam.dist = clamp(cam.dist * (ev.deltaY > 0 ? 1.12 : 1 / 1.12), 0.5, 250); dirty = true; }, { passive: false });
+cv.addEventListener('wheel', ev => { ev.preventDefault(); if (follow) { V.zoom(ev.deltaY > 0 ? 1.08 : 1 / 1.08); dirty = true; return; }
+  if (view === 'free') { walk((ev.deltaY > 0 ? -1 : 1) * (ev.shiftKey ? 1.5 : 0.5), 0, 0); return; }
+  cam.dist = clamp(cam.dist * (ev.deltaY > 0 ? 1.12 : 1 / 1.12), 0.5, 250); dirty = true; }, { passive: false });
+function zoom(k) {   // the zoom buttons: robot view zooms the 360 view, free narrows the field of view, orbit moves closer
+  if (follow) V.zoom(k); else if (view === 'free') cam.fov = clamp(cam.fov * k, 25, 100); else cam.dist = clamp(cam.dist * k, 0.5, 250);
+  dirty = true;
+}
 cv.addEventListener('mousemove', ev => {
   if (drag || (C.hover && C.busy && C.busy())) return;
   cv.style.cursor = pickNote(ev.clientX, ev.clientY) || pickPath(ev.clientX, ev.clientY) >= 0 ? 'pointer' : '';
 });
 
+// what the 360 view looked like when we left the cloud: if it is still the same when the cloud opens again, the cloud
+// comes back as it was (free position, a measurement, top view); otherwise it opens in robot view at the 360's moment
+let left = null;
+const look360 = () => [st.frame, Math.round(V.viewMapHeading() * 10), Math.round(st.pitch * 10), Math.round(st.fov)].join();
 function show(v) {
-  on = v === undefined ? !on : v;
-  for (const e of [cv, ov, bar]) e.classList.toggle('hidden', !on);
+  v = v === undefined ? !on : !!v; if (v === on) return;
+  on = v;
+  for (const e of [cv, ov]) e.classList.toggle('hidden', !on);
+  bar.classList.add('hidden');   // the cloud's tools are on the rail now (layout.js)
   toggleBtn.classList.toggle('on', on); toggleBtn.textContent = on ? '360 view' : 'Point cloud';
   document.body.classList.toggle('cloud-on', on);
-  if (on) { load(); if (!shown) { overview(); shown = true; } setFollow(true); dirty = true; }   // always opens in robot view
-  else V.draw();
+  if (on) {
+    load(); if (!shown) { overview(); shown = true; }
+    if (left && left.look === look360() && left.view !== 'robot') { Object.assign(cam, left.cam); view = left.view; follow = false; bFollow.classList.remove('on'); }
+    else setView('robot');
+    dirty = true; paintState();
+  } else {
+    if (view !== 'robot') focus360();
+    left = { view, cam: { ...cam }, look: look360() };
+    V.draw();
+  }
   if (C.onToggle) C.onToggle(on);
 }
+// leaving the cloud from a free or orbit view: the 360 view goes to the moment the robot passed closest to what the
+// cloud showed (the point looked at), and looks at it
+function focus360() {
+  matrices();
+  const t = view === 'free' ? [eye[0] - Math.cos(cam.yaw * D2R) * Math.cos(cam.pitch * D2R) * 2, eye[1] - Math.sin(cam.yaw * D2R) * Math.cos(cam.pitch * D2R) * 2, eye[2] - Math.sin(cam.pitch * D2R) * 2] : [cam.tx, cam.ty, cam.tz];
+  const from = view === 'free' ? eye : t;
+  let best = st.frame, bd = Infinity;
+  for (let i = 0; i < N; i += 2) { const p = camPos(i), d = Math.hypot(p[0] - from[0], p[1] - from[1]) + Math.abs(i - st.frame) / FPS * 0.02; if (d < bd) { bd = d; best = i; } }
+  pv.pause(); V.seekFrame(best);
+  const p = camPos(best), dx = t[0] - p[0], dy = t[1] - p[1], dz = t[2] - p[2];
+  if (Math.hypot(dx, dy) > 0.05) V.lookAz(Math.atan2(dy, dx) / D2R);
+  st.pitch = clamp(-Math.atan2(dz, Math.hypot(dx, dy)) / D2R, -85, 85);   // 360 pitch: + looks down (as in the robot view)
+  st.dirty = true; V.updateHud();
+}
 let shown = false;
-function setCut(v) { cut = v; bCeil.textContent = CUTS[v]; dirty = true; }
-const nextCut = () => setCut(cut === 'ceiling' ? 'all' : cut === 'all' ? 'slice' : 'ceiling');
+function setCut(v) { cut = v; bCeil.textContent = CUTS[v]; dirty = true; if (C.onChange) C.onChange(); }
+const nextCut = () => setCut(CUT_ORDER[(CUT_ORDER.indexOf(cut) + 1) % CUT_ORDER.length]);
 const setCeiling = v => setCut(v ? 'all' : 'ceiling');
 toggleBtn.onclick = () => show();
 bCeil.onclick = nextCut;
@@ -314,20 +388,40 @@ hooks.keydown = ev => {
     if (k === 'k' || k === 'K') { nextCut(); return true; }
     if (k === 'g' || k === 'G') { goRobot(); return true; }
     if (k === 'v' || k === 'V') { setFollow(true); return true; }
+    if (k === 'f' || k === 'F') { setView('free'); return true; }
+    if (view === 'free') {
+      const sp = ev.shiftKey ? 1.2 : 0.4;
+      if (k === 'ArrowUp' || k === 'ArrowDown') { ev.preventDefault(); walk(k === 'ArrowUp' ? sp : -sp, 0, 0); return true; }
+      if (k === 'ArrowLeft' || k === 'ArrowRight') { ev.preventDefault(); walk(0, k === 'ArrowRight' ? sp : -sp, 0); return true; }
+      if (k === 'q' || k === 'Q' || k === 'e' || k === 'E') { walk(0, 0, (k === 'e' || k === 'E' ? 1 : -1) * sp / 2); return true; }
+    }
     if (k === 't' || k === 'T') { overview(89.5); return true; }
-    if ((k === '+' || k === '=' || k === '-' || k === '_') && follow) { V.zoom(k === '+' || k === '=' ? 1 / 1.15 : 1.15); dirty = true; return true; }
-    if (k === '+' || k === '=' || k === '-' || k === '_') { cam.dist = clamp(cam.dist * (k === '+' || k === '=' ? 1 / 1.15 : 1.15), 0.5, 250); dirty = true; return true; }
+    if (k === '+' || k === '=' || k === '-' || k === '_') { zoom(k === '+' || k === '=' ? 1 / 1.15 : 1.15); return true; }
   }
   return prevKey ? prevKey(ev) : false;
 };
 // the robot marker follows the 360 view (frame and view direction)
 const prevMap = hooks.afterMap;
-hooks.afterMap = ctx => { if (prevMap) prevMap(ctx); if (on) dirty = true; };
+hooks.afterMap = ctx => {
+  if (prevMap) prevMap(ctx); if (!on) return; dirty = true;
+  if (view !== 'free') return;
+  const x = V.msx(cam.tx), y = V.msy(cam.ty), a = -(cam.yaw + 180) * D2R, h = cam.fov * D2R * 0.6;   // screen y is down
+  ctx.save(); ctx.fillStyle = 'rgba(255,210,79,.28)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, 34, a - h, a + h); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 7); ctx.fillStyle = '#ffd24f'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#1d1200'; ctx.stroke(); ctx.restore();
+};
+// free view: a click on the floor plan stands there (other clicks on the plan work as before)
+const prevMapClick = hooks.mapClick;
+hooks.mapClick = ev => {
+  if (on && view === 'free') { const r = V.mapCv.getBoundingClientRect(), w = V.mapToWorld(ev.clientX - r.left, ev.clientY - r.top); standAt(w.x, w.y); return true; }
+  return prevMapClick ? prevMapClick(ev) : false;
+};
 
 const C = window.__cloud = {
   show, get on() { return on; }, load, pick, project: p => project(p), redraw() { dirty = true; },
   flyTo(p, dist) { setFollow(false); cam.tx = p[0]; cam.ty = p[1]; cam.tz = p[2]; if (dist) cam.dist = dist; dirty = true; },
   get cam() { return cam; }, overview, get points() { return P; }, setCeiling, setCut, get cut() { return cut; }, goRobot, canvas: cv, info: INFO, setFollow, get follow() { return follow; },
+  get view() { return view; }, setView, standAt, walk, zoom, nextCut, get cutLabel() { return CUTS[cut]; }, cuts: CUTS, get eye() { return eye; }, las: aLas, hints: HINTS,
+  onChange: null,   // layout.js repaints the rail on view / layer changes
   // set by measure.js: extraLines() -> [{a, b, color}], afterDraw(ctx, project), click(ev) / keydown(ev) -> handled?, hover(ev), busy()
   extraLines: null, afterDraw: null, click: null, keydown: null, hover: null, busy: null, onToggle: null,
 };
