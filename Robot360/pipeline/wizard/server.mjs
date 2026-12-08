@@ -613,7 +613,7 @@ const actions = {
       .sort((a, b) => Date.parse(b.mtime) - Date.parse(a.mtime)).slice(0, n);
     return { ok: true, dir: DOWNLOADS, list };
   },
-  // ---- processing and viewing (on the PC that has the files and ffmpeg: the gaming PC) ----
+  // ---- processing and viewing (on the PC that has the files and ffmpeg: the processing laptop) ----
   async processStart({ session, redo }) {
     const dir = sessionDir(session);
     if (proc.proc) throw new Error(`Already processing ${proc.session}.`);

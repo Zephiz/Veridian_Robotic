@@ -94,7 +94,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const ROUTE = ['l3', 'l2route', 'l3b'];
 
 // ---------- steps ----------
-// where: laptop | controller | x5 | robot | other | gaming ; kind adds the buttons ; only = presets the step applies to.
+// where: laptop | controller | x5 | robot | other | gaming (the processing laptop) ; kind adds the buttons ; only = presets the step applies to.
 // Files are found and copied by the wizard itself (step "Collect the files"): nothing to rename or move by hand.
 const STEPS = [
   { id: 'start', where: 'laptop', title: 'Which run?', kind: 'start',
@@ -144,11 +144,11 @@ const STEPS = [
       'Export with Studio\'s <b>default name and folder</b>: the wizard finds the export by its name and puts it in <code>export\\</code>.',
     checks: ['Do NOT trim the start (trimming the end is fine)', 'FlowState ON · Direction Lock on or off · Tilt Recovery / Jitter restoration OFF', 'Export: 360 Video, 8K 7680 x 3840, frame rate "match source", H.265'],
     expect: '<b>Check export</b> shows hevc, 7680x3840, 30000/1001 fps and a sensible 360 picture.' },
-  { id: 'process', where: 'gaming', title: 'Process (gaming PC)', kind: 'process',
-    what: 'On the gaming PC: update the code, wait for Drive to have the session, open this wizard there (<code>Robot360\\Capture Wizard.cmd</code>), pick the session and press <b>Process</b> (15-25 min; it can run unattended).',
+  { id: 'process', where: 'gaming', title: 'Process the run', kind: 'process',
+    what: 'On the processing laptop (any laptop or PC with the code, ffmpeg and Google Drive): update the code, wait for Drive to have the session, open this wizard there (<code>Robot360\\Capture Wizard.cmd</code>), pick the session and press <b>Process</b> (15-25 min; it can run unattended).',
     checks: ['git pull done', 'Drive shows the session fully downloaded (x5 and export are large)'],
     expect: 'A verdict: <b>ok</b> (green), <b>warn</b> (yellow: read the yellow rows) or <b>fail</b> (red: redo what it names).',
-    cmds: [{ label: 'Gaming PC, PowerShell', cmd: () => 'cd $HOME\\Desktop\\Veridian_Robotic; git pull' }] },
+    cmds: [{ label: 'Processing laptop, PowerShell', cmd: () => 'cd $HOME\\Desktop\\Veridian_Robotic; git pull' }] },
   { id: 'viewer', where: 'gaming', title: 'Open the 360 viewer', kind: 'viewer',
     what: 'Opens the run in the browser. A black window starts with it: keep it open while viewing. <b>Open site</b> shows every run of the site together.',
     expect: 'The walkthrough with floor plan, stops, front and rear cameras, point cloud and measuring. To share: the session\'s <code>viewer\\</code> folder (the other person double-clicks <code>Open 360 Viewer.cmd</code>).' },
@@ -274,7 +274,7 @@ function copyText(t, btn) {
 function outBox(id) { const o = S.outputs[id]; return o ? `<div class="verdict ${o.cls}">${esc(o.verdict)}</div><pre class="out">${esc(o.out)}</pre>` : ''; }
 async function busy(btn, label, fn) { const o = btn.textContent; btn.disabled = true; btn.textContent = label; try { await fn(); } catch (e) { alert(e.message); } finally { btn.disabled = false; btn.textContent = o; } }
 function setOut(id, verdict, cls, out) { S.outputs[id] = { verdict, cls, out }; save(); render(); }
-const where = { laptop: 'Laptop – this page', controller: 'Controller', x5: 'X5 camera', robot: 'At the robot', other: 'Other laptop (8K)', gaming: 'Gaming PC' };
+const where = { laptop: 'Laptop – this page', controller: 'Controller', x5: 'X5 camera', robot: 'At the robot', other: 'Other laptop (8K)', gaming: 'Processing laptop' };
 
 function render() {
   renderNav(); header();
@@ -318,7 +318,8 @@ function body(s) {
         <div class="row"><button class="b" onclick="redoWalk(this)">Route paused – carry on</button></div>${(S.interruptions || []).length ? `<div class="note">Paused at: ${esc(S.interruptions.join(', '))}</div>` : ''}
         <div style="margin-top:8px">Start over: stops everything, then deletes or sets aside only what this start recorded (you see the list first). Delete also deletes this attempt's X5 clip (only that clip); set aside leaves it on the card. Then bring the robot back to the door and start again here.</div>
         <div class="row"><button class="b stop" onclick="discardRun(this, true)">Stop all and delete what was recorded</button><button class="b" onclick="discardRun(this, false)">Stop all and set it aside</button></div>${outBox('discard')}
-        ${partsHtml('')}`;
+        ${partsHtml('')}
+        <div class="row"><button class="b" onclick="clearResults()" title="Only empties the result boxes on this page. Nothing on the robot, the X5 or in the session is touched.">Clear the results on this page</button></div>`;
     case 'live': return `<div class="warnbox"><b>Had to stop the robot?</b> Two ways on:
         <div class="label">Short stop: carry on</div><div>Keep the X5${P().onboard ? ' and the on-board recording' : ''} running. This notes the time; then restart the route. The viewer will show the detour.</div>
         <div class="row"><button class="b stop" onclick="redoWalk(this)">Route interrupted – restart</button></div>
@@ -453,10 +454,13 @@ async function doX5(b, op) {
     setOut(box, r.ok ? (r.out || '').split('\n')[0] : r.error, r.ok ? 'ok' : 'bad', r.out || r.error);
   });
 }
+// the result boxes each step shows (cleared by Clear ticks from here on, and by Clear the results on this page)
+const BOXES = { run: ['ready', 'x5ready', 'run', 'bag', 'cams', 'x5start', 'discard'], ready: ['ready', 'x5ready'], record: ['run', 'bag', 'cams', 'x5start', 'discard'], stop: ['runstop', 'bagstop', 'camsstop', 'x5stop'], stitch: ['export'] };
+function clearResults() { const id = (cur() || {}).id; for (const k of BOXES[id] || [id]) delete S.outputs[k]; save(); render(); }
 function clearFromHere() {
   const list = steps(), later = list.slice(S.step).map(s => s.id);
   if (!confirm(`Untick step ${S.step + 1} and every later step (for a retake)? Files are not touched.`)) return;
-  const boxes = { run: ['ready', 'x5ready', 'run', 'bag', 'cams', 'x5start', 'discard'], ready: ['ready', 'x5ready'], record: ['run', 'bag', 'cams', 'x5start', 'discard'], stop: ['runstop', 'bagstop', 'camsstop', 'x5stop'], stitch: ['export'] };
+  const boxes = BOXES;
   for (const id of later) { delete S.checks[id]; for (const k of boxes[id] || [id]) delete S.outputs[k]; }
   if (later.includes('walk') || later.includes('run')) S.interruptions = [];
   save(); render();
