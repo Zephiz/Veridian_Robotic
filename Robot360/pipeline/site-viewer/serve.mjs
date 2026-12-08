@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import { SESSIONS, SITES } from '../lib/paths.mjs';
 import { buildSite, listSites, loadIssues, readTour, stillSource, notesForRun, applyNotesFromRun, observe, closeIssue, reopenIssue,
-  issueSummary, issueInRun, renderReport, writeJsonAtomic, nearestFrame, camAt, SAME_SPOT_M } from '../lib/site.mjs';
+  issueSummary, issueInRun, renderReport, writeJsonAtomic, nearestFrame, camAt, applyCameraHeight, SAME_SPOT_M } from '../lib/site.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), TEMPLATE = join(HERE, '..', 'viewer-template');
 const arg = n => { const i = process.argv.indexOf(n), v = i > 0 ? process.argv[i + 1] : undefined; return v && !v.startsWith('--') ? v : undefined; };
@@ -187,6 +187,18 @@ async function runRoute(req, res, url, id, rest) {
     if (req.method === 'PUT') {
       const data = await bodyJson(req); if (!data || !Array.isArray(data.items)) return json(res, 400, { error: 'expected {items: [...]}' });
       writeJsonAtomic(F, data, { backup: true }); return json(res, 200, { ok: true, count: data.items.length });
+    }
+  }
+  if (rest === 'api/camera') {   // camera height set by hand in the run's viewer (Display menu): viewer/data/camera.json
+    const F = join(r.viewer, 'data', 'camera.json');
+    if (req.method === 'GET') return existsSync(F) ? sendFile(req, res, F, 'application/json') : json(res, 200, {});
+    if (req.method === 'PUT') {
+      const data = await bodyJson(req), h = data && data.height_m;
+      if (h !== null && !(Number.isFinite(h) && h >= 0.2 && h <= 3)) return json(res, 400, { error: 'height_m: metres (0.2 - 3) or null' });
+      if (h === null) { try { unlinkSync(F); } catch { } }
+      else writeJsonAtomic(F, { version: 1, height_m: h, fitted_m: Number.isFinite(data.fitted_m) ? data.fitted_m : null, set: new Date().toISOString() });
+      if (r.T) applyCameraHeight(r.T, r.viewer);
+      return json(res, 200, { ok: true, height_m: h });
     }
   }
   if (rest === 'api/rooms') {   // named rooms are per floor, shared by every run on it (site.json)

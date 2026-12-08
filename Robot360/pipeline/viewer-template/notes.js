@@ -10,8 +10,9 @@ if (!V || !V.hooks) return;
 const { T, FPS, D2R, fx, fy, fh, ffwd, fmt, clampF, hooks, st, pv, cv, mapCv, tl } = V;
 const MP = T.map;
 const CAM = T.camera || { cz: 0.615, dfwd: 0.1, dleft: -0.04, dyaw: -0.4, floorZ: -0.58, ceilZ: 2.15 };
-// camera height: fixed on the robot (camera.cz); a run carried by hand can give it per frame (T.camZ, cm)
-const camZ = i => (T.camZ ? T.camZ[clampF(i)] / 100 : CAM.cz);
+// camera height: fixed on the robot (camera.cz); a run carried by hand can give it per frame (T.camZ, cm);
+// V.camDz is the change set by hand in the Display menu (tools.js, "Camera height"), 0 = the pipeline's fit
+const camZ = i => (T.camZ ? T.camZ[clampF(i)] / 100 : CAM.cz) + (V.camDz || 0);
 const $ = id => document.getElementById(id);
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
