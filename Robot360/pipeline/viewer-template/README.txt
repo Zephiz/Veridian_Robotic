@@ -2,7 +2,7 @@ VIEWER TEMPLATE
 ===============
 
 These files become each session's viewer\ when "Process Session" runs (index.html, notes.js, notes.css,
-cloudview.js, measure.js, measure.css, tools.js, tools.css, veridian-logo.js, veridian-mark.svg, rooms.js, bim.js, bim.css, layout.js, layout.css, serve.mjs, Open 360 Viewer.cmd are copied;
+cloudview.js, measure.js, measure.css, tools.js, tools.css, veridian-logo.js, veridian-mark.svg, rooms.js, bim.js, bim.css, layout.js, layout.css, mobile.js, mobile.css, serve.mjs, Open 360 Viewer.cmd are copied;
 data\ and media\ are written for that run).
 
   notes.js       notes pinned to the building (data\annotations.json)
@@ -42,6 +42,11 @@ data\ and media\ are written for that run).
                  to the previous/next run on this floor in the site viewer), zoom and measure strip on the right,
                  one slim timeline bar (play, time, timeline, speed, mute, ▾). ▾ or Tab hides everything but the
                  timeline; the bar fades while playing. The info panel is off by default (the Display menu turns it on).
+  mobile.js/css  phones (shorter side under 520 px): upright, the icon rail is a row along the bottom with the play
+                 bar above it and the run box top left; on its side, a slim rail on the left. Pinch zooms (the
+                 zoom buttons go), menus and lists open as sheets, the robot camera starts hidden, notch and home bar
+                 kept clear. Turning the phone keeps the zoom. A portrait screen opens with 90 deg up and down.
+                 Point cloud on touch: pinch zooms, two fingers move. Desktop and tablet layouts are unchanged.
   Help (? or H) lists every key; tools.js, bim.js and the site viewer's run-panel.js add their own rows to it.
 
 Tablets on site (same Wi-Fi as the PC running the viewer):  node serve.mjs --lan   (or robot360 view --site <s> --lan)

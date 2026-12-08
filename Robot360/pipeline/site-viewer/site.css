@@ -116,3 +116,40 @@ table.iss img { width: 72px; height: 40px; object-fit: cover; border-radius: 4px
 .rp-name { padding: 6px 10px 8px; } .rp-name .why { font-size: 11px; color: var(--dim); margin-top: 3px; }
 .rp-name.need input { outline: 2px solid var(--bad); }
 #rpMsg { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); background: #000d; border: 1px solid var(--line); padding: 7px 14px; border-radius: 8px; z-index: 6; display: none; max-width: 520px; text-align: center; }
+
+/* ---- phones and tablets (site page, compare page) ---- */
+@media (pointer: coarse) {
+  .sv-btn, .sv-page button, .sv-page select { min-height: 36px; touch-action: manipulation; }
+  .sv-btn.small, .sv-page button.small, .pane-lbl button { min-height: 32px; }
+}
+@media (max-width: 900px) {
+  .sp-top { padding: 10px 12px; gap: 6px 10px; flex-wrap: wrap; }
+  .sp-top h1 { font-size: 16px; }
+  .sp-main { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 12px 10px 30px; }
+  .sp-card { overflow-x: auto; }
+}
+@media (max-width: 560px) {
+  .sp-top #built { order: 5; flex-basis: 100%; font-size: 11.5px; }
+  .sp-card { padding: 10px; }
+  .sp-card h2 { flex-wrap: wrap; }
+  #visitHint { font-size: 11.5px; font-weight: 400; }
+  .run { grid-template-columns: 58px minmax(0, 1fr); gap: 6px 10px; }
+  .run .acts { grid-column: 1 / -1; justify-content: flex-start; }
+  .stops { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  table.iss img { width: 56px; height: 32px; }
+  .cp-top { padding: 6px 8px; gap: 6px; }
+  .cp-top .ttl { font-size: 12px; }
+  .cp-top .grow { display: none; }
+  .pane-lbl .s { display: none; }
+  #help { width: calc(100vw - 16px) !important; max-height: calc(100dvh - 16px); overflow-y: auto; }
+}
+.pane-lbl { overflow: hidden; }
+.pane-lbl .t { white-space: nowrap; }
+.pane-lbl .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@media (max-height: 500px) {   /* phone on its side: a slimmer top bar and strip, more picture */
+  .cp-top { padding: 4px 8px; }
+  .sheet { min-height: 0; padding: 4px 8px; }
+  .sheet .th { width: 112px; }
+  .sheet .th img { height: 44px; }
+  .pane-lbl { bottom: 6px; }
+}

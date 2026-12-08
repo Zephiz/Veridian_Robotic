@@ -61,7 +61,7 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
     test\viewer-browser.mjs  the viewer's tools, desktop and tablet (35 checks)
     test\measure-check.cjs   point cloud view and measuring against the cloud
     test\camera-height-browser.mjs  camera height in the Display menu: default, set, saved, reload, Fitted (13 checks)
-    test\viewer-shot.mjs     read-only evidence screenshots of ANY viewer, a real session too (8 checks)
+    test\viewer-shot.mjs     read-only evidence screenshots of ANY viewer, a real session too (8 checks; --phone adds 2)
     test\measure-drag-check.mjs  dragging a measurement on the floor plan and in the 360 view, any session (37 checks)
     test\site-synthetic.mjs  makes a synthetic site from run 003 (labelled SYNTHETIC); test\site-browser.mjs checks it (25)
     test\compare-synthetic.mjs  renders a room as three SYNTHETIC runs (no fixtures needed); test\compare-browser.mjs
