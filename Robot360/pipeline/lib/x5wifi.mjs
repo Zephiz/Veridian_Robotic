@@ -1,4 +1,4 @@
-// Run X5 OSC commands from this laptop: hop the laptop Wi-Fi to the X5, run fn(osc), hop back. See docs/X5_OSC.md.
+// Run X5 OSC commands from this laptop: hop the laptop Wi-Fi to the X5, run fn(osc), hop back. See docs/HARDWARE.md (X5 over Wi-Fi).
 //   import { withX5 } from './x5wifi.mjs';
 //   const { out, log } = await withX5(osc => osc.state());
 // Only one hop runs at a time on this laptop, across every process: a lock file in %TEMP% guards it, so the wizard

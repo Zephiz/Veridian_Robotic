@@ -1,6 +1,6 @@
 // Stitch an X5 original (.insv from the card, or the VID_..._00_NNN.mp4 of a Wi-Fi start) into an equirectangular
 // 360 .mp4 with the Insta360 MediaSDK's ready-made command-line stitcher, bin\MediaSDKTest.exe (8 Dec: same sync,
-// start frame and camera fit as Studio's export, docs/SDK_STITCHING.md). The SDK is licensed: it is never in git and
+// start frame and camera fit as Studio's export, docs/design/SDK_STITCHING.md). The SDK is licensed: it is never in git and
 // never copied into Robot360_Data. Where it is found, first hit wins:
 //   1. INSTA360_MEDIASDK (its folder, or the .exe itself)
 //   2. the unzipped SDK in the shared Drive folder Sync_Workspace\Tools\Insta360_SDK (Hafiz, 8 Dec: every laptop gets

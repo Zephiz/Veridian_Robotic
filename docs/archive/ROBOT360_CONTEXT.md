@@ -1,4 +1,9 @@
 > Saved into the repo on 5 Dec 2026 from the earlier Claude session (2 to 5 Dec work). Later changes on 5 Dec
+
+> **Archived 8 Dec 2026.** This describes the workflow before the Capture Wizard (gaming PC processing, Studio export,
+> laptop pose logger, controller screen recording, sync turns). Kept for history; the current docs are
+> [README.md](../../README.md), [Robot360/README.txt](../../Robot360/README.txt), [STATUS.md](../STATUS.md),
+> [HOW_IT_WORKS.md](../HOW_IT_WORKS.md) and [HARDWARE.md](../HARDWARE.md). Links in this file may point at old places.
 > supersede a few details here: slow outputs are now built in `%TEMP%\robot360_part` (not `.part` beside the file),
 > and `tools/pcd-check/` was added. See `docs/2026-12-05_reorganisation.md` and `HANDOFF.md`.
 >

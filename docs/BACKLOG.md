@@ -1,41 +1,29 @@
-# Robot360 viewer backlog
+# Robot360 backlog
 
 Written 5 Dec 2026 from a feature comparison with OpenSpace and DroneDeploy Ground Robotics (Boston Dynamics
 Spot), using the OpenSpace PDFs, the DroneDeploy video in Drive `Reference\` and both vendors' help centres.
 Full analysis with the feature matrix: <https://claude.ai/artifact/Yar8ewuKFEnbmEYnXmZHj9> (private to the owner).
 
-Items already in [INSPECTION_VIEWER_PLAN.md](INSPECTION_VIEWER_PLAN.md) (site model, floors, split view, reveal,
+Items already in [INSPECTION_VIEWER_PLAN.md](design/INSPECTION_VIEWER_PLAN.md) (site model, floors, split view, reveal,
 issues across runs, run report, measuring) are not repeated here.
 
-## Quality-of-life shortlist (no new recordings needed)
+## Done (5-7 Dec)
 
-Status 5 Dec 2026: items 1 to 10 are built (viewer-template tools.js, rooms.js, notes.js; browser check
-`test/viewer-browser.mjs`), plus a two-row control bar that folds to the timeline and a seek preview on timeline
-hover. Left for later: floor chevrons (item 5), drawing an existing room's corners again (delete and redraw for now).
-Also built 5 Dec beyond this list: the robot's path drawn on the floor of the 360 view (W, PR 13), the OpenSpace-style
-layout with an icon rail, mini plan, run pill and slim timeline (PR 14), BIM compare (PR 15,
-[BIM_COMPARE_PLAN.md](BIM_COMPARE_PLAN.md)) and the stand-in Veridian logo (PR 16, `Robot360/brand/`).
+The quality-of-life shortlist (items 1-10: view links, plan zoom and hover pictures, snapshot and full 360 frame,
+brightness, double-click to go there, one-page PDF, note filters with assignee and due date, rooms, full screen and
+tablets, robot cover toggle) was built 5 Dec (PRs 11-12, `test/viewer-browser.mjs`), plus the path on the floor (PR 13),
+the icon-rail layout (PR 14), BIM compare (PR 15), the logo (PR 16) and draggable ruler ends on the plan (PR 20).
+Left from it: floor chevrons, and redrawing an existing room's corners (delete and redraw for now). The full table is in
+git history (this file before 8 Dec).
 
-Ranked; effort in the inspection plan's units. Monday set if time is short: 1 to 5 plus 9 (JKR will use tablets on site,
-the user confirmed 5 Dec).
-
-| # | Item | Seen in | Effort | Notes | Status |
-|---|---|---|---|---|---|
-| 1 | Copy link to the exact view (time, look direction, zoom; later run and floor) | OpenSpace share link, DroneDeploy URL per frame | 0.25 d | Extends `#note=N` | Done 5 Dec (PR 11-12): `#view=` link in the Share menu |
-| 2 | Floor plan: zoom and pan, enlarge, picture preview on path hover, snapshot preview on note-pin hover | DroneDeploy, OpenSpace (Aug 2026) | 1 d | Pipeline writes a 1 fps thumbnail strip from the 4K copy | Done 5 Dec (PR 11-12) |
-| 3 | Snapshot: JPG of the current view stamped with run, time, position, heading; full 8K 360 frame | OpenSpace "Download 360° image" | 0.5 d | | Done 5 Dec (PR 11-12): S, Share menu |
-| 4 | Brightness slider and auto setting for dark sites | neither | 0.25 d | Shader uniform | Done 5 Dec (PR 11-12): Display menu |
-| 5 | Double-click the floor to jump to the nearest frame; optional floor chevrons | DroneDeploy | 0.5 d | Uses the notes ray-cast | Done 5 Dec (PR 11-12), without the chevrons; the path drawn on the floor (W, PR 13) does part of their job |
-| 6 | One-page PDF of a view: picture, plan crop with cone, date, notes and measurements in view | DroneDeploy single media PDF, OpenSpace PDF report | 0.5 d | Share print style with the run report | Done 5 Dec (PR 11-12): Share menu |
-| 7 | Notes: filter by category, severity, area, author; sort; printable filtered report; typed "assigned to" and "due date" | OpenSpace field notes | 0.75 d | Build on the site `issues.json`. Assignee and due date go in as they are; adjust after JKR comment (user, 5 Dec) | Done 5 Dec (PR 11-12) |
-| 8 | Rooms (zones) drawn and named on the floor plan; notes get their room; filter by room | OpenSpace Zones | 0.75 d | Stored per floor in `site.json` | Done 5 Dec (PR 11-12); redrawing an existing room's corners is still delete and redraw |
-| 9 | Full screen, pinch zoom, tablet layout | both (mobile apps) | 0.5 d | In the Monday set: JKR use tablets on site | Done 5 Dec (PR 11-12); layout for tablets reworked in PR 14 |
-| 10 | Toggle that hides the robot at the bottom of the view under a small Veridian logo cap; robot visible by default | OpenSpace hides the walker | 0.25 d | Agreed as a toggle, off by default (user, 5 Dec) | Done 5 Dec (PR 11-12); cap drawn with the Veridian logo (PR 16) |
-
-## Backlog (after Monday)
+## After the demo
 
 Towards the north star
-- Scheduled missions on the robot (DroneDeploy runs a daily 06:00 mission from a schedule screen).
+- Scheduled missions on the robot (DroneDeploy runs a daily 06:00 mission from a schedule screen): a capture agent on
+  the GOS that runs a saved route of task points, holds at each stop, returns to the dock, and hands the session over
+  when a network is there.
+- Routes without coding: drive once and save the stops, or click stops on the floor plan.
+- Map library in the wizard: every map kept as a dated copy, load a saved map for route runs (plan: PR 19).
 - Robot-side auto-stop: a script on the robot stops the path and camera recording when the route ends or the robot
   is back at its start, because the laptop often isn't reconnected when the robot returns. The X5 is stopped on
   reconnect. Backlog (Hafiz, 8 Dec): for now everything keeps starting and stopping together from the laptop, so it
@@ -43,6 +31,14 @@ Towards the north star
 - Automatic hand-over and processing after each run.
 - Notification with the run report link when processing finishes.
 - Live remote view: robot cameras (RTSP, read-only) and live position on the plan, to check an issue remotely.
+- Robot lights (1101/2) for dark sites, constant within a run; a capture-status colour (1101/14), with Hafiz's OK.
+- X5 on the robot instead of the laptop: a Bluetooth keeper on the robot with the X5 joined to the robot Wi-Fi
+  (needs a USB Wi-Fi dongle on the GOS: a robot config change). Options: [archive/X5_WIFI_OPTIONS.md](archive/X5_WIFI_OPTIONS.md).
+
+Inspection across runs ([design/INSPECTION_VIEWER_PLAN.md](design/INSPECTION_VIEWER_PLAN.md) section 6)
+- Change flags from stop scans (lidar at each stop, compared run to run).
+- Re-mapping with alignment: align a new map to the site's first map and keep issues and stops in place.
+- Full-detail tiles for measuring.
 
 Review and issues
 - Comments and history on each note.
@@ -52,6 +48,8 @@ Review and issues
 - People blur on stills and video.
 
 Measuring and as-built
+- Accuracy check: tape or laser-meter distances against the cloud (Hafiz believes about 1.5 cm; the lidar is rated
+  about ±1 cm per point; map-level accuracy not measured yet).
 - ~~Measurements to CSV.~~ Done (CSV button in the measurements panel, PR 5).
 - Area, slope and height profile.
 - Drawing or BIM overlay and as-built deviation (plan 4.7). BIM overlay, element info, design measuring and 2-3 point
@@ -60,6 +58,7 @@ Measuring and as-built
 - Planned vs actual progress by area.
 
 Sharing and access
+- JKR-facing outputs without our tools: a static viewer, an index page per site with runs by date (plan 4.8), then hosted.
 - Public read-only link and simple roles (plan 4.8).
 - Offline package for a client laptop.
 - Search across runs and notes.

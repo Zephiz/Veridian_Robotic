@@ -1,7 +1,12 @@
 # Capture runbook: Monday 7 Dec (office) and Tuesday 8 Dec (repeat)
 
+> **Archived 8 Dec 2026.** This describes the workflow before the Capture Wizard (gaming PC processing, Studio export,
+> laptop pose logger, controller screen recording, sync turns). Kept for history; the current docs are
+> [README.md](../../README.md), [Robot360/README.txt](../../Robot360/README.txt), [STATUS.md](../STATUS.md),
+> [HOW_IT_WORKS.md](../HOW_IT_WORKS.md) and [HARDWARE.md](../HARDWARE.md). Links in this file may point at old places.
+
 One page to print or keep on the phone. It pulls together [POSE_LOGGER.md](POSE_LOGGER.md),
-[INSPECTION_VIEWER_PLAN.md](INSPECTION_VIEWER_PLAN.md) (sections 5 and 7) and `Robot360/CHECKLIST.txt`; those stay
+[INSPECTION_VIEWER_PLAN.md](../design/INSPECTION_VIEWER_PLAN.md) (sections 5 and 7) and `Robot360/CHECKLIST.txt`; those stay
 the reference if anything here is unclear.
 
 **What these two days give the demo:** two real level-3 runs of the same route (compare at stops, issues across

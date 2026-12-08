@@ -1,5 +1,7 @@
 # SDK stitching (phase C): results, 8 Dec 2026
 
+> Design record: the test that made the SDK the stitcher. How `process` finds and runs it now: [HOW_IT_WORKS.md](../HOW_IT_WORKS.md#stitching).
+
 Can the Insta360 MediaSDK replace Studio for stitching? **Yes, on the evidence below.** Tested on the laptop
 (`laptop-ndv2kjcb`, GTX 1660 Ti Max-Q 6 GB, driver 565.90), where Studio crashes on 8K exports. The SDK ran without
 trouble at 8K.

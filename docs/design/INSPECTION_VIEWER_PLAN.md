@@ -1,12 +1,10 @@
 # Robot360 as an inspection tool: design plan
 
-Written 5 Dec 2026, updated the same day for floor levels, the user's capture order (Monday and Tuesday) and
-the user's priorities: point-cloud measuring first, then SDK stitching (wanted, to stop depending on Insta360 Studio, but
-the first thing to slip). Status: **agreed direction**; I1 (site model with floors), I2 (compare at stops), I3 (issues across runs) and I5 (run
-report) built 5 Dec on run 003 plus synthetic runs, waiting for the real level-3 repeat runs (see
-`Robot360/pipeline/site-viewer/README.txt`). I4 measuring landed separately (PR 5). Status per item: the table in section 5. Still open before the demo: B3
-stop stills as files (`stops.json`), phase C (SDK stitching) and B5 `WORKFLOW.md`. Fits into the phase plan in
-[NEXT_SESSION_BRIEF.md](NEXT_SESSION_BRIEF.md) (phases A to D) and the 17 Dec JKR demo.
+Written 5 Dec 2026 (design record). **Status 8 Dec:** I1 (site model with floors), I2 (compare at stops), I3 (issues
+across runs), I4 (measuring) and I5 (run report) are built and in use with the 7-8 Dec office route runs; I6 (change
+flags) is not started. The capture and processing steps this plan assumed (laptop pose logger, tape distances, gaming
+PC, Studio) have since been replaced by the Capture Wizard: see [STATUS.md](../STATUS.md). The "after the demo" list
+(section 6) is carried in [BACKLOG.md](../BACKLOG.md).
 
 **The idea in one line:** every scheduled autonomous run of the same route becomes a dated capture of one site, and
 the viewer opens the *site*, not a single run: pick a date, stand at the same spot, compare, and follow issues until
@@ -280,7 +278,7 @@ lands this weekend and the user records the office captures early in the week.
 | I4 Measure in the 360 view, with precision label | nothing new | 0.5 day | **Yes** | Built (PR 5) |
 | I4b Measure in the cloud view | B4 (cloud view) | 0.5 day | **Yes** | Built (PR 5) |
 | I5 Run report | I1, I3 | 0.5 day | **Yes** | Built (PR 8) |
-| Accuracy check against tape (5 distances) | tape measurements at the first capture | 1 hour | **Yes** | Monday 7 Dec ([MONDAY_RUNBOOK.md](MONDAY_RUNBOOK.md) section 5) |
+| Accuracy check against tape (5 distances) | tape measurements at the first capture | 1 hour | **Yes** | Monday 7 Dec ([MONDAY_RUNBOOK.md](../archive/MONDAY_RUNBOOK.md) section 5) |
 | Lidar topic check (read-only) | first capture, robot on | 15 min | **Yes** | Monday 7 Dec (runbook section 2) |
 | I6 Stop scans + change flags | lidar check passes, user OK to record on the robot | 2 to 3 days | Stretch only | Not started |
 | Same spot anywhere on the path (not only stops) | I1 | 0.5 day | Stretch | Built (PR 8): switching runs keeps the spot (within 0.5 m) and the world view direction |

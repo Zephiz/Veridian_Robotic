@@ -1,5 +1,5 @@
 // Site viewer: every run of a site, by floor and start time, compared at its stops, with issues that persist
-// across runs and a printable report per run (docs/INSPECTION_VIEWER_PLAN.md).
+// across runs and a printable report per run (docs/design/INSPECTION_VIEWER_PLAN.md).
 //   robot360 view --site <site> [--port N] [--open] [--no-build] [--lan (tablets on this network can open it too)]
 // Serves on http://127.0.0.1:8370 (or the next free port):
 //   /                       site page (site.html)            /compare.html  split view / reveal at a stop

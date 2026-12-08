@@ -1,5 +1,5 @@
 // Front and rear robot cameras recorded ON the robot (nos), so a walk out of Wi-Fi range loses nothing.
-// Tested 7 Dec 2026; notes in docs/ROBOT_CAMS.md. Approved by Hafiz 7 Dec: record on board, copy to the session,
+// Tested 7 Dec 2026; notes in docs/HARDWARE.md (robot cameras). Approved by Hafiz 7 Dec: record on board, copy to the session,
 // delete the robot copy once the copy is verified (size + md5 + full decode).
 //
 //   import * as cams from './frontcam.mjs';

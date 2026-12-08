@@ -1,5 +1,10 @@
 # Robot360: reorganisation of 5 Dec 2026
 
+> **Archived 8 Dec 2026.** This describes the workflow before the Capture Wizard (gaming PC processing, Studio export,
+> laptop pose logger, controller screen recording, sync turns). Kept for history; the current docs are
+> [README.md](../../README.md), [Robot360/README.txt](../../Robot360/README.txt), [STATUS.md](../STATUS.md),
+> [HOW_IT_WORKS.md](../HOW_IT_WORKS.md) and [HARDWARE.md](../HARDWARE.md). Links in this file may point at old places.
+
 Context for anyone (or any Claude session) that worked on Robot360 before 5 Dec 2026. The project was reorganised
 so it can move between two PCs: the laptop (`laptop-ndv2kjcb`, Windows user `User`) and the gaming PC
 (`desktop-33f2m8k`, user `hafee`). The pipeline itself is unchanged apart from the fixes listed below.

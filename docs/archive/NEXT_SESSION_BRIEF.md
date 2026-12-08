@@ -1,5 +1,10 @@
 # Robot360: brief for the next work session
 
+> **Archived 8 Dec 2026.** This describes the workflow before the Capture Wizard (gaming PC processing, Studio export,
+> laptop pose logger, controller screen recording, sync turns). Kept for history; the current docs are
+> [README.md](../../README.md), [Robot360/README.txt](../../Robot360/README.txt), [STATUS.md](../STATUS.md),
+> [HOW_IT_WORKS.md](../HOW_IT_WORKS.md) and [HARDWARE.md](../HARDWARE.md). Links in this file may point at old places.
+
 Rewritten 5 Dec 2026. The user is Hafiz (Veridian Robotics, Malaysia, UTC+8).
 
 **Deadline: JKR live demo on 17 Dec 2026.**
@@ -31,13 +36,13 @@ its checks on the run 003 fixtures, a stand-in robot or synthetic runs, and wait
 | B4. Point cloud: LAS export, cloud view in the viewer | **Done** (`viewer\data\cloud_full.las`, `robot360 las`; P in the viewer) |
 | B5. `robot360` command | **Done**: `log`, `new`, `process`, `view`, `las`, `site`, `bim` (`log --check` is the check; no `export`) |
 | B5. `docs/WORKFLOW.md` (demo script), `CHECKLIST.txt` rewrite | Not done. `CHECKLIST.txt` has a route-run section; the capture days are in [MONDAY_RUNBOOK.md](MONDAY_RUNBOOK.md) |
-| C. SDK stitching | Viable (8 Dec): `MediaSDKTest.exe` matches Studio through the pipeline; results in [SDK_STITCHING.md](SDK_STITCHING.md); not yet wired into `process` |
-| Inspection layer I1-I5 | **Built** (site viewer, compare at stops, issues across runs, run reports, measuring); [INSPECTION_VIEWER_PLAN.md](INSPECTION_VIEWER_PLAN.md) section 5 |
+| C. SDK stitching | Viable (8 Dec): `MediaSDKTest.exe` matches Studio through the pipeline; results in [SDK_STITCHING.md](../design/SDK_STITCHING.md); not yet wired into `process` |
+| Inspection layer I1-I5 | **Built** (site viewer, compare at stops, issues across runs, run reports, measuring); [INSPECTION_VIEWER_PLAN.md](../design/INSPECTION_VIEWER_PLAN.md) section 5 |
 | D. Rehearse | Not started |
 
-Also built 5 Dec, outside the phases: the viewer quick wins and layout ([BACKLOG.md](BACKLOG.md) items 1-10), the
+Also built 5 Dec, outside the phases: the viewer quick wins and layout ([BACKLOG.md](../BACKLOG.md) items 1-10), the
 robot's path drawn on the floor of the 360 view, a stand-in Veridian logo (`Robot360/brand/`), BIM compare
-([BIM_COMPARE_PLAN.md](BIM_COMPARE_PLAN.md)), the pipeline on Linux and macOS with `npm test`, and the viewer tried on
+([BIM_COMPARE_PLAN.md](../design/BIM_COMPARE_PLAN.md)), the pipeline on Linux and macOS with `npm test`, and the viewer tried on
 a public 360 dataset (`tools/public-datasets/`).
 
 ---
@@ -185,7 +190,7 @@ Venue: test and rehearse in **Veridian's office** (JKR's venue comes later).
 
 Repeat runs as dated inspections of one site: timeline and Split view at stops, issues that persist until closed,
 run reports, measuring, and later lidar change flags. Plan, with what fits before 17 Dec:
-[INSPECTION_VIEWER_PLAN.md](INSPECTION_VIEWER_PLAN.md). Agreed 5 Dec: point-cloud measuring first, then SDK stitching (C), which slips first if time runs short. I1-I5 and
+[INSPECTION_VIEWER_PLAN.md](../design/INSPECTION_VIEWER_PLAN.md). Agreed 5 Dec: point-cloud measuring first, then SDK stitching (C), which slips first if time runs short. I1-I5 and
 measuring were built 5 Dec; see section 0.
 
 ### D. Rehearse (before 17 Dec)

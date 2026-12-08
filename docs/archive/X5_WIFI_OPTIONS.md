@@ -1,5 +1,8 @@
 # X5 Wi-Fi turning itself off: options (research, 8 Dec 2026)
 
+> **Archived 8 Dec 2026.** Research only. Option 1 (Bluetooth from the laptop) was chosen and built; how the X5 is
+> controlled now is in [HARDWARE.md](../HARDWARE.md).
+
 Research only: nothing here was tried on the X5 or the robot yet. Sources are listed at the end.
 
 **Tried 8 Dec (option 1, capture laptop, X5 firmware A3_1.14.21):** works. `lib/x5ble.py` finds `X5 6K4PBQ` over
@@ -12,7 +15,7 @@ Start/stop over Bluetooth not tried yet (no recording was started in this test).
 
 ## The problem
 
-The wizard (`Robot360/pipeline/wizard`, `lib/x5wifi.mjs`, `lib/x5osc.mjs`, [X5_OSC.md](X5_OSC.md)) reaches the X5
+The wizard (`Robot360/pipeline/wizard`, `lib/x5wifi.mjs`, `lib/x5osc.mjs`, [X5_OSC.md](../HARDWARE.md)) reaches the X5
 only through the camera's own hotspot: the laptop leaves the robot Wi-Fi, joins `X5 6K4PBQ.OSC`, sends an OSC
 command and hops back. On firmware A3_1.14.21 the hotspot switches itself off about 2 minutes after the last
 client leaves, and the "Always On" Wi-Fi choice is no longer in the menu. So **Check X5** works, but by the time

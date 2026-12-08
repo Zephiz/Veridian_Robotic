@@ -3,7 +3,7 @@ SITE VIEWER (repeat inspections)
 
 Every run of the same route becomes a dated capture of one site. The site viewer opens the site, not one run:
 pick a run by its start time, stand at the same stop, compare, and follow issues until a person closes them.
-Plan and reasons: docs/INSPECTION_VIEWER_PLAN.md.
+Plan and reasons: docs/design/INSPECTION_VIEWER_PLAN.md.
 
 1. Say where a run belongs, in its session.json (or when making it: robot360 new "l3 route" --site office --floor L3 --route l3-loop):
      "site": "office", "floor": "L3", "route": "l3-loop"
@@ -24,7 +24,7 @@ What you get
                   visible for THIS run, or close / reopen it. Your name is typed, never filled in.
   Compare         split view (two runs side by side, turning together; the lock in the middle unlocks them) or
                   Reveal (one view, drag the white bar to wipe between runs). The strip at the bottom shows the
-                  stop in every run. Uses the 8K export when it is there, else a frame of the 4K video.
+                  stop in every run. Uses the full-size export when it is there, else a frame of the 4K playback video.
   Report          one printable page per run (Print / save as PDF): stops reached, new / still open / closed
                   issues with pictures and links, measurements. Also written to sites\<site>\reports\<run>.html
                   (its links work while the site viewer runs on port 8370).
@@ -37,13 +37,13 @@ Where things are kept (Robot360_Data\sites\<site>\)
   Measurements stay with their run (viewer\data\measurements.json).
   Rooms drawn on the plan are kept per floor in site.json, so every run on that floor shows them.
 
-Stops: where the robot held still for 2 s or more. With the pose logger, the task-point numbers it logs (1007/1)
+Stops: where the robot held still for 2 s or more. With an older laptop pose log, the task-point numbers it logged (1007/1)
 name the stops; otherwise stops are matched across runs by position (within 0.5 m).
 
 BIM compare (design model per floor): robot360 bim import <model.ifc> --site office --floor L3
   writes sites\<site>\bim\<floor>\ (model.json, model.bin). In any run on that floor: BIM (J), then Align... once:
   click 2-3 matching corners on the model and the robot map; align.json and the design measurements are kept there.
-  Needs "npm install" once in the Veridian_Robotic folder (web-ifc). Plan and tests: docs/BIM_COMPARE_PLAN.md.
+  Needs "npm install" once in the Veridian_Robotic folder (web-ifc). Plan and tests: docs/design/BIM_COMPARE_PLAN.md.
 
 Test without new recordings (synthetic runs made from run 003, clearly labelled):
   node test/site-synthetic.mjs <Robot360_Data\fixtures\run003> <scratch folder> --cloud <run003 viewer\data\cloud.bin> --notes <annotations.json>
