@@ -217,7 +217,6 @@ function folderStatus(dir) {
     row('rearcam\\ rear camera', rear.length > 0, rear.join(', ') || (meta2.cams ? 'missing: copied from the robot' : 'not recorded'), !!meta2.cams),
     row('export\\ stitched .mp4', !!exportFile, exportFile ? basename(exportFile) : 'missing: stitch on the 8K laptop'),
     row('extras\\ notes.txt', files('extras').includes('notes.txt'), files('extras').join(', ') || 'none', false),
-    row('extras\\ tape_measurements.txt', files('extras').includes('tape_measurements.txt'), '', false),
     row('session.json site/floor/route', !!(meta.site && meta.floor && meta.route), [meta.site, meta.floor, meta.route].filter(Boolean).join(' / ') || 'missing', false),
   ];
   const has = { map: rows[0].ok, bag: bags.length > 0, insv: rows[2].ok, front: rows[4].ok, rear: rear.length > 0, export: !!exportFile };

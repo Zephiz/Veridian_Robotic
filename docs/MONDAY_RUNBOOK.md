@@ -92,7 +92,6 @@ These only read. They decide whether per-stop lidar scans (change flags) are pos
 - [ ] Set the route with **task points (stops)** where the robot holds still. Stops are what runs are compared at,
       so put them at places worth comparing: doors, the plant room, a corridor junction, and the spots where you'll
       stage Tuesday's changes (section 7).
-- [ ] Put a stop where at least one of your tape distances (section 5) is in clear view.
 - [ ] **Save the route.** Tuesday repeats exactly this route. Route name for our files: `l3-loop`.
 
 ## 4. Monday run 1: level-3 route run (X5 + pose logger)
@@ -132,6 +131,8 @@ QA check "Timing is unambiguous" says so if a route is too straight. The level-2
 - [ ] Note in `extras\notes.txt`: start time, stops the robot missed or skipped, anything odd.
 
 ## 5. Monday: tape measurements (about 30 minutes)
+
+**Dropped on 8 Dec: tape measurements are no longer part of a run.** Kept below only as a record.
 
 About five distances, used to check measuring in the 360 view and the point cloud, and in the demo.
 

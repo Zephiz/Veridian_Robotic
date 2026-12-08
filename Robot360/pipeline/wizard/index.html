@@ -115,7 +115,7 @@ const STEPS = [
   { id: 'run', where: 'laptop', title: 'Record the run', kind: 'run', only: ROUTE,
     what: () => 'Robot on and standing at the start of the route (the office door), laptop on the robot Wi-Fi (CA9B_NO…). Everything for the run is on this step: check, start, run the route, stop, and start over if something goes wrong.' +
       (S.preset !== 'l3b' ? ` The route (<code>${esc(P().route)}</code>) is set on the controller with stops where the robot holds still.` : ''),
-    checks: () => [...(S.preset === 'l3b' ? ['Same saved route as last time is loaded on the controller'] : ['Route set with stops and saved on the controller', 'One stop sees a tape-measure distance']),
+    checks: () => [...(S.preset === 'l3b' ? ['Same saved route as last time is loaded on the controller'] : ['Route set with stops and saved on the controller']),
       'Robot check PASS and X5 check OK', 'All four parts started (path, front, rear, X5), X5 red light on', 'Route finished, robot back at the door', 'All four parts stopped, X5 red light off'],
     expect: () => `Check: <b>PASS</b>, localised, map <b>${esc(P().map)}</b>. Stop: <b>STOPPED</b>, with <code>/ODOM</code> about 10 per second of the run.` },
   { id: 'mapstart', where: 'robot', title: 'Start recording and mapping', only: ['l2map'],
@@ -357,7 +357,7 @@ function body(s) {
         <div class="row"><button class="b" onclick="COL=null;drawCollect();collectPass()">Look again now</button><button class="b" onclick="openF('folder')">Open session folder</button></div>
         <div class="label">Notes for this run (optional)</div>
         <div class="grid2"><span>Stops missed / skipped</span><input type="text" id="nMissed"><span>Anything odd</span><textarea id="nOdd"></textarea></div>
-        <div class="row"><button class="b" onclick="doNotes(this)">Save notes</button>${S.preset === 'l3' ? '<button class="b" onclick="openF(\'tape\')">Tape measurements…</button>' : ''}</div>${outBox('notes')}`;
+        <div class="row"><button class="b" onclick="doNotes(this)">Save notes</button></div>${outBox('notes')}`;
     case 'stitch': return `${noSess}<div class="row"><button class="b primary" onclick="doExport(this)">Check export</button></div><div id="jobBox"></div>
         ${outBox('export')}${EXPORT_FRAME ? `<img class="frame" src="data:image/jpeg;base64,${EXPORT_FRAME}" alt="frame at 10 s">` : ''}`;
     case 'process': {
