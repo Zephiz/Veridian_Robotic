@@ -17,7 +17,7 @@ Update this page when something lands; the dated detail goes in [HANDOFF.md](../
 | Stitching | Insta360 MediaSDK from the shared Drive copy, 4K at 30 Mbps by default, decode-checked. Studio is a fallback only. |
 | Processing | Any laptop with Drive, ffmpeg and this code. Per-run gyro offset (8 Dec): the floor path follows turns. |
 | 360 viewer | Floor plan, front / rear camera, notes, measuring (360 and point cloud), LAS export, view links, PDF, rooms, tablets, the path on the floor, BIM compare (prototype, waiting on a JKR model). |
-| Site viewer | Runs of a route by start time and floor, compare at stops (split, reveal, contact sheet), issues across runs, run reports. |
+| Site viewer | Runs of a route by start time and floor, compare (split or reveal: each side picks a date and plays, Linked keeps both at the same place and direction; contact sheet of a stop), issues across runs, run reports. |
 | Tests | `npm test` on the run 003 fixtures (a mapping run) and the route 2 fixtures (8 Dec route run: on-board recording, robot cameras, SDK 4K, gyro offset); browser checks for viewer, site, BIM, measuring. |
 
 ## Left before 17 Dec
@@ -42,7 +42,7 @@ LiDAR map and data outputs; Q&A.
 - **On the day:**
   - The robot walks the route live, stopping at each inspection point, while the wizard records.
   - Play back the rehearsal run: 360 view, floor plan, stops, cameras, notes; then the site viewer with an earlier
-    run: compare at a stop, an issue across runs, a run report.
+    run: compare at a stop, then play both runs side by side, an issue across runs, a run report.
   - Point cloud: the cloud view with measuring, and `cloud_full.las` in CloudCompare.
   - Processing takes about 15-25 minutes, so don't process live. Recorded videos are the fallback.
 

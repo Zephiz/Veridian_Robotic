@@ -22,9 +22,14 @@ What you get
                   per run on this floor. Choosing one opens that run at the same spot, looking the same way in the
                   building (PageUp / PageDown, or ‹ › on the run pill at the bottom left). "Inspection" (I): mark each open issue still there / gone / not
                   visible for THIS run, or close / reopen it. Your name is typed, never filled in.
-  Compare         split view (two runs side by side, turning together; the lock in the middle unlocks them) or
-                  Reveal (one view, drag the white bar to wipe between runs). The strip at the bottom shows the
-                  stop in every run. Uses the full-size export when it is there, else a frame of the 4K playback video.
+  Compare         two runs side by side (stacked on an upright phone or tablet), or Reveal (one view, drag the white
+                  bar to wipe between runs). Each side picks its own date and has its own timeline (the dots are the
+                  stops) and play button. Linked (the button in the middle, L): the other side follows to the same
+                  place on the floor, so both runs play the route together even when one robot drove slower or
+                  waited, and both look the same way in the building, turning with the robot. Unlinked: each side
+                  plays and turns on its own. The strip at the bottom shows the chosen stop in every run. Paused at a
+                  stop a side shows the full-size export when it is there, else a frame of the 4K playback video;
+                  playing, it shows the playback video. Keys: Space play, arrows 2 s, [ ] stop, S / V / L / R.
   Report          one printable page per run (Print / save as PDF): stops reached, new / still open / closed
                   issues with pictures and links, measurements. Also written to sites\<site>\reports\<run>.html
                   (its links work while the site viewer runs on port 8370).
@@ -49,3 +54,6 @@ Test without new recordings (synthetic runs made from run 003, clearly labelled)
   node test/site-synthetic.mjs <Robot360_Data\fixtures\run003> <scratch folder> --cloud <run003 viewer\data\cloud.bin> --notes <annotations.json>
   set ROBOT360_DATA=<scratch folder>  then  node robot360.mjs view --site hallway-test
   node test/site-browser.mjs --shots <folder>      (25 checks; changes that scratch site's issues)
+Compare playback without any fixtures (a rendered room, three SYNTHETIC runs on 1 / 4 / 8 Dec, ~1 min to make):
+  node test/compare-synthetic.mjs <scratch folder>     then   set ROBOT360_DATA=<scratch folder>
+  node robot360.mjs view --site compare-test           then   node test/compare-browser.mjs --shots <folder>   (22 checks)

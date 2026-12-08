@@ -2,11 +2,11 @@
 // across runs and a printable report per run (docs/design/INSPECTION_VIEWER_PLAN.md).
 //   robot360 view --site <site> [--port N] [--open] [--no-build] [--lan (tablets on this network can open it too)]
 // Serves on http://127.0.0.1:8370 (or the next free port):
-//   /                       site page (site.html)            /compare.html  split view / reveal at a stop
+//   /                       site page (site.html)            /compare.html  two runs side by side (or reveal), both can play
 //   /run/<run>/             that run's 360 viewer (the viewer template, with the session's data and media; its notes
 //                           are the site's issues, see lib/site.mjs notesForRun / applyNotesFromRun)
 //   /report/<run>           printable run report             /thumb/<run>/<frame>.jpg  small still for contact sheets
-//   /api/site, /api/issues, /api/issues/<id>/observe|close|reopen, /api/stop-name, /api/floor-name, /api/build
+//   /api/site, /api/track?run=, /api/issues, /api/issues/<id>/observe|close|reopen, /api/stop-name, /api/floor-name, /api/build
 // Videos and stills are read from each run's own session folder: nothing large is copied.
 import http from 'node:http';
 import { createReadStream, statSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync, readFileSync, writeFileSync } from 'node:fs';
@@ -158,6 +158,12 @@ async function api(req, res, url) {
     if (b.route) { const Rt = F.routes.find(x => x.id === b.route); if (!Rt) return json(res, 404, { error: 'no such route' }); Rt.name = String(b.name || '').trim().slice(0, 60) || Rt.id; }
     else F.name = String(b.name || '').trim().slice(0, 60) || F.id;
     saveSite(); return json(res, 200, { ok: true });
+  }
+  // a run's path for the compare page's playback: per frame x cm, y cm, heading 0.1 deg, robot-forward longitude 0.1 deg
+  if (p === '/api/track' && M === 'GET') {
+    const r = runs.get(url.searchParams.get('run')); if (!r || !r.T) return json(res, 404, { error: 'unknown run' });
+    const T = r.T, cam = T.camera || {};
+    return json(res, 200, { run: r.R.id, fps: T.fps, frames: T.frames, rows: T.rows, dyaw: cam.dyaw || 0, video: T.video ? `run/${r.R.id}/${T.video}` : null });
   }
   // same spot in other runs: nearest frame within 0.5 m of a map position (or a stop's frame)
   if (p === '/api/spot' && M === 'GET') {
