@@ -1,4 +1,4 @@
-// Robot360 capture wizard - "Capture Wizard.cmd". A local page (this laptop only) that walks through a capture run in a
+// Robot360 capture wizard - "Capture Wizard.cmd". A local page (this computer only) that walks through a capture run in a
 // few steps, with buttons for the laptop-side jobs: robot check + active map, new session, the on-board recording on the
 // robot, collecting every file of the run into the session by itself (map, on-board recording, X5 card, ShareMe video,
 // stitched export: found by their times, nothing to rename or move by hand), processing and the viewer.
@@ -103,10 +103,10 @@ async function bleX5(op) {
   }
   return r;
 }
-// is Bluetooth control set up on this laptop (Python + bleak)? Checked once at start; step 1 shows the setup if not
+// is Bluetooth control set up on this computer (Python + bleak)? Checked once at start; step 1 shows the setup if not
 const BLE_SETUP = ble.available();
-if (!BLE_SETUP.ok) console.log(`\nX5 over Bluetooth is not set up on this laptop: ${BLE_SETUP.why}\n`);
-const bleNote = r => r.unavailable ? `(Bluetooth not set up on this laptop: ${r.error})` : `Bluetooth: ${r.error}. Trying the X5 Wi-Fi instead.`;
+if (!BLE_SETUP.ok) console.log(`\nX5 over Bluetooth is not set up on this computer: ${BLE_SETUP.why}\n`);
+const bleNote = r => r.unavailable ? `(Bluetooth not set up on this computer: ${r.error})` : `Bluetooth: ${r.error}. Trying the X5 Wi-Fi instead.`;
 async function withX5s(fn, opts = {}) {
   // the X5 hotspot switches itself off ~2 min after the last Bluetooth session: switch it on first and hold the link for
   // the whole hop (a download takes minutes), then let it go
@@ -142,7 +142,7 @@ function sessionDir(name) {
   if (!name || !SAFE_NAME.test(name)) throw new Error('Pick a session first.');
   const d = join(SESSIONS, name);
   if (!existsSync(d)) {
-    // the same session in another data folder this laptop can see (moved, or made with another data folder setting)
+    // the same session in another data folder this computer can see (moved, or made with another data folder setting)
     const other = [...DATA_CANDIDATES, dirname(DATA_ROOT), join(DATA_ROOT, 'Robot360_Data')].map(r => join(r, 'sessions', name)).find(p => p !== d && existsSync(p));
     if (other) throw new Error(`Session ${name} is not in this wizard's data folder (${SESSIONS}) but in ${dirname(other)}. Move that session folder into ${SESSIONS} (Google Drive keeps it in sync), then pick it again.`);
     throw new Error(`No such session: ${d}`);
@@ -188,9 +188,13 @@ async function probeVideo(f) {
   let j = {}; try { j = JSON.parse(p.out); } catch { }
   const dur = Number(j.format?.duration), v = (j.streams || []).find(s => s.codec_type === 'video') || {};
   const d = await run('ffmpeg', ['-v', 'error', '-sseof', '-3', '-i', f, '-map', '0:v:0', '-f', 'null', '-'], { timeoutMs: 120000 });
-  const bad = d.code !== 0 || d.out.trim().length > 0;
+  // robot-camera .mkv: frames that arrive in one burst share a timestamp, so the null muxer prints "non monotonically
+  // increasing dts" (and "Last message repeated"). Not damage: every frame decodes (8 Dec route 2, both cameras), the
+  // same lines lib/util.mjs decodeCheck and lib/frontcam.mjs ignore.
+  const errs = d.out.split(/\r?\n/).map(l => l.trim()).filter(l => l && !/non monotonically increasing dts|^Last message repeated/.test(l));
+  const bad = d.code !== 0 || errs.length > 0;
   const size = st.size >= 1e9 ? (st.size / 1e9).toFixed(1) + ' GB' : Math.round(st.size / 1e6) + ' MB';
-  return { ok: !bad, dur, detail: (bad ? 'the end does not decode (cut short or damaged): ' + d.out.trim().split('\n')[0].slice(0, 100) + ' · ' : '') + basename(f) + ' · ' + size + ' · ' + (Number.isFinite(dur) ? fmtDur(dur) : '? min') + (v.width ? ' · ' + v.width + 'x' + v.height : '') };
+  return { ok: !bad, dur, detail: (bad ? 'the end does not decode (cut short or damaged): ' + (errs[0] || `ffmpeg exit code ${d.code}`).slice(0, 100) + ' · ' : '') + basename(f) + ' · ' + size + ' · ' + (Number.isFinite(dur) ? fmtDur(dur) : '? min') + (v.width ? ' · ' + v.width + 'x' + v.height : '') };
 }
 const fmtDur = s => Math.floor(s / 60) + ' min ' + String(Math.round(s % 60)).padStart(2, '0') + ' s';
 async function checkFiles(dir) {
@@ -236,7 +240,7 @@ async function checkFiles(dir) {
 // Everything of today's runs, listed with sizes; deleted only after the operator confirms that exact list. Today's only:
 // session folders made today (Google Drive), the robot's path recordings named <today>_... and camera parts
 // <cam>_t<epoch today>_pNN.* (also in discarded/), and X5 clips with today's date in their name. Never maps, older runs,
-// the recorder script, code or settings. Day = this laptop's local date.
+// the recorder script, code or settings. Day = this computer's local date.
 const DAY = () => new Date().toLocaleDateString('en-CA');
 const ROBOT_PATH = /^\/home\/[A-Za-z0-9._-]+\/robot360_(bags|cams)(\/discarded)?\/[A-Za-z0-9._-]+$/;
 async function freshScan({ x5 = true } = {}) {
@@ -708,7 +712,7 @@ const actions = {
     copyFiles(files, dest, job);                       // runs in the background; the page polls status
     return { ok: true, job: jobView() };
   },
-  // Windows "Open file" dialog on this laptop, so a file anywhere (phone, controller, Downloads) can be picked by clicking.
+  // Windows "Open file" dialog on this computer, so a file anywhere (phone, controller, Downloads) can be picked by clicking.
   async pickFile({ kind }) {
     const filter = { insv: '360 originals (VID_*.insv)|VID_*.insv|All files|*.*', mp4: 'Video (*.mp4)|*.mp4|All files|*.*' }[kind] || 'All files|*.*';
     const start = kind === 'mp4' ? DOWNLOADS : '';
@@ -728,7 +732,7 @@ const actions = {
       .sort((a, b) => Date.parse(b.mtime) - Date.parse(a.mtime)).slice(0, n);
     return { ok: true, dir: DOWNLOADS, list };
   },
-  // ---- processing and viewing (on the PC that has the files and ffmpeg: the processing laptop) ----
+  // ---- processing and viewing (on the PC that has the files and ffmpeg: the processing computer) ----
   async processStart({ session, redo, force, only }) {     // only: 'stitch' = the Stitch step's button
     const dir = sessionDir(session);
     if (proc.proc) throw new Error(`Already processing ${proc.session}.`);
@@ -835,17 +839,17 @@ const actions = {
     if (gone) out.push(gone + ' ticked item(s) were no longer there or no longer today\'s: left alone.');
     return { ok: !out.some(l => /NOT deleted/.test(l)), out: out.join('\n'), day: scan.day };
   },
-  // the data folder for this laptop (used from the next time the wizard is opened)
+  // the data folder for this computer (used from the next time the wizard is opened)
   async setDataRoot({ path }) {
     const p0 = String(path || '').trim().replace(/^"|"$/g, '');
-    if (!p0 || !isAbsolute(p0) || !existsSync(p0) || !statSync(p0).isDirectory()) return { ok: false, error: `Not a folder on this laptop: ${p0 || '(empty)'}` };
+    if (!p0 || !isAbsolute(p0) || !existsSync(p0) || !statSync(p0).isDirectory()) return { ok: false, error: `Not a folder on this computer: ${p0 || '(empty)'}` };
     const p = dataFolderOf(p0);      // Sync_Workspace picked: its Robot360_Data is meant
     writeFileSync(DATA_CONF, JSON.stringify({ dataRoot: p }, null, 2));
-    return { ok: true, out: `Saved for this laptop: ${p}${existsSync(join(p, 'sessions')) ? '' : '\n(It has no sessions folder yet: the first session makes one.)'}\n\nClose the black wizard window and open Capture Wizard.cmd again to use it.` };
+    return { ok: true, out: `Saved for this computer: ${p}${existsSync(join(p, 'sessions')) ? '' : '\n(It has no sessions folder yet: the first session makes one.)'}\n\nClose the black wizard window and open Capture Wizard.cmd again to use it.` };
   },
   async checkFolders({ session }) { return folderStatus(sessionDir(session)); },
   async checkFiles({ session }) { return checkFiles(sessionDir(session)); },
-  // before Process: what this laptop has (ffmpeg, space, the SDK, up-to-date code) and whether Drive has the whole session
+  // before Process: what this computer has (ffmpeg, space, the SDK, up-to-date code) and whether Drive has the whole session
   async preflight({ session }) {
     const dir = sessionDir(session), f = folderStatus(dir), row = (name, ok, detail, need = true) => ({ name, ok, detail, need });
     const tool = async t => { const r = await run(t, ['-version'], { timeoutMs: 20000 }); return r.code === 0 ? r.out.split('\n')[0].slice(0, 60) : null; };
@@ -857,11 +861,11 @@ const actions = {
     const missing = f.rows.filter(r => r.need && !r.ok && !/^export/.test(r.name)).map(r => r.name);
     const rows = [
       row('Session files (Google Drive)', !missing.length, missing.length ? `missing: ${missing.join(', ')}. If they are in Drive on the recording laptop, Drive is still bringing them here.` : `all here (${DATA_ROOT})`),
-      row('Stitched 360 video', !!f.exportFile || !!sdk, f.exportFile ? basename(f.exportFile) : sdk ? 'Process stitches it (4K) with the SDK on this laptop' : 'not yet, and no SDK on this laptop (see Try this under Stitch the 360 video)'),
+      row('Stitched 360 video', !!f.exportFile || !!sdk, f.exportFile ? basename(f.exportFile) : sdk ? 'Process stitches it (4K) with the SDK on this computer' : 'not yet, and no SDK on this computer (see Try this under Stitch the 360 video)'),
       row('ffmpeg and ffprobe', !!(ff && fp), ff && fp ? ff : 'not found: install ffmpeg (winget install Gyan.FFmpeg) and reopen the wizard'),
       row('Free space', free == null || free > 20e9, free == null ? 'unknown' : `${gb(free)} free${free > 20e9 ? '' : ': processing needs about 20 GB'}`),
       row('Code up to date', nBehind === 0, nBehind == null ? 'could not check (offline?)' : nBehind ? `${nBehind} update(s) waiting: run git pull and reopen the wizard` : 'yes', false),
-      row('Insta360 SDK (stitching)', !!sdk, sdk ? 'found on this laptop' : sdkErr || 'not found on this laptop: Google Drive Sync_Workspace\\Tools\\Insta360_SDK', false),
+      row('Insta360 SDK (stitching)', !!sdk, sdk ? 'found on this computer' : sdkErr || 'not found on this computer: Google Drive Sync_Workspace\\Tools\\Insta360_SDK', false),
     ];
     return { ok: rows.every(r => r.ok || !r.need), rows, host: os.hostname() };
   },

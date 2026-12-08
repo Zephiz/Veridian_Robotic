@@ -123,7 +123,7 @@ if (S.v !== 4) {
 }
 
 // ---------- steps ----------
-// where: laptop | controller | x5 | robot | other | gaming (the processing laptop) ; kind adds the buttons ; when = the runs the step applies to.
+// where: laptop | controller | x5 | robot | other | gaming (the processing computer) ; kind adds the buttons ; when = the runs the step applies to.
 // Files are found and copied by the wizard itself (step "Collect the files"): nothing to rename or move by hand.
 const STEPS = [
   { id: 'start', where: 'laptop', title: () => isMap() ? 'Which floor?' : 'Which run?', kind: 'start',
@@ -167,7 +167,7 @@ const STEPS = [
       'then lines up the front and rear camera videos, works out where the camera sits on the robot by matching the video to the lidar map, ' +
       'makes the stills and previews, packs the point cloud (and the LAS file), and builds the 360 viewer and the QA report in the session folder. ' +
       'It stitches the 360 video first if the Stitch step was skipped. Each stage and how the video lined up show below while it runs.<br><br>' +
-      'On the processing laptop (any laptop or PC with this code, ffmpeg and Google Drive): open this wizard (<code>Capture Wizard.cmd</code> in the Veridian_Robotic folder; <b>Update &amp; restart</b> at the top gets the latest code), pick the session, press <b>Check files</b> and <b>Check this laptop</b>, then <b>Process</b> (15-25 min; it can run unattended). When it is done, open the viewer from here.',
+      'On the processing computer (any laptop or PC with this code, ffmpeg and Google Drive): open this wizard (<code>Capture Wizard.cmd</code> in the Veridian_Robotic folder; <b>Update &amp; restart</b> at the top gets the latest code), pick the session, press <b>Check files</b> and <b>Check this computer</b>, then <b>Process</b> (15-25 min; it can run unattended). When it is done, open the viewer from here.',
     expect: 'A verdict: <b>ok</b> (green), <b>warn</b> (yellow: read the yellow rows) or <b>fail</b> (red: redo what it names). Then the walkthrough with floor plan, stops, cameras, point cloud and measuring. To share: <b>Viewer folder</b> (the other person double-clicks <code>Open 360 Viewer.cmd</code>).' },
 ];
 const val = v => typeof v === 'function' ? v() : v;
@@ -368,7 +368,7 @@ function outBox(id) {
 function clearOut(id) { delete S.outputs[id]; save(); render(); }
 async function busy(btn, label, fn) { const o = btn.textContent; btn.disabled = true; btn.textContent = label; btn.classList.add('spin'); try { await fn(); } catch (e) { alert(e.message + fixText(e.message, 'alert')); } finally { btn.disabled = false; btn.textContent = o; btn.classList.remove('spin'); } }
 function setOut(id, verdict, cls, out) { S.outputs[id] = { verdict, cls, out, at: Date.now() }; save(); render(); }
-const where = { laptop: 'Laptop – this page', controller: 'Controller', x5: 'X5 camera', robot: 'At the robot', other: 'Other laptop', gaming: 'Processing laptop' };
+const where = { laptop: 'Laptop – this page', controller: 'Controller', x5: 'X5 camera', robot: 'At the robot', other: 'Other computer', gaming: 'Processing computer' };
 
 function render() {
   renderNav(); header();
@@ -431,9 +431,9 @@ function body(s) {
       const Pr = ST.processing, mine = Pr && Pr.session === S.session && !Pr.only, run = Pr && Pr.running;
       return `<div class="label">Session</div><div id="sessList"></div>
           <div class="label">Session files</div><div class="row"><button class="b" onclick="doCheckFiles(this)">Check files</button></div>${filesHtml()}
-          <div class="label">This laptop</div><div class="row"><button class="b" onclick="preflightPass()">Check this laptop</button></div><div id="preBox">${!S.session ? '' : PRE && PRE.session === S.session && PRE.rows ? statusTable(PRE) : PRE && PRE.session === S.session ? '<div class="waiting spin">Checking this laptop… (ffmpeg, free space, Google Drive, code: about 10 s)</div>' : '<div class="note">Checks ffmpeg, free space, the stitcher, and that the code is up to date.</div>'}</div>
+          <div class="label">This computer</div><div class="row"><button class="b" onclick="preflightPass()">Check this computer</button></div><div id="preBox">${!S.session ? '' : PRE && PRE.session === S.session && PRE.rows ? statusTable(PRE) : PRE && PRE.session === S.session ? '<div class="waiting spin">Checking this computer… (ffmpeg, free space, Google Drive, code: about 10 s)</div>' : '<div class="note">Checks ffmpeg, free space, the stitcher, and that the code is up to date.</div>'}</div>
           <div class="row"><button class="b primary" onclick="doProcess(this,false)" ${run ? 'disabled' : ''}>Process</button>
-          <button class="b" onclick="doProcess(this,true)" ${run ? 'disabled' : ''}>Redo everything</button>
+          <button class="b" onclick="doProcess(this,true)" ${run ? 'disabled' : ''} title="Process ignores what it saved from earlier runs of this session: it stitches the 360 video again and redoes every stage (about 20-30 min). For a result that looks wrong or after an update that changes results. Notes and measurements are kept; the X5 and robot recordings are only read.">Process from scratch</button>
           ${mine && Pr.running ? '<button class="b stop" onclick="api(\'processStop\')">Stop</button>' : ''}</div>${S.folderHtml || ''}<div id="procBox"></div>
           <div class="label">Results</div><div class="row"><button class="b primary" onclick="openRes('viewer')">Open 360 viewer</button><button class="b" onclick="openRes('site')">Open site</button>
           <button class="b" onclick="openRes('viewerFolder')">Viewer folder (to share)</button><button class="b" onclick="openRes('report')">QA report</button></div>
@@ -458,27 +458,27 @@ function pickSession(n) {
   if (x && x.site) S.run = { ...(S.run || {}), site: x.site, floor: x.floor || '', ...(isMap() || /-mapping$/.test(x.route || '') ? {} : { route: x.route || '' }) };
   S.session = n; PRE = null; save(); render();
 }
-// Where the sessions go on this laptop. Not found or found more than once: a one-time setup (saved for this laptop).
+// Where the sessions go on this computer. Not found or found more than once: a one-time setup (saved for this computer).
 const needsSetup = () => ST.dataSource === 'none' || ST.dataSource === 'choose';
 function dataHtml() { return bleSetupHtml() + dataFolderHtml(); }
 // one-time setup for X5 over Bluetooth (Hafiz 8 Dec: every recording laptop has it); runs work without it, over the X5 Wi-Fi
 function bleSetupHtml() {
   if (!ST.ble || ST.ble.ok) return '';
-  return `<div class="warnbox"><b>One-time setup: X5 over Bluetooth.</b> Python with bleak is not on this laptop, so the X5 can only be reached over its Wi-Fi (slower, and the laptop leaves the robot Wi-Fi).
+  return `<div class="warnbox"><b>One-time setup: X5 over Bluetooth.</b> Python with bleak is not on this computer, so the X5 can only be reached over its Wi-Fi (slower, and the laptop leaves the robot Wi-Fi).
     <ol><li>Open PowerShell and run <code>winget install Python.Python.3.12</code></li><li>Open a new PowerShell and run <code>python -m pip install bleak</code></li>
     <li>Close this black window and open <code>Capture Wizard.cmd</code> again.</li></ol></div>`;
 }
 function dataFolderHtml() {
   if (!ST.dataRoot) return '';
   const C = ST.dataCandidates || [];
-  if (ST.dataSource === 'none') return `<div class="warnbox"><b>One-time setup: where are the sessions saved?</b> The Robot360_Data folder of Google Drive was not found on this laptop.
+  if (ST.dataSource === 'none') return `<div class="warnbox"><b>One-time setup: where are the sessions saved?</b> The Robot360_Data folder of Google Drive was not found on this computer.
     <ol><li>Install Google Drive for desktop and sign in.</li><li>In Google Drive on the web, open the shared <b>Sync_Workspace</b> folder and choose <b>Organise, Add shortcut</b> to My Drive.</li>
     <li>Wait until it shows in File Explorer, then close this black window and open <code>Capture Wizard.cmd</code> again: the wizard finds it by itself.</li></ol>
     Or paste its path: <a href="#" onclick="setDataRoot();return false">Set the folder</a></div>`;
-  if (ST.dataSource === 'choose') return `<div class="warnbox"><b>One-time setup:</b> more than one Robot360_Data folder is on this laptop. Pick the one to use here:
+  if (ST.dataSource === 'choose') return `<div class="warnbox"><b>One-time setup:</b> more than one Robot360_Data folder is on this computer. Pick the one to use here:
     ${C.map((c, i) => `<div class="row"><button class="b" onclick="useDataRoot(${i})">Use</button><code>${esc(c)}</code></div>`).join('')}
     <a href="#" onclick="setDataRoot();return false">Another folder</a></div>`;
-  return `<div class="note" style="margin-top:10px">Sessions are saved in <code>${esc(ST.dataRoot + '\\sessions' + (S.session ? '\\' + S.session : ''))}</code>${ST.dataSource === 'setting' ? ' (set on this laptop)' : ''}. <a href="#" onclick="setDataRoot();return false">Change</a></div>`;
+  return `<div class="note" style="margin-top:10px">Sessions are saved in <code>${esc(ST.dataRoot + '\\sessions' + (S.session ? '\\' + S.session : ''))}</code>${ST.dataSource === 'setting' ? ' (set on this computer)' : ''}. <a href="#" onclick="setDataRoot();return false">Change</a></div>`;
 }
 async function useDataRoot(i) { const r = await api('setDataRoot', { path: (ST.dataCandidates || [])[i] }); alert(r.ok ? r.out : r.error); }
 async function setDataRoot() {
@@ -505,12 +505,12 @@ async function doNotes(b) { if (!S.session) return alert('Pick the session first
   const r = await api('saveNotes', { session: S.session, fields: { 'Run': P().label, 'Map': S.mapName, 'Notes': nNotes.value } });
   setOut('notes', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad', r.file || r.error); }); }
 let EXPORT_FRAME = null;
-// Stitch step: the button runs process-session --only stitch on this laptop; progress and the result come from its log
+// Stitch step: the button runs process-session --only stitch on this computer; progress and the result come from its log
 async function doStitch(b, redo) {
   if (!S.session) return alert('Pick the session first.');
   await busy(b, 'Starting…', async () => {
     let r = await api('processStart', { session: S.session, only: 'stitch', redo: !!redo });
-    if (r.otherHost && confirm(r.error + '\n\nStitch on this laptop anyway?')) r = await api('processStart', { session: S.session, only: 'stitch', redo: !!redo, force: true });
+    if (r.otherHost && confirm(r.error + '\n\nStitch on this computer anyway?')) r = await api('processStart', { session: S.session, only: 'stitch', redo: !!redo, force: true });
     if (!r.ok && !r.otherHost) alert(r.error + fixText(r.error, 'alert'));
     await refresh(); render();
   });
@@ -518,12 +518,12 @@ async function doStitch(b, redo) {
 function stitchHtml(Pr) {
   if (!S.session) return '';
   const mine = Pr && Pr.session === S.session && Pr.only === 'stitch';
-  if (Pr && Pr.running && !mine) return `<div class="note">${Pr.only ? 'Stitching' : 'Processing'} ${esc(Pr.session)} is running on this laptop; stitch this one when it is done.</div>`;
+  if (Pr && Pr.running && !mine) return `<div class="note">${Pr.only ? 'Stitching' : 'Processing'} ${esc(Pr.session)} is running on this computer; stitch this one when it is done.</div>`;
   if (!mine) return '<div class="note">Not stitched in this window yet. If you skip this step, Process stitches it too.</div>';
   const t = `${Math.floor(Pr.secs / 60)} min ${String(Pr.secs % 60).padStart(2, '0')} s`, tail = Pr.tail || '', lines = tail.split('\n'), last = lines.at(-1) || '';
   if (Pr.running) {
     const m = /stitching (\d+)%/.exec(last), pct = m ? +m[1] : null;
-    const what = m ? `Stitching… ${pct}%` : /decodes…\s*$|stitched in [\d.]+ min/.test(last) ? 'Checking every frame of the stitched video decodes…' : /unzipping/.test(last) ? 'Unpacking the Insta360 SDK from Google Drive (first time on this laptop, 1-2 min)…' : 'Finding the X5 video and the stitcher…';
+    const what = m ? `Stitching… ${pct}%` : /decodes…\s*$|stitched in [\d.]+ min/.test(last) ? 'Checking every frame of the stitched video decodes…' : /unzipping/.test(last) ? 'Unpacking the Insta360 SDK from Google Drive (first time on this computer, 1-2 min)…' : 'Finding the X5 video and the stitcher…';
     return `<div class="waiting spin">${what} · ${t}</div>${pct != null ? `<div class="bar"><div style="width:${pct}%"></div></div>` : ''}`;
   }
   const ok = lines.find(l => l.startsWith('STITCHED: '));
@@ -543,9 +543,9 @@ async function doProcess(b, redo) {
   const path = f.rows.find(r => r.name.startsWith('robot\\ path'));
   if (!isMap() && path && !path.ok && !confirm('There is no on-board recording in this session, so the robot path would be wrong. Process anyway?')) return render();
   const miss = PRE && PRE.session === S.session && PRE.rows ? PRE.rows.filter(x => x.need && !x.ok && !/^Session files/.test(x.name)) : [];
-  if (miss.length && !confirm('This laptop is not ready:\n• ' + miss.map(x => `${x.name}: ${x.detail}`).join('\n• ') + '\n\nProcess anyway?')) return render();
+  if (miss.length && !confirm('This computer is not ready:\n• ' + miss.map(x => `${x.name}: ${x.detail}`).join('\n• ') + '\n\nProcess anyway?')) return render();
   let r = await api('processStart', { session: S.session, redo });
-  if (r.otherHost && confirm(r.error + '\n\nProcess on this laptop anyway?')) r = await api('processStart', { session: S.session, redo, force: true });
+  if (r.otherHost && confirm(r.error + '\n\nProcess on this computer anyway?')) r = await api('processStart', { session: S.session, redo, force: true });
   if (!r.ok && !r.otherHost) alert(r.error + fixText(r.error, 'alert')); await refresh(); render();
 }
 async function openRes(what) { if (!S.session) return alert('Pick the session first.'); const r = await api('openResult', { session: S.session, what }); if (!r.ok) alert(r.error + fixText(r.error, 'alert')); }
@@ -686,7 +686,7 @@ function clearResults() { const id = (cur() || {}).id; for (const k of BOXES[id]
 let PRE = null;
 async function preflightPass() {
   const sess = S.session; if (!sess) return alert('Pick the session first.'); PRE = { session: sess }; render();
-  try { const r = await api('preflight', { session: sess }); if (S.session === sess) PRE = { ...r, session: sess }; } catch (e) { PRE = { session: sess, rows: [{ name: 'This laptop', ok: false, need: false, detail: e.message }] }; }
+  try { const r = await api('preflight', { session: sess }); if (S.session === sess) PRE = { ...r, session: sess }; } catch (e) { PRE = { session: sess, rows: [{ name: 'This computer', ok: false, need: false, detail: e.message }] }; }
   if ((cur() || {}).kind === 'process') render();
 }
 // Redo the whole run: the operator chooses delete or keep (set aside on the robot) each time; asked twice for delete.
