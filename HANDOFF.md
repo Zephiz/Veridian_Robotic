@@ -233,3 +233,14 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   `site-synthetic.mjs --notes <run003 annotations.json>`: without it "imported issues listed" fails, also on main),
   measure checks pass, `compare-browser.mjs` 22/22, `viewer-shot.mjs --tablet --cloud --phone` 10/10, `test:quick` passes. Also fixed: the point
   cloud failed to start in the site viewer's run pages (cloudview.js used `P` before it was declared, from #40).
+- 2026-12-08 (cloud): Ruler overhaul: one ruler in the 360 view, the cloud and the floor plan. Measuring opens a bar at
+  the top (step, live distance, Free / Level / Vertical, Shift = the nearer of Level / Vertical, Snap to ends, Undo
+  point, Done; finger sized on tablets, beside the rail / above the timeline on phones). Click a measurement in any
+  view to select it; drag an end onto another surface in the 360 view and (new) the cloud, flat on the plan; the
+  middle up / down. Delete + Undo in the message, Ctrl+Z, compact labels that don't pile up, a dashed right angle for
+  sloping ones, Show: all / selected applies to the cloud too. Mode switch: a selected measurement on screen stays in
+  view both ways (the cloud orbits it; the 360 goes to its moment and looks at it), the reported "jumps to the robot".
+  Also fixed: measuring in a run without a lidar cloud threw errors (notes.js raycast). No fixtures in this thread
+  (PC off): new `test/measure-synthetic.mjs` renders a room with known sizes + its cloud; `measure-browser.mjs` 31/31
+  (12.000 / 6.000 / 0.900 / 2.594 m against 12 / 6 / 0.9 / 2.6), `measure-drag-check.mjs` 37/37, `viewer-shot.mjs`
+  8/8 and `compare-browser.mjs` 22/22 on synthetic data. `measure-check.cjs` (run 003) not run: run it on the PC.

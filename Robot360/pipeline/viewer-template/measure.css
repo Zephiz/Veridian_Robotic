@@ -62,3 +62,12 @@ body.cloud-on .ms-banner { top: 128px; }
 .ms-foot[open] { flex: 0 1 auto; overflow-y: auto; max-height: 45%; }
 .ms-foot-body { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
 .ms-foot a { color: var(--acc); }
+/* phones (mobile.js sets body.phone, phone-p / phone-l): the measuring bar below the run pill, or beside the rail */
+body.phone .ms-bar { padding: 5px 6px; gap: 4px; z-index: 9; }
+body.phone .ms-bar-msg { font-size: 12px; }
+body.phone .ms-bar-btns { gap: 4px; }
+body.phone .ms-bar-btns button { height: 34px; padding: 0 8px; font-size: 12px; }
+body.phone-p .ms-bar { top: auto; bottom: calc(var(--barH, 60px) + 4px); left: calc(6px + var(--safeL)); transform: none; width: calc(100vw - 76px - var(--safeL) - var(--safeR)); }   /* above the timeline, beside the ruler (the plan and the run fill the top) */
+body.phone-l .ms-bar { top: calc(6px + var(--safeT) + var(--topH, 0px)); left: calc(var(--railW, 52px) + 12px + var(--safeL)); transform: none;
+  max-width: calc(100vw - var(--railW, 52px) - var(--planW, 0px) - 36px - var(--safeL) - var(--safeR)); }
+body.phone .ms-toast { max-width: calc(100vw - 24px); }
