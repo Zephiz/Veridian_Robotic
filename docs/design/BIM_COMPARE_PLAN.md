@@ -43,8 +43,14 @@ a public sample IFC and a stand-in office model. No JKR model yet.
 
 ## Not done yet / next
 
-1. **A real JKR model** (Q1 in the thread: format and version). Check how they export (Revit -> IFC2x3 or IFC4 with
-   "Export base quantities", or Navisworks / .rvt only), one model per floor or the whole building, and size.
+1. **A real JKR model.** Working assumptions (Hafiz, 8 Dec), to revisit when JKR answer:
+   - Format: the most common one, IFC2x3 as Revit exports it; IFC4 (and IFC4x3) also read. The importer already
+     handles both: the public sample is IFC2x3 (Revit, mm), the office stand-in IFC4 (mm, georeferenced). Native
+     Revit (.rvt) or Navisworks (.nwd) files can't be read: JKR would export IFC from Revit (File > Export > IFC).
+   - One model per floor: `robot360 bim import <ifc> --site <site> --floor <floor>`, placed once per floor with
+     Align. If JKR send one model for the whole building, the same file can be imported per floor and the storey
+     picked in Align; at that size splitting per storey at import (item 3) becomes worth doing.
+   - Size not known yet.
 2. Try it on the real 360 video of an aligned floor (a processed office route run, e.g. 7 or 8 Dec, plus an office model).
 3. Big models: split per storey at import (`--storey`), drop small furniture, maybe a BVH for faster picking.
 4. Deviation check: colour model walls by their distance to the lidar cloud (as built vs design, automatically).
