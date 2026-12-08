@@ -148,3 +148,11 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 - 2026-12-08 11:00 Wizard: two tabs, Route capture and Map a floor. The Level 2 mapping run left the route run list and
   is the Map a floor tab (its existing steps). Each tab keeps its own run, step and session. No new robot map commands:
   the map library and Maps tab wait for the mapping plan (docs/MAPPING_WIZARD_PLAN.md on its branch).
+- 2026-12-08 11:15 Wizard review (Hafiz: trim, generalise, anticipate issues). Runs are typed or picked (site, floor, route;
+  staged changes is a tick), nothing office-specific built in; the map a floor used is remembered and a different one
+  flagged. Step 2: ticks beside their buttons, parts table (Start / Stop / Is it recording? for path, cameras, X5),
+  errors fold their details; removed Route paused, Clear ticks, Look again, the second QA button; notes are one box;
+  Process and viewer are one step. Guards: Start all asks first if the session is not today, the robot check is
+  missing / not passing / over 30 min old, or the X5 was not reached or is under 25%%; says so if the X5 alone did not
+  start. Processing laptop check (Drive files, ffmpeg, space, code, SDK); one laptop per session (processing.json);
+  Drive found on G: etc. too. Tested on the page with robot calls stubbed; nothing sent to the robot.

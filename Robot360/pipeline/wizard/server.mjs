@@ -12,11 +12,12 @@
 //   node pipeline/wizard/server.mjs [--port 8377] [--no-open]
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, appendFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, appendFileSync, statfsSync, unlinkSync } from 'node:fs';
 import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
-import { SESSIONS, DATA_ROOT } from '../lib/paths.mjs';
+import { SESSIONS, DATA_ROOT, SITES } from '../lib/paths.mjs';
+import { findStitcher } from '../lib/stitch.mjs';
 import net from 'node:net';
 import { withX5, wlanSsid, LOCK } from '../lib/x5wifi.mjs';
 import * as cams from '../lib/frontcam.mjs';
@@ -122,6 +123,8 @@ function sessionDir(name) {
   if (!existsSync(d)) throw new Error(`No such session: ${d}`);
   return d;
 }
+
+const siteNames = () => existsSync(SITES) ? readdirSync(SITES, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith('_')).map(d => d.name) : [];
 
 function listSessions() {
   if (!existsSync(SESSIONS)) return [];
@@ -381,7 +384,7 @@ async function afterHop(maxMs = 150000) { const t = Date.now(); while (existsSyn
 
 // ---------- actions ----------
 const actions = {
-  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() }, x5: { ...X5S, now: Date.now() } }; },
+  async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() }, x5: { ...X5S, now: Date.now() }, sites: siteNames() }; },
 
   // robot check: answers on its app port (position, battery, localisation), read-only
   async check() {
@@ -618,16 +621,20 @@ const actions = {
     return { ok: true, dir: DOWNLOADS, list };
   },
   // ---- processing and viewing (on the PC that has the files and ffmpeg: the processing laptop) ----
-  async processStart({ session, redo }) {
+  async processStart({ session, redo, force }) {
     const dir = sessionDir(session);
     if (proc.proc) throw new Error(`Already processing ${proc.session}.`);
+    const lk = readJson(join(dir, 'processing.json'));
+    if (!force && lk && lk.host !== os.hostname() && Date.now() - Date.parse(lk.started) < 3 * 3600e3)
+      return { ok: false, otherHost: lk.host, error: `${lk.host} started processing this session at ${new Date(lk.started).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. Two laptops on the same session would overwrite each other's results.` };
+    writeFileSync(join(dir, 'processing.json'), JSON.stringify({ host: os.hostname(), started: new Date().toISOString() }));
     await collect(dir, { robot: false, parts: ['export'] });      // an export Studio saved next to the .insv goes into export\
     const args = [join(PIPE, 'process-session.mjs'), dir, '--no-wait', ...(redo ? ['--redo', 'all'] : [])];
     const p = spawn(process.execPath, args, { windowsHide: true, cwd: PIPE });
     Object.assign(proc, { proc: p, session, text: '', started: Date.now(), exit: null, result: null });
     const add = d => { proc.text += d; if (proc.text.length > 400000) proc.text = proc.text.slice(-200000); };
     p.stdout.on('data', add); p.stderr.on('data', add);
-    p.on('close', code => { proc.exit = code; proc.proc = null; proc.result = lastResult(dir); });
+    p.on('close', code => { proc.exit = code; proc.proc = null; proc.result = lastResult(dir); try { unlinkSync(join(dir, 'processing.json')); } catch { } });
     return { ok: true };
   },
   async processStop() { if (proc.proc) proc.proc.kill(); return { ok: true }; },
@@ -655,12 +662,35 @@ const actions = {
         const [i, st] = [await osc.info(), await osc.state()];
         const sp = (await osc.getOptions(['remainingSpace', 'totalSpace']).catch(() => null))?.results?.options || {};   // in KB on the X5
         const free = Number.isFinite(sp.remainingSpace) ? `, ${gb(sp.remainingSpace * 1024)} free${Number.isFinite(sp.totalSpace) ? ` of ${gb(sp.totalSpace * 1024)}` : ''}` : '';
-        return `${i.model} firmware ${i.firmwareVersion} · battery ${Math.round((st.state?.batteryLevel ?? 0) * 100)}% · card ${st.state?._cardState}${free}`;
+        const cap = st.state?._captureStatus, hm = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        if (cap && /idle/i.test(cap)) X5S.recording = null;
+        const rec = cap ? (/idle/i.test(cap) ? 'X5 not recording' : `X5 recording (${cap})`) : X5S.recording ? `X5 started by the wizard at ${hm(X5S.recording)} (check its red light)` : 'X5 recording state not reported: look for its red light';
+        return `${rec} · battery ${Math.round((st.state?.batteryLevel ?? 0) * 100)}% · card ${st.state?._cardState}${free} · ${i.model} firmware ${i.firmwareVersion}`;
       });
       return { ok: true, ...r, out: `${r.out}\n${r.log.join('\n')}\n(${((Date.now() - t0) / 1000).toFixed(0)} s)` };
     } catch (e) { return { ok: false, error: e.message + (e.log ? '\n' + e.log.join('\n') : '') }; }
   },
   async checkFolders({ session }) { return folderStatus(sessionDir(session)); },
+  // before Process: what this laptop has (ffmpeg, space, the SDK, up-to-date code) and whether Drive has the whole session
+  async preflight({ session }) {
+    const dir = sessionDir(session), f = folderStatus(dir), row = (name, ok, detail, need = true) => ({ name, ok, detail, need });
+    const tool = async t => { const r = await run(t, ['-version'], { timeoutMs: 20000 }); return r.code === 0 ? r.out.split('\n')[0].slice(0, 60) : null; };
+    const [ff, fp] = await Promise.all([tool('ffmpeg'), tool('ffprobe')]);
+    let free = null; try { const s = statfsSync(dir); free = s.bavail * s.bsize; } catch { }
+    let sdk = null, sdkErr = ''; try { sdk = findStitcher(); } catch (e) { sdkErr = e.message; }
+    const fetch = await run('git', ['fetch', '-q'], { cwd: PIPE, timeoutMs: 30000 }), behind = await run('git', ['rev-list', '--count', 'HEAD..@{u}'], { cwd: PIPE, timeoutMs: 10000 });
+    const nBehind = fetch.code === 0 && behind.code === 0 ? Number(behind.out.trim()) : null;
+    const missing = f.rows.filter(r => r.need && !r.ok && !/^export/.test(r.name)).map(r => r.name);
+    const rows = [
+      row('Session files (Google Drive)', !missing.length, missing.length ? `missing: ${missing.join(', ')}. If they are in Drive on the recording laptop, Drive is still bringing them here.` : `all here (${DATA_ROOT})`),
+      row('Stitched 360 video', !!f.exportFile || !!sdk, f.exportFile ? basename(f.exportFile) : sdk ? 'Process stitches it (4K) with the SDK on this laptop' : 'not yet, and no SDK on this laptop: export it with Insta360 Studio (see Stitch the 360 video)'),
+      row('ffmpeg and ffprobe', !!(ff && fp), ff && fp ? ff : 'not found: install ffmpeg (winget install Gyan.FFmpeg) and reopen the wizard'),
+      row('Free space', free == null || free > 20e9, free == null ? 'unknown' : `${gb(free)} free${free > 20e9 ? '' : ': processing needs about 20 GB'}`),
+      row('Code up to date', nBehind === 0, nBehind == null ? 'could not check (offline?)' : nBehind ? `${nBehind} update(s) waiting: run git pull and reopen the wizard` : 'yes', false),
+      row('Insta360 SDK (stitching)', !!sdk, sdk ? 'found on this laptop' : sdkErr || 'not on this laptop: stitch with Insta360 Studio instead', false),
+    ];
+    return { ok: rows.every(r => r.ok || !r.need), rows, host: os.hostname() };
+  },
   async checkExport({ session }) {
     const dir = sessionDir(session), fs = folderStatus(dir), f = fs.exportFile;
     if (!f) return { ok: false, out: `No .mp4 in ${join(dir, 'export')} (or session.json inputs.export).` };
