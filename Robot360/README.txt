@@ -70,7 +70,7 @@ WITHOUT THE WIZARD (command line, in this folder)
   .\robot360 check                     does the robot answer? (read-only, laptop on the robot Wi-Fi)
   .\robot360 new "<name>" --site office --floor L3 --route l3-loop
   .\robot360 process [session] [--redo all|stitch,transcode,front,body,calib,cloud] [--stitch 4k|8k|studio]
-  .\robot360 view --session <name>     (--lan: tablets on the same Wi-Fi open the printed address)
+  .\robot360 view --session <name>     (others on the same Wi-Fi open the printed address; --local-only: this PC only)
   .\robot360 view --site <site>        .\robot360 site build <site>
   .\robot360 las <pcd|map|session>     every map point as LAS (CloudCompare)
   .\robot360 maps list                 the map library: every floor's maps, the one in use, alignments
@@ -91,5 +91,27 @@ IF THE QA REPORT SHOWS RED OR YELLOW (the wizard's "Try this" under each problem
   Robot body tracking       Something covered the bottom of the 360 picture (cable, hand, bag on the robot).
 
 SHARING
-  Copy the session's viewer\ folder; the other person double-clicks "Open 360 Viewer.cmd" (needs Node.js).
+  On the same Wi-Fi or network (nothing to switch on): the 360 viewer and the site viewer can be opened by phones,
+  tablets and other laptops on the same network as the computer running them.
+    - The wizard (after Open 360 viewer / Open site) shows the address and a QR code to scan with a phone camera.
+    - The viewer's console window prints them too, and in the viewer: Share > Open on a phone or tablet (it opens
+      that moment, looking that way). The site viewer: "On a phone" at the top right.
+    - The address looks like http://192.168.1.23:8360/ (this computer's address on that Wi-Fi). It works while the
+      viewer window is open on this computer; it changes when the computer joins another Wi-Fi.
+    - Anyone on that network who opens it can add notes and measurements, as on this computer. To keep a viewer to
+      this computer only: .\robot360 view ... --local-only (or set ROBOT360_LOCAL_ONLY=1).
+    - On the robot Wi-Fi only devices on the robot Wi-Fi can open it; at the office, the office Wi-Fi.
+  Others can't open the viewer (Windows Firewall)
+    - The first time on a computer, Windows asks "Allow Node.js JavaScript Runtime to communicate on these
+      networks?": tick Private networks, click Allow access (needs an administrator once). The viewer, the wizard's
+      box and the Share box say so if Windows is still blocking it.
+    - Clicked Cancel by mistake: Start > "Allow an app through Windows Firewall" > Change settings > tick Private on
+      every "Node.js JavaScript Runtime" line > OK. Then close the viewer window and open it again.
+    - The Wi-Fi is set to Public in Windows (Windows blocks others there): Settings > Network & internet > Wi-Fi >
+      this network > Network profile type: Private. Only on networks you trust (office, robot Wi-Fi).
+    - Or, for the viewer ports only, in an administrator PowerShell:
+        netsh advfirewall firewall add rule name="Robot360 viewer" dir=in action=allow protocol=TCP localport=8360-8379 profile=private
+    - Still nothing: some guest / company Wi-Fi keeps devices apart ("client isolation"); use another Wi-Fi or the
+      phone's hotspot for both.
+  Elsewhere: copy the session's viewer\ folder; the other person double-clicks "Open 360 Viewer.cmd" (needs Node.js).
   Viewer keys and tools: pipeline\viewer-template\README.txt (or ? / H in the viewer).

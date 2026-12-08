@@ -15,7 +15,8 @@ the PC), /get-fixtures (copy the test fixtures into a cloud thread).
 - One entry point: `node Robot360/pipeline/robot360.mjs <check|new|process|view|las|site|bim>` (`Robot360\robot360.cmd`)
 - Capture Wizard (capture, collect, stitch, process): `npm run wizard` (`Capture Wizard.cmd`)
 - Process a session: `node Robot360/pipeline/process-session.mjs [session folder] [--redo all|stitch,transcode,front,body,calib,cloud]`
-- View: `node Robot360/pipeline/viewer-template/serve.mjs [--session <name>] [--lan]`; site: `robot360 view --site <site>`
+- View: `node Robot360/pipeline/viewer-template/serve.mjs [--session <name>] [--local-only]`; site: `robot360 view --site <site>`.
+  Both are open to the local network by default (`viewer-template/lan.mjs`); `--local-only` keeps them to this PC
 - Tests: `npm run test:quick` (~10 s), `npm test` (~3 min, run 003 + route2 fixtures), `npm run test:hooks` (guardrails).
   Fixtures: `ROBOT360_FIXTURES`, else `<data folder>/fixtures/run003`; in the cloud copy them from the Drive folder
   `Robot360_Data/fixtures` first. Exit code 2 = no fixtures or no ffmpeg. Browser checks: `Robot360/pipeline/README.txt`.

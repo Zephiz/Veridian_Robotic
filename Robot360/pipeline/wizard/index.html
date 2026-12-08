@@ -76,6 +76,8 @@
   .grid2 { display:grid; grid-template-columns:150px 1fr; gap:8px 12px; align-items:center; max-width:640px }
   .foot { display:flex; justify-content:space-between; margin-top:24px; padding-top:14px; border-top:1px solid var(--line) }
   .note { color:var(--muted); font-size:13.5px }
+  .shareBox { display:flex; gap:16px; align-items:flex-start; border:1px solid var(--line); border-radius:10px; padding:12px; margin:10px 0; background:var(--card) }
+  .shareBox .qr { width:150px; height:150px; flex:none } .shareBox .qr svg { width:100%; height:100%; display:block }
   .sess { padding:8px 12px; border:1px solid var(--line); border-radius:8px; margin:4px 0; cursor:pointer; display:flex; gap:10px; align-items:center }
   .sess.sel { border-color:var(--accent); background:#f3f8f5 }
   .warnbox { background:#fff6e5; border:1px solid #f0d49b; border-radius:8px; padding:8px 12px; margin:10px 0 }
@@ -102,6 +104,7 @@
   <section class="card" id="card"></section>
 </main>
 <script src="fixes.js"></script>
+<script src="qr.js"></script>
 <script>
 const LS = 'robot360_wizard_v2';
 let S = Object.assign({ step: 0, session: null, checks: {}, mapName: '', outputs: {}, rec: null, run: {}, floorMaps: {} }, JSON.parse(localStorage.getItem(LS) || '{}'));
@@ -167,7 +170,7 @@ const STEPS = [
     expect: 'A green <b>Stitched and checked</b> with the file, 3840 x 1920, its length and size, and a sensible 360 picture below. Then Process.' },
   { id: 'process', where: 'gaming', title: 'Process and view', kind: 'process',
     what: '',
-    expect: 'A verdict: <b>ok</b> (green), <b>warn</b> (yellow: read the yellow rows) or <b>fail</b> (red: redo what it names). Then the walkthrough with floor plan, stops, cameras, point cloud and measuring. To share: <b>Viewer folder</b> (the other person double-clicks <code>Open 360 Viewer.cmd</code>).' },
+    expect: 'A verdict: <b>ok</b> (green), <b>warn</b> (yellow: read the yellow rows) or <b>fail</b> (red: redo what it names). Then the walkthrough with floor plan, stops, cameras, point cloud and measuring. People on the same Wi-Fi: the link or QR code shown after <b>Open 360 viewer</b> / <b>Open site</b>. Elsewhere: <b>Viewer folder</b> (the other person double-clicks <code>Open 360 Viewer.cmd</code>).' },
 ];
 const val = v => typeof v === 'function' ? v() : v;
 const steps = () => STEPS.filter(s => !s.when || s.when());
@@ -494,6 +497,7 @@ function body(s) {
           ${S.folderHtml || ''}<div id="procBox"></div>
           <div class="label">Results</div><div class="row"><button class="b primary" onclick="openRes('viewer')">Open 360 viewer</button><button class="b" onclick="openRes('site')">Open site</button>
           <button class="b" onclick="openRes('viewerFolder')">Viewer folder (to share)</button><button class="b" onclick="openRes('report')">QA report</button></div>
+          ${shareHtml()}
           <div class="row"><button class="b" onclick="nextRun()">Start another run</button></div>`;
     }
   }
@@ -668,7 +672,36 @@ async function doProcess(b, redo, anyway) {
   if (r.otherHost && confirm(r.error + '\n\nProcess on this computer anyway?')) r = await api('processStart', { session: S.session, redo, force: true });
   if (!r.ok && !r.otherHost) alert(r.error + fixText(r.error, 'alert')); await refresh(); render();
 }
-async function openRes(what) { if (!S.session) return alert('Pick the session first.'); const r = await api('openResult', { session: S.session, what }); if (!r.ok) alert(r.error + fixText(r.error, 'alert')); }
+async function openRes(what) {
+  if (!S.session) return alert('Pick the session first.'); const r = await api('openResult', { session: S.session, what }); if (!r.ok) return alert(r.error + fixText(r.error, 'alert'));
+  if (what === 'viewer' || what === 'site') findShare(what);
+}
+// The viewers are open to the local network (Hafiz 8 Dec): once "Open 360 viewer" / "Open site" has started one, the
+// wizard shows the link others on the same Wi-Fi use, with a QR code for phones, and what stops them if anything does.
+let SHARE = null;
+async function findShare(what) {
+  const session = S.session; SHARE = { session, what, looking: true }; render();
+  for (let i = 0; i < 30 && SHARE && SHARE.session === session && SHARE.what === what; i++) {
+    const r = await api('viewerLink', { session, what }).catch(() => null);
+    if (r && r.found) { SHARE = { session, what, ...r }; render(); return; }
+    await new Promise(res => setTimeout(res, 1500));
+  }
+  if (SHARE && SHARE.session === session && SHARE.what === what) { SHARE = { session, what, missing: true }; render(); }
+}
+function shareHtml() {
+  if (!SHARE || SHARE.session !== S.session) return '';
+  const name = SHARE.what === 'site' ? 'site viewer' : '360 viewer', x = t => String(t).replace(/[<&"]/g, c => ({ '<': '&lt;', '&': '&amp;', '"': '&quot;' })[c]);
+  if (SHARE.looking) return `<div class="note">Starting the ${name}…</div>`;
+  if (SHARE.missing) return `<div class="note">The ${name} window did not answer: its console window shows the link for others.</div>`;
+  const url = SHARE.urls && SHARE.urls[0];
+  let qr = ''; try { qr = url && window.QR ? QR.svg(url, { level: 'M' }) : ''; } catch { }
+  return `<div class="shareBox">${qr ? `<div class="qr">${qr}</div>` : ''}<div>
+    <div class="label" style="margin-top:0">Others on the same Wi-Fi</div>
+    ${url ? `<div>Phones, tablets and laptops open <b><a href="${x(url)}" target="_blank">${x(url)}</a></b>, or scan the code with a phone camera.</div>` : ''}
+    ${SHARE.urls && SHARE.urls.length > 1 ? `<div class="note">Other addresses of this computer: ${SHARE.urls.slice(1).map(x).join(', ')}</div>` : ''}
+    ${SHARE.text ? `<div class="note" style="color:#a15c00">${x(SHARE.text)}</div>` : ''}
+    <div class="note">On this computer: <a href="${x(SHARE.local)}" target="_blank">${x(SHARE.local)}</a></div></div></div>`;
+}
 async function doExport(b) { if (!S.session) return alert('Pick the session first.'); await busy(b, 'Checking… (up to a minute)', async () => {
   const r = await api('checkExport', { session: S.session }); EXPORT_FRAME = r.frame || null;
   setOut('export', r.error || (r.ok ? 'Export OK' : 'Export not found or not OK yet'), r.ok ? 'ok' : 'bad', r.out || r.error); }); }

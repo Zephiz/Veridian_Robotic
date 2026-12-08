@@ -16,7 +16,9 @@
 //   "robot360 bim import --session") or else its floor's, shared by every run on it
 //   (<data>/sites/<site>/bim/<floor>/, from session.json "site" and "floor"); /api/bim/align and
 //   /api/bim/measurements store the model's placement on the map and the design measurements beside the model
-// usage: node serve.mjs [--open] [--lan] [--port N] [--notes-dir DIR] [--session NAME]   env: PORT, MASTER_8K (path to the 8K export), NOTES_DIR
+// - open to this network by default (others on the same Wi-Fi use the printed link or QR code; lan.mjs);
+//   --local-only (or ROBOT360_LOCAL_ONLY=1) keeps it to this PC. /api/share: the links and the firewall's answer
+// usage: node serve.mjs [--open] [--local-only] [--port N] [--notes-dir DIR] [--session NAME]   env: PORT, MASTER_8K (path to the 8K export), NOTES_DIR
 import http from 'node:http';
 import { createReadStream, statSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, extname, normalize, dirname, sep, isAbsolute } from 'node:path';
@@ -24,13 +26,14 @@ import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
+import { listenHost, printLan, shareInfo } from './lan.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
 const PORT = Number(arg('--port') || process.env.PORT || 8360);
-// --lan: also reachable from other devices on this network (a tablet on site), not just this PC
-const HOST = process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1';
-const lanUrls = p => Object.values(os.networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => `http://${a.address}:${p}/`);
+// reachable from other devices on this network (phones, tablets, laptops) unless --local-only; --lan is the old
+// switch for this and is no longer needed
+const HOST = listenHost();
 // Template preview: find a session viewer to borrow data\ and media\ from (null = this folder has its own data).
 async function previewDir() {
   if (existsSync(join(ROOT, 'data', 'track.js'))) return null;
@@ -178,7 +181,7 @@ async function openSite(req, res) {
   if (!srv) return page(404, `<h3>The site viewer is not on this computer.</h3><p>Open <b>Open Site.cmd</b> in the Veridian_Robotic folder (site <b>${S.site.replace(/[<&]/g, '')}</b>).</p>`);
   const dataRoot = join(DATA, '..', '..', '..'), env = { ...process.env };
   if (existsSync(join(dataRoot, 'sessions'))) env.ROBOT360_DATA = dataRoot;     // the data folder this run was opened from
-  const args = [srv, '--site', S.site, '--no-build', ...(HOST !== '127.0.0.1' || !/^(127\.0\.0\.1|localhost)$/.test(host) ? ['--lan'] : [])];
+  const args = [srv, '--site', S.site, '--no-build', ...(HOST === '127.0.0.1' ? ['--local-only'] : [])];
   if (process.platform === 'win32') spawn('cmd', ['/c', 'start', 'Robot360 - site viewer', '/min', process.execPath, ...args], { env, detached: true, stdio: 'ignore', windowsHide: true }).unref();
   else spawn(process.execPath, args, { env, detached: true, stdio: 'ignore' }).unref();
   for (let i = 0; i < 40 && !p; i++) { await new Promise(r => setTimeout(r, 750)); p = await runningSite(S.site); }
@@ -234,6 +237,7 @@ async function notesApi(req, res, url) {
         return json(res, 200, { ok: true });
       }
     }
+    if (url.pathname === '/api/share' && req.method === 'GET') return json(res, 200, await shareInfo({ port, host: HOST }));
     if (url.pathname === '/api/site-link' && req.method === 'GET') {   // the "All runs" button shows only when this can open
       const S = siteOf(); return json(res, 200, S && (siteServer() || await runningSite(S.site)) ? S : {});
     }
@@ -286,7 +290,7 @@ server.on('listening', () => {
   if (PREVIEW) console.log(`Template preview with the data of ${PREVIEW}`);
   if (PREVIEW === undefined) console.log('This is the viewer template and there is no processed session to preview yet - run "Process Session" first.');
   console.log(`${TITLE}: ${url}`);
-  if (HOST !== '127.0.0.1') console.log(`On a tablet on the same network: ${lanUrls(port).join('  or  ') || '(no network address found)'}`);
+  printLan({ port, host: HOST, what: 'this viewer' });
   console.log(MASTER ? `Full-size paused frames from: ${MASTER}` : `Export ${NAME} not found - paused frames will use the 4K video`);
   console.log('Close this window to stop the viewer.');
   openUrl(url);

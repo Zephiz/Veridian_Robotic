@@ -1,5 +1,6 @@
 // tools.js - quality-of-life tools for the 360 viewer (docs/BACKLOG.md items 1-6, 9, 10).
-//  - Share menu: copy a link to this exact view (#view=time,direction,pitch,zoom,mode), save the view as a stamped JPG
+//  - Share menu: open on a phone or tablet (QR code of this view's network link; the viewer is open to the local network
+//    by default, lan.mjs), copy a link to this exact view (#view=time,direction,pitch,zoom,mode), save the view as a stamped JPG
 //    (S), save the full 360 frame (8K export when there is one), one-page PDF of the view (picture, plan, notes and
 //    measurements in view; the browser's Print / Save as PDF)
 //  - Display menu: brightness (slider and auto), robot cover (the robot under the camera hidden under a small Veridian
@@ -38,11 +39,22 @@ function toast(text, ms = 2600) { toastEl.textContent = text; toastEl.classList.
 function menuButton(id, label, title) {
   const wrap = mk('div', 'tl-wrap'), b = mk('button', '', label), menu = mk('div', 'panel tl-menu hidden');
   b.id = id; b.title = title; b.type = 'button';
-  b.onclick = ev => { ev.stopPropagation(); const show = menu.classList.contains('hidden'); closeMenus(); menu.classList.toggle('hidden', !show); b.classList.toggle('on', show); if (show && menu.onopen) menu.onopen(); };
+  b.onclick = ev => { ev.stopPropagation(); const show = menu.classList.contains('hidden'); closeMenus(); menu.classList.toggle('hidden', !show); b.classList.toggle('on', show); if (show && menu.onopen) menu.onopen(); if (show) placeMenu(menu); };
   wrap.append(b, menu); return { wrap, b, menu };
 }
+// In the left rail (layout.js) a menu opens beside its button. The rail scrolls on short screens (overflow), which
+// clipped the menus (9 Dec), so while one is open the rail shows what sticks out of it (layout.css .menu-open) and the
+// menu is kept inside the window; phones place their menus in mobile.css.
+function placeMenu(menu) {
+  const rail = menu.closest('.ly-rail'); if (!rail) return;
+  rail.classList.toggle('menu-open', menus.some(m => rail.contains(m.menu) && !m.menu.classList.contains('hidden')));
+  if (menu.classList.contains('hidden') || document.body.classList.contains('phone')) return;
+  menu.style.marginTop = '0px';
+  const r = menu.getBoundingClientRect(), over = r.bottom - (innerHeight - 8);
+  if (over > 0) menu.style.marginTop = `${-Math.min(over, r.top - 8)}px`;
+}
 const menus = [];
-function closeMenus() { for (const m of menus) { m.menu.classList.add('hidden'); m.b.classList.remove('on'); } }
+function closeMenus() { for (const m of menus) { m.menu.classList.add('hidden'); m.b.classList.remove('on'); placeMenu(m.menu); } }
 document.addEventListener('pointerdown', ev => { if (!menus.some(m => m.wrap.contains(ev.target))) closeMenus(); });
 const item = (menu, text, key, fn, title) => {
   const b = mk('button', 'tl-item'); b.type = 'button'; b.append(mk('span', '', text)); if (key) b.append(mk('kbd', '', key)); if (title) b.title = title;
@@ -56,25 +68,57 @@ const fsBtn = mk('button', '', '⛶'); fsBtn.id = 'fsBtn'; fsBtn.type = 'button'
 $('mute').before(share.wrap, disp.wrap, fsBtn);
 if ($('cloudBtn')) $('ahead').after($('cloudBtn'));   // the point cloud is a way of viewing: it sits with the view buttons
 
+item(share.menu, 'Open on a phone or tablet', '', showPhone, 'QR code and link for phones, tablets and laptops on the same Wi-Fi: it opens this moment, looking this way');
 item(share.menu, 'Copy link to this view', '', copyLink, 'A link that opens this run at this moment, looking this way');
 item(share.menu, 'Save picture of the view', 'S', savePicture, 'JPG of what you see, stamped with the run, time, position and direction');
 item(share.menu, 'Save full 360 frame', '', save360, 'The whole 360 picture of this moment (8K when the export is there)');
 item(share.menu, 'One-page PDF of this view', '', printView, 'Picture, floor plan, notes and measurements in view: print or save as PDF');
 const linkBox = mk('div', 'tl-link hidden'), linkIn = mk('input'); linkIn.readOnly = true; linkIn.type = 'text';
 linkBox.append(mk('div', 'tl-lab', 'Link to this view'), linkIn); share.menu.append(linkBox);
-share.menu.onopen = () => linkBox.classList.add('hidden');
+const phoneBox = mk('div', 'tl-phone hidden'); share.menu.append(phoneBox);
+share.menu.onopen = () => { linkBox.classList.add('hidden'); phoneBox.classList.add('hidden'); };
 
 // ---------------- 1. link to the exact view ----------------
 // #view=<video s>,<direction in the building, deg>,<pitch>,<fov>,<f|b> - the direction is on the floor plan, so the link
 // shows the same thing whichever way the view was turning (follow robot / lock to building)
 function viewHash() { return `view=${(st.frame / FPS).toFixed(2)},${wrap180(V.viewMapHeading()).toFixed(1)},${st.pitch.toFixed(1)},${st.fov.toFixed(0)},${st.mode === 'world' ? 'b' : 'f'}`; }
-function viewLink() { return location.origin + location.pathname + location.search + '#' + viewHash(); }
+function viewLink() { return netOrigin() + location.pathname + location.search + '#' + viewHash(); }
+
+// ---------------- 2. others on the network (Hafiz 8 Dec) ----------------
+// The server answers /api/share with this computer's network links ({ lan, urls, text }); text says what stops others
+// (--local-only, no network, Windows Firewall). Opened on this PC as 127.0.0.1, links use the network address instead,
+// so a copied link or the QR code works on a phone.
+let net = null;
+const loadNet = () => (location.protocol.startsWith('http') ? fetch('/api/share', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null)).then(j => (net = j));
+loadNet();
+const onThisPc = () => /^(127\.|localhost$|\[::1\]$)/.test(location.hostname);
+function netOrigin() {
+  if (onThisPc() && net && net.lan && net.urls && net.urls.length) { try { return new URL(net.urls[0]).origin; } catch { } }
+  return location.origin;
+}
+async function showPhone() {
+  share.menu.classList.remove('hidden'); share.b.classList.add('on'); linkBox.classList.add('hidden');
+  phoneBox.replaceChildren(mk('div', 'tl-lab', 'Looking for this computer\'s network address…')); phoneBox.classList.remove('hidden'); placeMenu(share.menu);
+  await loadNet(); setTimeout(() => placeMenu(share.menu));
+  const shareable = net && net.lan && net.urls && net.urls.length || (!onThisPc() && location.protocol.startsWith('http'));
+  phoneBox.replaceChildren(mk('div', 'tl-lab', 'On a phone, tablet or laptop on the same Wi-Fi'));
+  if (!shareable) {
+    phoneBox.append(mk('div', 'tl-phone-warn', net && net.text ? net.text : 'Others can only open the viewer when it runs from its server (Open 360 Viewer.cmd).'));
+    return;
+  }
+  const url = viewLink(), code = mk('div', 'tl-qr'), inp = mk('input');
+  try { code.innerHTML = window.QR ? window.QR.svg(url, { level: 'M' }) : ''; } catch { }
+  inp.type = 'text'; inp.readOnly = true; inp.value = url; inp.onfocus = () => inp.select();
+  phoneBox.append(code, mk('div', 'tl-phone-hint', 'Scan with the camera, or type the address. It opens this moment, looking this way.'), inp);
+  if (net && net.urls && net.urls.length > 1) phoneBox.append(mk('div', 'tl-phone-hint', `Other addresses of this computer: ${net.urls.slice(1).map(u => u.replace(/^http:\/\/|\/$/g, '')).join(', ')}`));
+  if (net && net.text) phoneBox.append(mk('div', 'tl-phone-warn', net.text));
+}
 async function copyLink() {
   const url = viewLink(); let ok = false;
   try { await navigator.clipboard.writeText(url); ok = true; } catch { }
   if (!ok) { const ta = mk('textarea'); ta.value = url; ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select(); try { ok = document.execCommand('copy'); } catch { } ta.remove(); }
   history.replaceState(null, '', '#' + viewHash());
-  linkIn.value = url; share.menu.classList.remove('hidden'); share.b.classList.add('on'); linkBox.classList.remove('hidden'); linkIn.focus(); linkIn.select();
+  linkIn.value = url; share.menu.classList.remove('hidden'); share.b.classList.add('on'); phoneBox.classList.add('hidden'); linkBox.classList.remove('hidden'); placeMenu(share.menu); linkIn.focus(); linkIn.select();
   toast(ok ? 'Link copied: it opens this run at this moment, looking this way' : 'Copy the link from the box (select it and copy)');
 }
 function applyHash() {
@@ -529,5 +573,5 @@ helpRow('W', 'show / hide the robot\'s path on the floor (walked part blue, the 
 helpRow('Display / Full', 'brightness, robot cover, path on the floor, panels on/off, camera height (if the X5 mast was moved) / full screen');
 if (touch) { helpRow('tablet', 'one finger turns, two fingers zoom, tap plays / pauses, double-tap goes there'); }
 
-window.__tools = { toast, logoCanvas, copyLink, viewHash, viewLink, applyHash, savePicture, save360, printView, printSheet, viewCanvas, planCrop, applyBright, autoBright, meanLuma, setCover, setPath, get pathOn() { return pathOn; }, pathPoints, toggleFs, floorPoint, nearestFrame, goTo, hooksPreview: () => hooks.pathPreview, renderPreview, get bright() { return bright; }, get ring() { return ring; } };
+window.__tools = { toast, logoCanvas, copyLink, showPhone, get net() { return net; }, viewHash, viewLink, applyHash, savePicture, save360, printView, printSheet, viewCanvas, planCrop, applyBright, autoBright, meanLuma, setCover, setPath, get pathOn() { return pathOn; }, pathPoints, toggleFs, floorPoint, nearestFrame, goTo, hooksPreview: () => hooks.pathPreview, renderPreview, get bright() { return bright; }, get ring() { return ring; } };
 })();

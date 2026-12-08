@@ -15,11 +15,11 @@
 //   node pipeline/wizard/server.mjs [--port 8377] [--no-open]
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, appendFileSync, statfsSync, unlinkSync, rmSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, appendFileSync, statfsSync, unlinkSync, rmSync, renameSync, copyFileSync } from 'node:fs';
 import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
-import { SESSIONS, DATA_ROOT, SITES, MAPS as MAPLIB, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES, dataFolderOf } from '../lib/paths.mjs';
+import { SESSIONS, DATA_ROOT, SITES, MAPS as MAPLIB, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES, dataFolderOf, VIEWER_FILES } from '../lib/paths.mjs';
 import { saveMap, useMap, listLibrary, acceptAlign, readFloor, floorDir } from '../lib/maplib.mjs';
 import { findStitcher } from '../lib/stitch.mjs';
 import net from 'node:net';
@@ -847,12 +847,33 @@ const actions = {
     else { proc.proc.kill(); setTimeout(clean, 1500); }
     return { ok: true };
   },
+  // The network link of the viewer or site viewer that "Open 360 viewer" / "Open site" started, for the wizard to show
+  // with a QR code: the viewer of this session on 8360-8369, the site viewer of its site on 8370-8379 (none yet: found false)
+  async viewerLink({ session, what }) {
+    const dir = sessionDir(session), meta = readJson(join(dir, 'session.json')) || {}, want = resolve(dir, 'viewer').toLowerCase();
+    const get = (p, path) => fetch(`http://127.0.0.1:${p}${path}`, { signal: AbortSignal.timeout(700) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    for (let p = what === 'site' ? 8370 : 8360, end = p + 10; p < end; p++) {
+      const id = await get(p, what === 'site' ? '/api/site' : '/viewer/id');
+      const mine = id && (what === 'site' ? meta.site && id.id === meta.site : id.root && resolve(id.root).toLowerCase() === want);
+      if (!mine) continue;
+      const share = await get(p, '/api/share');
+      return { ok: true, found: true, port: p, local: `http://127.0.0.1:${p}/`, ...(share || { lan: false, urls: [], text: 'This viewer is from before network sharing: close its window and open it again.' }) };
+    }
+    return { ok: true, found: false };
+  },
   async lastResult({ session }) { return { ok: true, result: lastResult(sessionDir(session)) }; },
   async openResult({ session, what }) {
     const dir = sessionDir(session), r = lastResult(dir), meta = readJson(join(dir, 'session.json')) || {};
     const start = (...a) => spawn('cmd', ['/c', 'start', '', ...a], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     if (what === 'report') { const f = join(dir, 'qa', 'report.html'); if (!existsSync(f)) throw new Error('No QA report yet: process first.'); start(f); }
-    else if (what === 'viewer') { const f = join(dir, 'viewer', 'Open 360 Viewer.cmd'); if (!existsSync(f)) throw new Error('No viewer yet: process first.'); start(f); }
+    else if (what === 'viewer') {
+      const v = join(dir, 'viewer'), f = join(v, 'Open 360 Viewer.cmd'); if (!existsSync(f)) throw new Error('No viewer yet: process first.');
+      // a viewer processed before 9 Dec only opens on this PC: bring its page and server up to date first (what
+      // Process would copy; the data and recordings are not touched)
+      let srv = ''; try { srv = readFileSync(join(v, 'serve.mjs'), 'utf8'); } catch { }
+      if (!srv.includes('lan.mjs')) for (const n of VIEWER_FILES) copyFileSync(join(PIPE, 'viewer-template', n), join(v, n));
+      start(f);
+    }
     else if (what === 'site') { if (!meta.site) throw new Error('session.json has no "site".'); start(join(PIPE, '..', 'Open Site.cmd'), meta.site); }
     else if (what === 'viewerFolder') { const f = join(dir, 'viewer'); if (!existsSync(f)) throw new Error('No viewer yet.'); spawn('explorer.exe', [f], { detached: true, stdio: 'ignore' }).unref(); }
     return { ok: true, result: r };
@@ -1005,6 +1026,7 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) return send(200, readFileSync(join(HERE, 'index.html')), 'text/html; charset=utf-8');
     if (req.method === 'GET' && url.pathname === '/fixes.js') return send(200, readFileSync(join(HERE, 'fixes.js')), 'text/javascript; charset=utf-8');   // known problems and their fixes
+    if (req.method === 'GET' && url.pathname === '/qr.js') return send(200, readFileSync(join(PIPE, 'viewer-template', 'qr.js')), 'text/javascript; charset=utf-8');
     if (req.method === 'GET' && url.pathname === '/logo.svg') {
       const f = join(PIPE, '..', 'brand', 'veridian-mark.svg'); return existsSync(f) ? send(200, readFileSync(f), 'image/svg+xml') : send(404, {});
     }

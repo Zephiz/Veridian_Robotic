@@ -1,6 +1,7 @@
 // Site viewer: every run of a site, by floor and start time, compared at its stops, with issues that persist
 // across runs and a printable report per run (docs/design/INSPECTION_VIEWER_PLAN.md).
-//   robot360 view --site <site> [--port N] [--open] [--no-build] [--lan (tablets on this network can open it too)]
+//   robot360 view --site <site> [--port N] [--open] [--no-build] [--local-only (this PC only; by default
+//   phones, tablets and laptops on the same network can open it too: the console shows the link and a QR code)]
 // Serves on http://127.0.0.1:8370 (or the next free port):
 //   /                       site page (site.html)            /compare.html  two runs side by side (or reveal), both can play
 //   /run/<run>/             that run's 360 viewer (the viewer template, with the session's data and media; its notes
@@ -16,6 +17,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import { SESSIONS, SITES } from '../lib/paths.mjs';
+import { listenHost, printLan, shareInfo } from '../viewer-template/lan.mjs';
 import { buildSite, listSites, loadIssues, readTour, stillSource, notesForRun, applyNotesFromRun, observe, closeIssue, reopenIssue,
   issueSummary, issueInRun, renderReport, writeJsonAtomic, nearestFrame, camAt, applyCameraHeight, SAME_SPOT_M } from '../lib/site.mjs';
 
@@ -25,7 +27,7 @@ const sites = listSites(SESSIONS, SITES);
 const SITE = arg('--site') || process.env.ROBOT360_SITE || (sites.length === 1 ? sites[0] : null);
 if (!SITE) { console.log(sites.length ? `Which site? robot360 view --site <name>   (${sites.join(', ')})` : 'No sites yet. Add "site": "<name>" to the session.json of processed runs, then robot360 view --site <name>.'); process.exit(1); }
 const SDIR = join(SITES, SITE), PORT = Number(arg('--port') || process.env.PORT || 8370);
-const HOST = process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1';
+const HOST = listenHost();   // this network unless --local-only (--lan, the old switch, is no longer needed)
 
 // ---------------------------------------------------------------- state
 let site = null, runs = new Map();   // run id -> { R, dir, viewer, T, src }
@@ -135,6 +137,7 @@ function issuesView(floor) {
 async function api(req, res, url) {
   const p = url.pathname, M = req.method;
   if (p === '/api/site' && M === 'GET') return json(res, 200, siteView());
+  if (p === '/api/share' && M === 'GET') return json(res, 200, await shareInfo({ port, host: HOST }));
   if (p === '/api/build' && M === 'POST') { load(true); return json(res, 200, siteView()); }
   if (p === '/api/issues' && M === 'GET') return json(res, 200, issuesView(url.searchParams.get('floor')));
   let m = /^\/api\/issues\/([A-Za-z0-9_-]{1,64})\/(observe|close|reopen)$/.exec(p);
@@ -264,6 +267,7 @@ const server = http.createServer(async (req, res) => {
     m = /^\/thumb\/([^/]+)\/(\d+)\.jpg$/.exec(p);
     if (m && runs.has(m[1])) { try { return sendFile(req, res, await extract(m[1], Math.min(+m[2], runs.get(m[1]).T.frames - 1), 480), 'image/jpeg'); } catch (e) { res.writeHead(500); return res.end(String(e.message)); } }
     if (p === '/viewer/id') return json(res, 200, { root: SDIR, title: site.name });
+    if (p === '/qr.js') return sendFile(req, res, join(TEMPLATE, 'qr.js'));   // the network link as a QR code (Share)
     const rel = p === '/' ? 'site.html' : p.slice(1), f = inside(HERE, rel);
     if (!f || f.endsWith('.mjs')) { res.writeHead(404); return res.end('not found'); }
     return sendFile(req, res, f);
@@ -282,8 +286,8 @@ server.on('error', async err => {
 server.on('listening', () => {
   const u = `http://127.0.0.1:${port}/`;
   console.log(`${site.name}: ${u}`);
-  if (HOST !== '127.0.0.1') console.log(`  on a tablet on the same network: ${Object.values(os.networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => `http://${a.address}:${port}/`).join('  or  ') || '(no network address found)'}`);
   console.log(`  ${site.runs.length} runs on ${site.floors.length} floor(s); data ${SDIR}`);
+  printLan({ port, host: HOST, what: 'this site' });
   console.log('Close this window to stop the viewer.');
   openUrl(u);
 });

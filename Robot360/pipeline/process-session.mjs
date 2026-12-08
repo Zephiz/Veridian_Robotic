@@ -25,7 +25,7 @@ import { writeLas, checkLas, mapTime } from './lib/las.mjs';
 import { STITCH_SIZES, DEFAULT_STITCH, STITCH_VERSION, EXE, sdkExportName, sdkExportSize, findStitcher, stitch, sdkSearched } from './lib/stitch.mjs';
 
 const VERSION = 1;
-import { SESSIONS, MOUNT_FILE, MOUNT_SEED } from './lib/paths.mjs';
+import { SESSIONS, MOUNT_FILE, MOUNT_SEED, VIEWER_FILES as TEMPLATE_FILES } from './lib/paths.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE = join(HERE, 'viewer-template');
@@ -33,7 +33,6 @@ const GYRO_LAG_DEFAULT = 0.19;   // s - X5 gyro clock ahead of the video frames 
 const AAC_DELAY = 0;          // s - audio lag of an untrimmed Studio export against the .insv
 const AAC_FRAME = 1024 / 48000; // s - one AAC frame of the X5's 48 kHz audio (the encoder delay, see step 6)
 const DEFAULT_MOUNT = { cz: 0.6, dfwd: 0, dleft: 0 };
-const TEMPLATE_FILES = ['index.html', 'notes.js', 'notes.css', 'cloudview.js', 'measure.js', 'measure.css', 'tools.js', 'tools.css', 'veridian-logo.js', 'veridian-mark.svg', 'rooms.js', 'layout.js', 'layout.css', 'mobile.js', 'mobile.css', 'bim.js', 'bim.css', 'serve.mjs', 'Open 360 Viewer.cmd'];
 
 const argv = process.argv.slice(2);
 const flag = n => argv.includes(n), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
