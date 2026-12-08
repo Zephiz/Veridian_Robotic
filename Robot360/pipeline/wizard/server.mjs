@@ -377,12 +377,16 @@ async function collect(dir, { robot = true, parts = ['robot', 'x5', 'front', 'ex
   return { ok: true, window: { from: w.from, to: w.to, known: w.known }, log, status: folderStatus(dir), job: jobView() };
 }
 
+// The robot checks wait while the laptop is on the X5 Wi-Fi (Check X5 pressed at the same time), instead of failing.
+async function afterHop(maxMs = 150000) { const t = Date.now(); while (existsSync(LOCK) && Date.now() - t < maxMs) await new Promise(r => setTimeout(r, 1000)); }
+
 // ---------- actions ----------
 const actions = {
   async status() { return { dataRoot: DATA_ROOT, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() }, x5: { ...X5S, now: Date.now() } }; },
 
   // robot check: answers on its app port (position, battery, localisation), read-only
   async check() {
+    await afterHop();
     const r = await run(process.execPath, [join(PIPE, 'pose-logger.mjs'), '--check'], { timeoutMs: 90000 });
     const m = r.out.match(/RESULT: (PASS|WARN|FAIL)/);
     return { ok: !!m && m[1] === 'PASS', result: m ? m[1] : 'FAIL', out: r.out };
@@ -390,6 +394,7 @@ const actions = {
   async collect({ session, robot = true }) { return collect(sessionDir(session), { robot }); },
 
   async activeMap() {
+    await afterHop();
     const r = await ssh(`readlink -f ${MAPS}/active; echo ---; ls -la ${MAPS}/active/; echo ---; ls -t ${MAPS} | head -n 4`);
     const name = (r.out.split('\n').find(l => l.startsWith(MAPS + '/')) || '').trim().split('/').pop() || null;
     const grids = (r.out.match(/occ_grid[^\s]*\.pgm/g) || []);
