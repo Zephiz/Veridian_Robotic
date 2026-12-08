@@ -29,7 +29,7 @@ body.ly #bar { padding: 4px 8px; gap: 0; }
 body.ly #barTop { gap: 6px; }
 body.ly #barTop button { height: 32px; }
 body.ly #time { min-width: 110px; font-size: 12.5px; }
-body.ly #timeline { height: 34px; }
+body.ly #timeline { height: 46px; }   /* room under the track for the note marks */
 /* panels move clear of the rail */
 body.ly #hud { left: calc(var(--railW) + 16px); }
 body.ly #notesPanel { left: calc(var(--railW) + 16px) !important; }
@@ -41,7 +41,7 @@ body.ui-folded .ly-rail, body.ui-folded .ly-strip, body.ui-folded .ly-pill, body
 body.ui-folded #bar { left: 30%; right: 30%; padding: 2px 6px; opacity: .85; }
 body.ui-folded #time, body.ui-folded #speedWrap, body.ui-folded #mute { display: none; }
 body.ui-folded #barTop button { height: 26px; }
-body.ui-folded #timeline { height: 26px; }
+body.ui-folded #timeline { height: 34px; }
 /* tablets */
 body.touch.ly #barTop button { height: 40px; }
 body.touch.ly .ly-btn { min-height: 52px; width: 50px !important; }
