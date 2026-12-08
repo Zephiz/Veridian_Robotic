@@ -140,3 +140,6 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   "Record the run": check robot + X5, Start/Stop all, route paused, start over (delete / set aside), one part at a time.
   The 10 s and 5 s stand-stills are gone (mapping run keeps its end turn). A saved place in the old step list is
   moved to the new one. Tested on the page only (layout, old-place move, waiting note); no robot buttons pressed.
+- 2026-12-08 11:00 Wizard: two tabs, Route capture and Map a floor. The Level 2 mapping run left the route run list and
+  is the Map a floor tab (its existing steps). Each tab keeps its own run, step and session. No new robot map commands:
+  the map library and Maps tab wait for the mapping plan (docs/MAPPING_WIZARD_PLAN.md on its branch).

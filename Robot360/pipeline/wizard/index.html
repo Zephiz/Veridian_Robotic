@@ -13,6 +13,9 @@
   header img { height:26px }
   header h1 { font-size:17px; margin:0; font-weight:600 }
   header .sp { flex:1 }
+  .tabs { display:flex; gap:3px; background:var(--chip); border-radius:8px; padding:3px }
+  .tabs button { border:0; background:none; padding:5px 12px; border-radius:6px; font:inherit; font-size:14px; color:var(--muted); cursor:pointer }
+  .tabs button.cur { background:var(--card); color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.1) }
   .pill { padding:4px 10px; border-radius:999px; background:var(--chip); font-size:13px; white-space:nowrap }
   .pill.on { background:#dff3e8; color:var(--ok); font-weight:600 }
   .pill.bad { background:#fbe3e1; color:var(--bad); font-weight:600 }
@@ -66,6 +69,7 @@
 <header>
   <img src="/logo.svg" alt="" onerror="this.remove()">
   <h1>Robot360 capture wizard</h1>
+  <span class="tabs" id="tabs"></span>
   <span class="pill" id="presetPill"></span>
   <span class="sp"></span>
   <span class="pill" id="x5Pill" style="display:none;cursor:pointer" onclick="x5PillCheck(this)"></span>
@@ -92,12 +96,14 @@ let ST = { sessions: [] };
 const P = () => PRESETS[S.preset];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ROUTE = ['l3', 'l2route', 'l3b'];
+const MAPPING = ['l2map'];   // new-map runs: their own tab, not in the route run list
+const tabOf = k => MAPPING.includes(k) ? 'map' : 'route';
 
 // ---------- steps ----------
 // where: laptop | controller | x5 | robot | other | gaming (the processing laptop) ; kind adds the buttons ; only = presets the step applies to.
 // Files are found and copied by the wizard itself (step "Collect the files"): nothing to rename or move by hand.
 const STEPS = [
-  { id: 'start', where: 'laptop', title: 'Which run?', kind: 'start',
+  { id: 'start', where: 'laptop', title: () => S.tab === 'map' ? 'Which floor?' : 'Which run?', kind: 'start',
     what: 'Pick the run and press <b>Start this run</b>. That makes the session folder for it (or pick one you made earlier today).',
     expect: 'The session name shows at the top right.' },
   { id: 'staged', where: 'robot', title: 'Stage the changes', kind: 'staged', only: ['l3b'],
@@ -161,6 +167,19 @@ if (S.v !== 3) {
   if (was) S.step = Math.max(0, steps().findIndex(s => s.id === (four.includes(was) && steps().some(x => x.id === 'run') ? 'run' : was)));
   S.v = 3; save();
 }
+// Two tabs: Route capture and Map a floor. Each keeps its own run, step, session, ticks and results.
+const TAB_KEYS = ['preset', 'step', 'session', 'checks', 'outputs', 'interruptions', 'mapName'];
+if (!S.tab) { S.tab = tabOf(S.preset); S.tabs = {}; save(); }
+function setTab(t) {
+  if (t === S.tab) return;
+  S.tabs[S.tab] = Object.fromEntries(TAB_KEYS.map(k => [k, S[k]]));
+  Object.assign(S, S.tabs[t] || { preset: t === 'map' ? MAPPING[0] : ROUTE[0], step: 0, session: null, checks: {}, outputs: {}, interruptions: [], mapName: '' }, { tab: t });
+  save(); render(); window.scrollTo(0, 0);
+}
+function renderTabs() {
+  document.getElementById('tabs').innerHTML = [['route', 'Route capture'], ['map', 'Map a floor']]
+    .map(([t, l]) => `<button class="${S.tab === t ? 'cur' : ''}" onclick="setTab('${t}')">${l}</button>`).join('');
+}
 const cur = () => steps()[S.step];
 
 // ---------- api ----------
@@ -186,6 +205,7 @@ setInterval(collectPass, 5000);
 
 // ---------- ui ----------
 function header() {
+  renderTabs();
   document.getElementById('presetPill').textContent = P().label;
   const sp = document.getElementById('sessPill');
   if (ST.offline) { sp.textContent = 'wizard window closed?'; sp.className = 'pill bad'; }
@@ -296,7 +316,8 @@ function tick(id, k, v) { (S.checks[id] ||= {})[k] = v; save(); renderNav(); }
 function body(s) {
   const noSess = S.session ? '' : '<div class="warnbox">Pick the session first (step 1).</div>';
   switch (s.kind) {
-    case 'start': return `<div class="label">Run</div><div>${Object.entries(PRESETS).map(([k, p]) =>
+    case 'start': return `${S.tab === 'map' ? '<div class="note">New-map runs only. Saving maps to a library and loading a map for route inspection come once the mapping plan is agreed.</div>' : ''}
+        <div class="label">${S.tab === 'map' ? 'Floor' : 'Run'}</div><div>${Object.entries(PRESETS).filter(([k]) => tabOf(k) === S.tab).map(([k, p]) =>
         `<label class="sess ${S.preset === k ? 'sel' : ''}"><input type="radio" name="pr" ${S.preset === k ? 'checked' : ''} onchange="S.preset='${k}';save();render()"> ${esc(p.label)}</label>`).join('')}</div>
         <div class="grid2" style="margin-top:10px"><span>Session name</span><input type="text" id="sName" value="${esc(P().name)}"></div>
         <div class="row"><button class="b primary" onclick="doNew(this)">Start this run</button></div>${outBox('session')}
@@ -354,7 +375,7 @@ function renderSessions() {
   const el = document.getElementById('sessList'); if (!el) return;
   // step 1 lists only today's sessions (laptop date); the processing steps list them all
   const all = ST.sessions || [], today = (cur() || {}).kind === 'start', day = t => new Date(t).toLocaleDateString('en-CA');
-  const list = today ? all.filter(x => day(x.created) === day(Date.now())) : all;
+  const list = today ? all.filter(x => day(x.created) === day(Date.now()) && /-mapping$/.test(x.route || '') === (S.tab === 'map')) : all;
   el.dataset.n = JSON.stringify(all.map(s => s.name));
   el.innerHTML = list.length ? list.map(x => `<div class="sess ${x.name === S.session ? 'sel' : ''}" onclick="pickSession('${esc(x.name)}')">
       <input type="radio" ${x.name === S.session ? 'checked' : ''}> <b>${esc(x.name)}</b>
