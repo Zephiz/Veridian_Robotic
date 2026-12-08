@@ -408,28 +408,8 @@ const fmtTime = ms => new Date(ms).toLocaleTimeString('en-GB', { hour12: false }
 // ---------- collect: everything of the run into the session, by itself ----------
 // One pass per call (the page calls it every few seconds while the step is open). Each pass starts at most one big
 // copy (one job at a time); robot copies are tried at most once a minute so an unplugged laptop doesn't stall the page.
-// Originals are only READ: the X5 card and Downloads keep their files. The one exception is the stitched export when
-// Insta360 Studio saved it inside this session (its default is next to the .insv): that file is ours, so it is moved
-// into export\ instead of being copied (no 2 x 10 GB in Drive).
+// Originals are only READ: the X5 card and Downloads keep their files.
 const lastRobotTry = new Map();
-function exportCandidates(dir, stem) {
-  const home = os.homedir(), roots = [join(dir, 'x5'), dir, join(home, 'Downloads'), join(home, 'Videos'), join(home, 'Desktop'),
-    join(home, 'Documents'), join(home, 'Documents', 'Insta360'), join(home, 'Videos', 'Insta360'), join(home, 'Documents', 'Insta360', 'Studio')];
-  const out = [], seen = new Set();
-  const look = (d, depth) => { for (const e of safeList(d)) {
-    const p = join(d, e.name);
-    if (e.isDirectory() && depth > 0 && !e.name.startsWith('.')) look(p, depth - 1);
-    // never the X5 original itself: one started over Wi-Fi is also VID_..._00_NNN.mp4 (Studio names its export the same,
-    // with "(1)" added when it saves next to the original)
-    else if (e.isFile() && /\.mp4$/i.test(e.name) && !seen.has(p) && !/^VID_\d{8}_\d{6}_00_\d+\.mp4$/i.test(e.name)) {
-      seen.add(p); const st = statSync(p);
-      if (st.size > 3e8 && (stem && e.name.toUpperCase().includes(stem.toUpperCase()) || e.name.toLowerCase().includes(basename(dir).toLowerCase())))
-        out.push({ path: p, name: e.name, size: st.size, mtime: st.mtimeMs, inSession: !relative(dir, p).startsWith('..') });
-    }
-  } };
-  for (const r of roots) look(r, r.includes('Insta360') ? 2 : 0);
-  return out.sort((a, b) => b.mtime - a.mtime);
-}
 // X5 original over the camera's Wi-Fi (when the wizard started the X5 that way): the laptop stays on the X5 Wi-Fi for the
 // whole download (~30 s per GB, 7 Dec), so this runs only after everything from the robot is in.
 function x5WifiDownload(dir, name) {
@@ -488,16 +468,8 @@ async function collect(dir, { robot = true, parts = ['robot', 'x5', 'front', 'ex
     if (v) { await actions.copyIn({ session: sess, what: 'frontcam', path: v.path }); log.push(`front camera: copying ${v.name}`); }
     else log.push(`front camera: send the recording from the controller with ShareMe (it lands in Downloads; looking for one started ${fmtTime(w.from - 300000)}-${fmtTime(w.to)})`);
   }
-  // 4. stitched export (on whichever PC has it): name holds the VID stem (Studio keeps it) or the session name
-  if (want('export') && !fs.has.export && !(job && job.state === 'copying')) {
-    const stem = (fs.insvName || '').replace(/\.(insv|mp4)$/i, '');
-    const c = exportCandidates(dir, stem).filter(f => now - f.mtime > 20000)[0];      // not still being written
-    if (c && c.inSession) {
-      mkdirSync(join(dir, 'export'), { recursive: true });
-      const to = join(dir, 'export', c.name); (await import('node:fs')).renameSync(c.path, to); log.push(`export: moved ${c.name} into export\\`);
-    } else if (c) { await actions.copyIn({ session: sess, what: 'export', path: c.path }); log.push(`export: copying ${c.name}`); }
-    else log.push('export: not found yet (stitch it in Insta360 Studio; its default folder is fine)');
-  }
+  // 4. stitched export: made by the Stitch step (or Process) straight into export\, never collected from elsewhere
+  if (want('export') && !fs.has.export) log.push('export: not stitched yet (Stitch the 360 video)');
   return { ok: true, window: { from: w.from, to: w.to, known: w.known }, log, status: folderStatus(dir), job: jobView() };
 }
 
@@ -764,7 +736,6 @@ const actions = {
     if (!force && lk && lk.host !== os.hostname() && Date.now() - Date.parse(lk.started) < 3 * 3600e3)
       return { ok: false, otherHost: lk.host, error: `${lk.host} started processing this session at ${new Date(lk.started).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}. Two laptops on the same session would overwrite each other's results.` };
     writeFileSync(join(dir, 'processing.json'), JSON.stringify({ host: os.hostname(), started: new Date().toISOString() }));
-    await collect(dir, { robot: false, parts: ['export'] });      // an export Studio saved next to the .insv goes into export\
     only = only === 'stitch' ? 'stitch' : null;
     const args = [join(PIPE, 'process-session.mjs'), dir, '--no-wait', ...(redo ? ['--redo', only ? 'stitch' : 'all'] : []), ...(only ? ['--only', 'stitch'] : [])];
     const p = spawn(process.execPath, args, { windowsHide: true, cwd: PIPE });
@@ -886,11 +857,11 @@ const actions = {
     const missing = f.rows.filter(r => r.need && !r.ok && !/^export/.test(r.name)).map(r => r.name);
     const rows = [
       row('Session files (Google Drive)', !missing.length, missing.length ? `missing: ${missing.join(', ')}. If they are in Drive on the recording laptop, Drive is still bringing them here.` : `all here (${DATA_ROOT})`),
-      row('Stitched 360 video', !!f.exportFile || !!sdk, f.exportFile ? basename(f.exportFile) : sdk ? 'Process stitches it (4K) with the SDK on this laptop' : 'not yet, and no SDK on this laptop: export it with Insta360 Studio (see Stitch the 360 video)'),
+      row('Stitched 360 video', !!f.exportFile || !!sdk, f.exportFile ? basename(f.exportFile) : sdk ? 'Process stitches it (4K) with the SDK on this laptop' : 'not yet, and no SDK on this laptop (see Try this under Stitch the 360 video)'),
       row('ffmpeg and ffprobe', !!(ff && fp), ff && fp ? ff : 'not found: install ffmpeg (winget install Gyan.FFmpeg) and reopen the wizard'),
       row('Free space', free == null || free > 20e9, free == null ? 'unknown' : `${gb(free)} free${free > 20e9 ? '' : ': processing needs about 20 GB'}`),
       row('Code up to date', nBehind === 0, nBehind == null ? 'could not check (offline?)' : nBehind ? `${nBehind} update(s) waiting: run git pull and reopen the wizard` : 'yes', false),
-      row('Insta360 SDK (stitching)', !!sdk, sdk ? 'found on this laptop' : sdkErr || 'not on this laptop: stitch with Insta360 Studio instead', false),
+      row('Insta360 SDK (stitching)', !!sdk, sdk ? 'found on this laptop' : sdkErr || 'not found on this laptop: Google Drive Sync_Workspace\\Tools\\Insta360_SDK', false),
     ];
     return { ok: rows.every(r => r.ok || !r.need), rows, host: os.hostname() };
   },
