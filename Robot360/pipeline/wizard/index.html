@@ -290,7 +290,8 @@ function body(s) {
         <div class="row"><button class="b primary" onclick="doNew(this)">Start this run</button></div>${outBox('session')}
         <div class="label">Or continue a session made earlier</div><div id="sessList"></div>`;
     case 'staged': return `${noSess}<div class="row"><button class="b" onclick="openF('staged')">Open staged_changes.txt</button></div>`;
-    case 'ready': return `<div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button></div>${outBox('ready')}`;
+    case 'ready': return `<div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button><button class="b primary" onclick="doX5(this,'status')">Check X5</button></div>${outBox('ready')}${outBox('x5ready')}
+        <div class="note">Check X5 joins the X5 Wi-Fi for about 10 s (battery, card, free space) and comes back to the robot Wi-Fi by itself. If it can't find the X5, switch its Wi-Fi on (swipe down, Settings, Wi-Fi).</div>`;
     case 'record': return `${noSess}<div class="row"><button class="b primary" onclick="doRun(this,'runStart','run')">Start all recording</button><button class="b stop" onclick="doRun(this,'runStop','run')">Stop all recording</button><button class="b" onclick="doRun(this,'runStatus','run')">Is it recording?</button></div>${outBox('run')}
         <div class="label">Something didn't start, or start over?</div><div>Stops everything that is recording, then deletes or sets aside only what this start recorded (you see the list first).</div>
         <div class="row"><button class="b stop" onclick="discardRun(this, true)">Stop all and delete what was recorded</button><button class="b" onclick="discardRun(this, false)">Stop all and set it aside</button></div>${outBox('discard')}
@@ -419,7 +420,7 @@ async function doCams(b, action, box) {
   });
 }
 async function doX5(b, op) {
-  const box = 'x5' + ((cur() || {}).kind === 'stop' ? 'stop' : 'start');
+  const k = (cur() || {}).kind, box = 'x5' + (k === 'stop' ? 'stop' : k === 'ready' ? 'ready' : 'start');
   await busy(b, 'Talking to the X5… (about 20 s)', async () => {
     const r = await api('x5', { op, session: S.session });
     setOut(box, r.ok ? (r.out || '').split('\n')[0] : r.error, r.ok ? 'ok' : 'bad', r.out || r.error);
@@ -428,7 +429,7 @@ async function doX5(b, op) {
 function clearFromHere() {
   const list = steps(), later = list.slice(S.step).map(s => s.id);
   if (!confirm(`Untick step ${S.step + 1} and every later step (for a retake)? Files are not touched.`)) return;
-  const boxes = { record: ['run', 'bag', 'cams', 'x5start', 'discard'], stop: ['runstop', 'bagstop', 'camsstop', 'x5stop'], stitch: ['export'] };
+  const boxes = { ready: ['ready', 'x5ready'], record: ['run', 'bag', 'cams', 'x5start', 'discard'], stop: ['runstop', 'bagstop', 'camsstop', 'x5stop'], stitch: ['export'] };
   for (const id of later) { delete S.checks[id]; for (const k of boxes[id] || [id]) delete S.outputs[k]; }
   if (later.includes('walk')) S.interruptions = [];
   save(); render();

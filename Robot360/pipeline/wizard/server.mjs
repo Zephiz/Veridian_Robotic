@@ -636,7 +636,9 @@ const actions = {
           return `X5 stopped: ${urls.map(u => basename(u)).join(', ') || 'no file named'}`;
         }
         const [i, st] = [await osc.info(), await osc.state()];
-        return `${i.model} ${i.serialNumber} firmware ${i.firmwareVersion} · battery ${Math.round((st.state?.batteryLevel ?? 0) * 100)}% · card ${st.state?._cardState}`;
+        const sp = (await osc.getOptions(['remainingSpace', 'totalSpace']).catch(() => null))?.results?.options || {};   // in KB on the X5
+        const free = Number.isFinite(sp.remainingSpace) ? `, ${gb(sp.remainingSpace * 1024)} free${Number.isFinite(sp.totalSpace) ? ` of ${gb(sp.totalSpace * 1024)}` : ''}` : '';
+        return `${i.model} firmware ${i.firmwareVersion} · battery ${Math.round((st.state?.batteryLevel ?? 0) * 100)}% · card ${st.state?._cardState}${free}`;
       });
       return { ok: true, ...r, out: `${r.out}\n${r.log.join('\n')}\n(${((Date.now() - t0) / 1000).toFixed(0)} s)` };
     } catch (e) { return { ok: false, error: e.message + (e.log ? '\n' + e.log.join('\n') : '') }; }
