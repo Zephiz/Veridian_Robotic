@@ -153,3 +153,10 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   axes in `cloudview.js` and `bim.js`; the Top view is rotated to stay the same). `test/measure-check.cjs` now opens the
   cloud with `__cloud.show()` (the button click timed out on main). Checked on the run 003 fixtures: 12 robot-view
   checks, `viewer-browser.mjs` 35/35, `measure-check.cjs` all ok.
+- 8 Dec 2026 (cloud): measurement dragging, part 2. Measurements on the floor plan can be picked and moved while measuring
+  (D) too; grabbing the middle of a line on the plan moves both ends (heights kept); in the 360 view an end, or the middle,
+  is dragged up and down (its spot on the plan kept), so plan + 360 place an end anywhere (ends marked `height` /
+  `plan+height`). A click on a measurement in the 360 view selects it (while measuring it still places a point); a finger
+  drags only the selected one. Also: the robot camera panel's title bar is one slim row (with both cameras only the
+  Front/Rear/Both buttons), and a zoomed floor plan stays where it is panned to (it snapped back to the robot) until ⟲, a
+  click on the path or the timeline. Checks on the run 003 fixtures: `measure-drag-check.mjs` 37/37, `viewer-browser.mjs` 38/38.

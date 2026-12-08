@@ -11,7 +11,8 @@ data\ and media\ are written for that run).
                  robot as the video plays; Top view (T) / Go to robot (G) / right-drag switch to the free view;
                  K cycles ceiling hidden / everything / a 1.0-1.5 m slice; "Download LAS" = data\cloud_full.las
   measure.js     D: point-to-point measuring in the 360 view or the cloud, with the precision next to the number
-                 (data\measurements.json); on the floor plan either end can be dragged flat (height kept, "reset" undoes)
+                 (data\measurements.json); on the floor plan an end, or the middle (both ends), can be dragged flat
+                 (height kept); in the 360 view the same up and down (spot on the plan kept); also while measuring; "reset" undoes
   notes.js also  assigned to and due date (typed, never filled in), filters by category / severity / room, sort,
                  Print = report of the listed notes (browser Print / Save as PDF)
   tools.js       Share menu: link to this exact view (#view=time,direction,pitch,zoom,mode), S = picture of the
@@ -53,7 +54,7 @@ Test without recordings (run 003 fixtures):
   node ..\test\viewer-run003.mjs <Robot360_Data\fixtures\run003> <out folder>
   node serve.mjs --session <out folder>
   node ..\test\measure-check.cjs        (browser check: needs Playwright + Chromium)
-  node ..\test\measure-drag-check.mjs  (browser check, any session: dragging a measurement's end on the floor plan)
+  node ..\test\measure-drag-check.mjs  (browser check, any session: dragging a measurement on the floor plan and in the 360 view)
   node ..\test\viewer-browser.mjs --shots <folder>   (35 checks of the tools above, desktop and tablet; adds a test
                                                       note and room to that scratch viewer)
   BIM compare: node ..\test\bim-run003.mjs, then ..\test\bim-browser.mjs (see docs/design/BIM_COMPARE_PLAN.md)

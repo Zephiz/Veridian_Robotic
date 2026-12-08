@@ -6,7 +6,9 @@
 // comes from the mapping run, so it is not a survey; data/cloud_full.las has every point for CloudCompare.
 // On the floor plan, either end of a measurement can be dragged to where it should be (a click on a far wall or through
 // a gap sometimes pins it on the wrong surface): the end moves flat across the plan, keeps its height, and the distance
-// follows in every view. The clicked ends are kept (m.picked), so "reset" puts them back.
+// follows in every view. In the 360 view an end is dragged up and down instead (its spot on the plan kept), so the plan
+// and the 360 view together place it anywhere. Grabbing the line between the ends moves both together, in either view.
+// This works while measuring too. The clicked ends are kept (m.picked), so "reset" puts them back.
 // serve.mjs saves measurements to data/measurements.json (browser storage if there is no server).
 (() => {
 'use strict';
@@ -29,7 +31,8 @@ let doc = { version: 1, items: [] }, storage = 'loading', saveTimer = 0;
 let mode = null;          // { a: point | null, view: '360' | 'cloud' } while measuring
 let hoverPt = null;       // live end point under the cursor while measuring
 let selected = null, showAll = true, toastTimer = 0;
-let drag = null;          // { m, end: 'a' | 'b', from, err, src, moved, cancelled } while an end is dragged on the floor plan
+let drag = null;          // { m, part: 'a' | 'b' | 'mid', view: 'plan' | '360', snap, from, moved, cancelled } while dragging
+let hover360 = null;      // { m, part } under the mouse in the 360 view (what a press would move)
 
 // ---------------- geometry ----------------
 const dirToC = ([lon, lat]) => { const a = lon * D2R, b = lat * D2R; return [Math.cos(b) * Math.sin(a), Math.sin(b), Math.cos(b) * Math.cos(a)]; };
@@ -244,7 +247,20 @@ function draw360() {
     const color = sel ? '#4fb3ff' : COL;
     ctx.beginPath(); pts.forEach((s, k) => k ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1])); ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.lineWidth = 5.5; ctx.stroke(); ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.stroke();
     const A = NT.project(m.a), B = NT.project(m.b); if (A) dot(ctx, A, color); if (B) dot(ctx, B, color);
-    const M = NT.project(mid) || pts[pts.length >> 1]; label(ctx, M, labelLines(m), color);
+    const M = NT.project(mid) || pts[pts.length >> 1];
+    if (sel && NT.project(mid)) midMark(ctx, M, color, 5);   // the middle can be grabbed too
+    label(ctx, M, labelLines(m), color);
+  }
+  // what a press would move (hover), or what is being moved: a ring, and while dragging the end's height
+  const g = drag && drag.view === '360' ? drag : !drag && hover360 && !(mode && mode.a) ? hover360 : null;
+  if (g) {
+    const m = g.m, P = g.part === 'mid' ? midOf(m) : m[g.part], S = NT.project(P);
+    if (S) {
+      ctx.beginPath(); ctx.arc(S[0], S[1], 9, 0, 7); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+      const sub = g.part === 'mid' ? `ends ${above(m.a).toFixed(2)} m and ${above(m.b).toFixed(2)} m above the floor` : `${above(P).toFixed(2)} m above the floor`;
+      if (g === drag && drag.moved) label(ctx, [S[0], S[1] + 64], [`${fmtLen(parts(m.a, m.b).d)} ${plusMinus(m)} · up/down ${fmtLen(parts(m.a, m.b).v)}`, sub], '#4fb3ff');
+      else if (g !== drag) label(ctx, [S[0], S[1] + 50], [g.part === 'mid' ? 'Drag up/down: raise or lower the whole line' : 'Drag up/down: this end\'s height', sub], '#fff');
+    }
   }
   if (mode && !mode.a && hoverPt && hoverXY && hoverXY.view === '360') { const B = NT.project(hoverPt.p); if (B) dot(ctx, B, hoverPt.src === 'plane' ? '#ff9f43' : '#fff', 4); }
   if (mode && mode.a) {
@@ -292,29 +308,28 @@ hooks.afterMap = ctx => {
     if (!showAll && m.id !== selected) continue;
     const A = [V.msx(m.a[0]), V.msy(m.a[1])], B = [V.msx(m.b[0]), V.msy(m.b[1])], col = m.id === selected ? '#4fb3ff' : COL;
     seg2(ctx, A, B, col, 1.8); dot(ctx, A, col, 2.5); dot(ctx, B, col, 2.5);
+    if (m.id === selected) midMark(ctx, [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], col, 3.5);   // the middle can be grabbed too
   }
-  if (drag) {   // the end being dragged: a ring on it and the live distance
-    const m = drag.m, P = m[drag.end], S = [V.msx(P[0]), V.msy(P[1])];
+  if (drag) {   // what is being dragged: a ring on it and the live numbers
+    const m = drag.m, P = drag.part === 'mid' ? midOf(m) : m[drag.part], S = [V.msx(P[0]), V.msy(P[1])], p = parts(m.a, m.b), s = drag.snap;
     ctx.beginPath(); ctx.arc(S[0], S[1], 7, 0, 7); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
-    const p = parts(m.a, m.b), was = parts(drag.end === 'a' ? drag.from : m.a, drag.end === 'b' ? drag.from : m.b);
-    label(ctx, S, [`${fmtLen(p.d)} ${plusMinus(m)}`, `was ${fmtLen(was.d)} · height kept`], '#4fb3ff');
+    if (drag.view === 'plan' && drag.part === 'mid') label(ctx, S, [`${fmtLen(p.d)} ${plusMinus(m)}`, `moved ${fmtLen(Math.hypot(m.a[0] - s.a[0], m.a[1] - s.a[1]))} · heights kept`], '#4fb3ff');
+    else if (drag.view === 'plan') label(ctx, S, [`${fmtLen(p.d)} ${plusMinus(m)}`, `was ${fmtLen(parts(s.a, s.b).d)} · height kept`], '#4fb3ff');
   }
 };
-// ---------------- floor plan: drag an end of a measurement ----------------
-const planPx = () => (T.map.res || 0.05) / (V.mScale * V.mv.z);   // metres per CSS pixel of the plan now
-function endAt(ev) {   // the measurement end under the pointer on the plan (selected first, then the nearest)
-  if (!showAll && !selected) return null;
-  const r = V.mapCv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top, reach = ev.pointerType === 'mouse' ? 8 : 16;
-  let best = null, bd = reach;
-  for (const m of doc.items) {
-    if (!showAll && m.id !== selected) continue;
-    for (const end of ['a', 'b']) {
-      const d = Math.hypot(V.msx(m[end][0]) - x, V.msy(m[end][1]) - y) - (m.id === selected ? 3 : 0);
-      if (d < bd) { bd = d; best = { m, end }; }
-    }
-  }
-  return best;
+function midMark(ctx, S, color, r) {   // a small diamond on the middle of a line
+  ctx.beginPath(); ctx.moveTo(S[0], S[1] - r); ctx.lineTo(S[0] + r, S[1]); ctx.lineTo(S[0], S[1] + r); ctx.lineTo(S[0] - r, S[1]); ctx.closePath();
+  ctx.fillStyle = color; ctx.strokeStyle = '#000b'; ctx.lineWidth = 1.5; ctx.fill(); ctx.stroke();
 }
+// ---------------- dragging a measurement: an end or the middle, on the plan (flat) or in the 360 view (height) ----------------
+// The plan moves points across the floor and keeps their height; the 360 view moves them up and down and keeps them
+// where they are on the plan. Grabbing the middle moves both ends together (the length stays the same).
+const planPx = () => (T.map.res || 0.05) / (V.mScale * V.mv.z);   // metres per CSS pixel of the plan now
+const snapOf = m => ({ a: m.a, b: m.b, ea: m.ea, eb: m.eb, srcA: m.srcA, srcB: m.srcB });
+const restore = (m, s) => Object.assign(m, s);
+const midOf = m => [0, 1, 2].map(k => (m.a[k] + m.b[k]) / 2);
+// how an end was placed: 'plan' (moved across the plan), 'height' (moved up/down in the 360 view), 'plan+height'
+const withSrc = (src, how) => { const p = /plan/.test(src) || how === 'plan', h = /height/.test(src) || how === 'height'; return p && h ? 'plan+height' : p ? 'plan' : h ? 'height' : src; };
 function setEnd(m, end, p, err, src) {
   m[end] = p; if (end === 'a') { m.ea = err; m.srcA = src; } else { m.eb = err; m.srcB = src; }
 }
@@ -324,16 +339,56 @@ function resetEnds(m) {
   Object.assign(m, { a: m.picked.a, b: m.picked.b, ea: m.picked.ea, eb: m.picked.eb, srcA: m.picked.srcA, srcB: m.picked.srcB }); delete m.picked;
   afterEdit(m);
 }
+// distance from S to the screen segment A-B, and where along it (0..1)
+function toSeg(S, A, B) {
+  const dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((S[0] - A[0]) * dx + (S[1] - A[1]) * dy) / L2)) : 0;
+  return { d: Math.hypot(A[0] + dx * t - S[0], A[1] + dy * t - S[1]), t };
+}
+// what is under the pointer: an end ('a' / 'b', the selected measurement first, then the nearest), else the line of a
+// measurement ('mid', where lineOk(m, S, pts) allows it): { m, part }
+function grabOn(ms, S, reach, ends, line, lineOk = () => true) {
+  let best = null, bd = reach;
+  for (const m of ms) {
+    const E = ends(m); if (!E) continue;
+    for (const end of ['a', 'b']) {
+      if (!E[end]) continue;
+      const d = Math.hypot(E[end][0] - S[0], E[end][1] - S[1]) - (m.id === selected ? 3 : 0);
+      if (d < bd) { bd = d; best = { m, part: end }; }
+    }
+  }
+  if (best) return best;
+  bd = reach * 0.8;
+  for (const m of ms) {
+    const pts = line(m); if (!pts || !lineOk(m, S, pts)) continue;
+    for (let k = 1; k < pts.length; k++) {
+      const d = toSeg(S, pts[k - 1], pts[k]).d - (m.id === selected ? 2 : 0);
+      if (d < bd) { bd = d; best = { m, part: 'mid' }; }
+    }
+  }
+  return best;
+}
+function grabPlan(ev) {
+  if (!showAll && !selected) return null;
+  const r = V.mapCv.getBoundingClientRect(), S = [ev.clientX - r.left, ev.clientY - r.top], P = p => [V.msx(p[0]), V.msy(p[1])];
+  const ms = doc.items.filter(m => showAll || m.id === selected), mouse = ev.pointerType === 'mouse';
+  // the line only near its middle (its middle third, or 14 px around the middle of a short one), and for a finger only
+  // on the selected one: the rest of the line stays free for the path under it, panning and pinching
+  const middle = (m, S, [A, B]) => (mouse || m.id === selected) && (Math.abs(toSeg(S, A, B).t - 0.5) <= 1 / 6 || Math.hypot(S[0] - (A[0] + B[0]) / 2, S[1] - (A[1] + B[1]) / 2) <= 14);
+  return grabOn(ms, S, mouse ? 8 : 16, m => ({ a: P(m.a), b: P(m.b) }), m => [P(m.a), P(m.b)], middle);
+}
+function endAt(ev) { const g = grabPlan(ev); return g && g.part !== 'mid' ? { m: g.m, end: g.part } : null; }   // kept for older checks
 const prevGrab = hooks.mapGrab;
 hooks.mapGrab = (ev, peek) => {
-  const busy = mode || NT.drawing || (window.__rooms && window.__rooms.mode);
-  const h = busy ? null : endAt(ev);
+  // also while measuring (D): the plan takes no measuring clicks, so a measurement there can still be picked and moved
+  const busy = NT.drawing || (window.__rooms && window.__rooms.mode);
+  const h = busy || drag ? null : grabPlan(ev);
   if (!h) return prevGrab ? prevGrab(ev, peek) : null;
-  const { m, end } = h;
-  if (peek) return `#${m.num} ${m.label ? m.label + ', ' : ''}${fmtLen(parts(m.a, m.b).d)}: drag this end to move it (flat, height kept)`;
-  const r = V.mapCv.getBoundingClientRect(), P = m[end];
-  drag = { m, end, from: P, err: end === 'a' ? m.ea : m.eb, src: end === 'a' ? m.srcA : m.srcB, moved: false, cancelled: false,
-    dx: V.msx(P[0]) - (ev.clientX - r.left), dy: V.msy(P[1]) - (ev.clientY - r.top) };   // grab offset: the end does not jump to the pointer
+  const { m, part } = h, name = `#${m.num} ${m.label ? m.label + ', ' : ''}${fmtLen(parts(m.a, m.b).d)}`;
+  if (peek) return part === 'mid' ? `${name}: drag the middle to move the whole measurement (flat, heights kept)`
+    : `${name}: drag this end to move it (flat, height kept; drag it in the 360 view to change its height)`;
+  const r = V.mapCv.getBoundingClientRect(), P = part === 'mid' ? midOf(m) : m[part];
+  drag = { m, part, view: 'plan', snap: snapOf(m), from: P, moved: false, cancelled: false,
+    dx: V.msx(P[0]) - (ev.clientX - r.left), dy: V.msy(P[1]) - (ev.clientY - r.top) };   // grab offset: nothing jumps to the pointer
   selected = m.id; refreshList(); redraw();
   return {
     move(e) {
@@ -342,32 +397,110 @@ hooks.mapGrab = (ev, peek) => {
       if (!drag.moved && Math.hypot(V.msx(w.x) - V.msx(drag.from[0]), V.msy(w.y) - V.msy(drag.from[1])) < 3) return;   // a click, not a drag
       drag.moved = true;
       // placed by eye on the plan: half a plan grid cell or half a screen pixel, whichever is coarser, on top of the 3 cm cloud grid
-      const err = r3(Math.hypot(GRID / 2, Math.max(T.map.res || 0.05, planPx()) / 2));
-      setEnd(m, end, [r3(w.x), r3(w.y), drag.from[2]], err, 'plan');
+      const err = r3(Math.hypot(GRID / 2, Math.max(T.map.res || 0.05, planPx()) / 2)), s = drag.snap;
+      if (part === 'mid') {
+        const dx = w.x - drag.from[0], dy = w.y - drag.from[1];
+        setEnd(m, 'a', [r3(s.a[0] + dx), r3(s.a[1] + dy), s.a[2]], Math.max(s.ea, err), withSrc(s.srcA, 'plan'));
+        setEnd(m, 'b', [r3(s.b[0] + dx), r3(s.b[1] + dy), s.b[2]], Math.max(s.eb, err), withSrc(s.srcB, 'plan'));
+      } else setEnd(m, part, [r3(w.x), r3(w.y), drag.from[2]], err, withSrc(part === 'a' ? s.srcA : s.srcB, 'plan'));
+      redraw(); liveRow(m);
+    },
+    end(e, done) { endDrag(done, () => jump(m)); },
+  };
+};
+function endDrag(done, onClick) {
+  const d = drag; drag = null; if (!d) return;
+  const m = d.m;
+  if (!done || d.cancelled) { if (d.moved) restore(m, d.snap); refreshList(); redraw(); return; }
+  if (!d.moved) { onClick(); return; }
+  if (!m.picked) m.picked = d.snap;
+  afterEdit(m);
+  const p = parts(m.a, m.b), what = d.part === 'mid' ? 'moved' : 'end moved';
+  toast(d.view === 'plan' ? `#${m.num} ${what} on the plan, now ${fmtLen(p.d)} ${plusMinus(m)} (${d.part === 'mid' ? 'heights' : 'height'} kept)`
+    : `#${m.num} ${d.part === 'mid' ? 'raised/lowered' : 'end height changed'}: now ${fmtLen(p.d)} ${plusMinus(m)}, up/down ${fmtLen(p.v)}`, 3500);
+}
+
+// in the 360 view: the height where the pointer's ray passes the vertical line through xy (a spot on the plan)
+function heightAt(x, y, xy) {
+  const cam = NT.camAt(st.frame), u = c2w(cam, dirToC(NT.screenToDir(x, y)));
+  const dx = xy[0] - cam.x, dy = xy[1] - cam.y, L = Math.hypot(dx, dy); if (L < 0.15) return null;   // straight above or below the camera
+  const nu = (dx * u[0] + dy * u[1]) / L; if (nu < 0.03) return null;                              // pointing away from it
+  const t = L / nu; return { z: cam.z + u[2] * t, range: Math.hypot(L, u[2] * t) };
+}
+const Z_LO = CAM.floorZ - 0.5, Z_HI = CAM.ceilZ + 1.0;
+function shown360(m, cam) {
+  if (C && C.on) return false;
+  const mid = midOf(m);
+  return m.id === selected || (showAll && Math.hypot(mid[0] - cam.x, mid[1] - cam.y) <= SHOW_NEAR);
+}
+function grab360(ev, any) {
+  if (C && C.on) return null;
+  const cam = NT.camAt(st.frame), ms = doc.items.filter(m => shown360(m, cam) && (any || ev.pointerType === 'mouse' || m.id === selected));
+  return grabOn(ms, [ev.clientX, ev.clientY], ev.pointerType === 'mouse' ? 9 : 18, m => ({ a: NT.project(m.a), b: NT.project(m.b) }), m => segOn360(m.a, m.b));
+}
+const prevPanoGrab = hooks.panoGrab;
+// A press on a measurement in the 360 view (mouse: any one drawn; finger: the selected one, so looking around stays
+// easy on a tablet) moves it up and down. A press that does not move is a plain click: while measuring it places a
+// point as usual, otherwise it selects that measurement.
+hooks.panoGrab = ev => {
+  const h = NT.drawing || drag ? null : grab360(ev, false);
+  if (!h) return prevPanoGrab ? prevPanoGrab(ev) : null;
+  const { m, part } = h, P = part === 'mid' ? midOf(m) : m[part], z0 = heightAt(ev.clientX, ev.clientY, P);
+  if (!z0) return prevPanoGrab ? prevPanoGrab(ev) : null;
+  pv.pause();
+  drag = { m, part, view: '360', snap: snapOf(m), from: P, off: P[2] - z0.z, x: ev.clientX, y: ev.clientY, moved: false, cancelled: false };
+  hover360 = null; cv.style.cursor = 'ns-resize';
+  return {
+    move(e) {
+      if (!drag || drag.cancelled) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;   // a click, not a drag
+      const h2 = heightAt(e.clientX, e.clientY, drag.from); if (!h2) return;
+      if (!drag.moved) { drag.moved = true; selected = m.id; refreshList(); }
+      const s = drag.snap, zs = part === 'mid' ? [s.a[2], s.b[2]] : [drag.from[2]];
+      // dz, kept so that every moved end stays between just under the floor and just over the ceiling
+      const dz = Math.max(Z_LO - Math.min(...zs), Math.min(Z_HI - Math.max(...zs), h2.z + drag.off - drag.from[2]));
+      // placed by eye: half a screen pixel at that range (at least 1 cm), on top of the 3 cm cloud grid
+      const eye = r3(Math.hypot(GRID / 2, Math.max(0.02, h2.range * st.fov * D2R / Math.max(1, cv.clientWidth)) / 2));
+      for (const end of part === 'mid' ? ['a', 'b'] : [part]) {
+        const p0 = s[end], e0 = end === 'a' ? s.ea : s.eb, src0 = end === 'a' ? s.srcA : s.srcB;
+        setEnd(m, end, [p0[0], p0[1], r3(p0[2] + dz)], Math.max(e0, eye), withSrc(src0, 'height'));
+      }
       redraw(); liveRow(m);
     },
     end(e, done) {
-      const d = drag; drag = null; if (!d) return;
-      if (!done || d.cancelled) { if (d.moved) setEnd(m, end, d.from, d.err, d.src); refreshList(); redraw(); return; }
-      if (!d.moved) { jump(m); return; }   // a plain click on an end shows the measurement, as the list does
-      if (!m.picked) m.picked = { a: end === 'a' ? d.from : m.a, b: end === 'b' ? d.from : m.b, ea: end === 'a' ? d.err : m.ea, eb: end === 'b' ? d.err : m.eb,
-        srcA: end === 'a' ? d.src : m.srcA, srcB: end === 'b' ? d.src : m.srcB };
-      afterEdit(m);
-      const p = parts(m.a, m.b); toast(`#${m.num} now ${fmtLen(p.d)} ${plusMinus(m)} (end moved on the plan, height kept)`, 3500);
+      cv.style.cursor = '';
+      endDrag(done, () => {
+        if (mode) { clickAt(e.clientX, e.clientY, '360'); return; }   // measuring: a click on a measurement still places a point
+        selected = m.id; refreshList(); redraw();
+      });
     },
   };
 };
+// hovering a measurement in the 360 view: an up/down cursor and a ring on what would move
+cv.addEventListener('pointermove', ev => {
+  if (ev.buttons || drag || ev.pointerType !== 'mouse') return;
+  const h = NT.drawing ? null : grab360(ev, false), was = hover360;
+  hover360 = h ? { ...h, x: ev.clientX, y: ev.clientY } : null;
+  cv.style.cursor = h ? 'ns-resize' : '';
+  if (!!was !== !!hover360 || (was && hover360 && (was.m !== hover360.m || was.part !== hover360.part))) draw360();
+});
+cv.addEventListener('pointerleave', () => { if (hover360 && !drag) { hover360 = null; cv.style.cursor = ''; draw360(); } });
 
 // ---------------- hooks into the 360 view ----------------
 const prevClick = hooks.panoClick;
-hooks.panoClick = ev => { if (mode) { clickAt(ev.clientX, ev.clientY, '360'); return true; } return prevClick ? prevClick(ev) : false; };
+hooks.panoClick = ev => {
+  if (mode) { clickAt(ev.clientX, ev.clientY, '360'); return true; }
+  const h = NT.drawing ? null : grab360(ev, true);   // a tap on a measurement selects it (then a finger can drag it)
+  if (h) { selected = h.m.id; refreshList(); redraw(); return true; }
+  return prevClick ? prevClick(ev) : false;
+};
 const prevAfter = hooks.afterDraw;
 hooks.afterDraw = () => { if (prevAfter) prevAfter(); draw360(); };
 cv.addEventListener('pointermove', ev => { if (mode && !ev.buttons) hoverAt(ev.clientX, ev.clientY, '360'); });
 const prevKey = hooks.keydown;
 hooks.keydown = ev => {
   const k = ev.key;
-  if (drag && k === 'Escape') { if (drag.moved) setEnd(drag.m, drag.end, drag.from, drag.err, drag.src); drag.cancelled = true; refreshList(); redraw(); return true; }
+  if (drag && k === 'Escape') { if (drag.moved) restore(drag.m, drag.snap); drag.cancelled = true; refreshList(); redraw(); return true; }
   if (mode) {
     if (k === 'Escape') { stop(); return true; }
     if (k === 'Backspace') { ev.preventDefault(); mode.a = null; hoverPt = null; bannerText(); redraw(); return true; }
@@ -420,7 +553,8 @@ function detText(m) {
   const p = parts(m.a, m.b);
   return `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)} · ends ${above(m.a).toFixed(2)} m and ${above(m.b).toFixed(2)} m above the floor` +
     (m.srcA === 'plane' || m.srcB === 'plane' ? ' · one end on the floor/ceiling height, not on lidar points' : '') +
-    (m.srcA === 'plan' || m.srcB === 'plan' ? ' · moved on the floor plan (height kept)' : '');
+    (/plan/.test(m.srcA) || /plan/.test(m.srcB) ? ' · moved on the floor plan' : '') +
+    (/height/.test(m.srcA) || /height/.test(m.srcB) ? ' · height set in the 360 view' : '');
 }
 function liveRow(m) {   // while dragging: just the numbers of that row, so the list does not flicker
   const row = list.querySelector(`.ms-item[data-id="${m.id}"]`); if (!row) return;
@@ -455,6 +589,6 @@ async function load() {
 }
 addEventListener('pagehide', () => { if (storage === 'file' && saveTimer) { clearTimeout(saveTimer); fetch('api/measurements', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doc), keepalive: true }).catch(() => { }); } });
 
-window.__measure = { get doc() { return doc; }, get mode() { return mode; }, get storage() { return storage; }, get selected() { return selected; }, get dragging() { return !!drag; }, start, stop, clickAt, jump, hit360, hitCloud, parts, resetEnds, endAt, wallAt, onSameWall, grazes };
+window.__measure = { get doc() { return doc; }, get mode() { return mode; }, get storage() { return storage; }, get selected() { return selected; }, get dragging() { return !!drag; }, get drag() { return drag; }, start, stop, clickAt, jump, hit360, hitCloud, parts, resetEnds, endAt, grabPlan, grab360, heightAt, wallAt, onSameWall, grazes };
 load();
 })();

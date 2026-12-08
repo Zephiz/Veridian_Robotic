@@ -39,6 +39,22 @@ const o0 = await ev(() => ({ ...window.__viewer.mv }));
 await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 30, { steps: 5 }); await page.mouse.up();
 const o1 = await ev(() => ({ ...window.__viewer.mv }));
 check('plan pans with a drag (no jump)', Math.abs(o1.ox - o0.ox - 40) < 2 && Math.abs(o1.oy - o0.oy - 30) < 2 && Math.abs(await ev(() => window.__viewer.st.frame / window.__viewer.FPS) - 40) < 0.2, `moved ${(o1.ox - o0.ox).toFixed(0)}, ${(o1.oy - o0.oy).toFixed(0)} px`);
+// panned so the robot is off the visible part: the plan stays where it was left (it used to snap back to the robot)
+const rb = await ev(() => window.__viewer.mapXY(40)), away = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+const dxy = [rb.x < away.x ? -1 : 1, rb.y < away.y ? -1 : 1].map(v => v * 0.45);   // drag the robot toward the far side and beyond
+await page.mouse.move(away.x, away.y); await page.mouse.down(); await page.mouse.move(away.x + dxy[0] * box.width * 1.6, away.y + dxy[1] * box.height * 1.6, { steps: 8 }); await page.mouse.up();
+const o2 = await ev(() => ({ ...window.__viewer.mv })); await ev(() => window.__viewer.drawMap()); await page.waitForTimeout(400);
+const o3 = await ev(() => ({ ...window.__viewer.mv })), rOff = await ev(() => window.__viewer.mapXY(40));
+const offView = rOff.x < box.x || rOff.x > box.x + box.width || rOff.y < box.y || rOff.y > box.y + box.height;
+check('a pan away from the robot stays put', offView && o3.ox === o2.ox && o3.oy === o2.oy && o3.follow === false, `robot at ${Math.round(rOff.x - box.x)}, ${Math.round(rOff.y - box.y)} in a ${Math.round(box.width)} x ${Math.round(box.height)} plan, offset kept`);
+await page.mouse.move(box.x + 30, box.y + 4);   // off the plan, so no hover tip
+await shot(page, '00c_plan_pan_stays');
+await ev(() => { window.__viewer.seekTime(40.5); window.__viewer.drawMap(); });
+const o4 = await ev(() => ({ ...window.__viewer.mv }));
+check('... also while the video moves on', o4.ox === o2.ox && o4.oy === o2.oy, '');
+await ev(() => { const z0 = window.__viewer.mv.z; window.__viewer.resetMap(); window.__viewer.zoomMap(z0); });
+check('reset (⟲) follows the robot again', await ev(() => window.__viewer.mv.follow), '');
+await ev(() => window.__viewer.seekTime(40));
 const p50 = await ev(() => window.__viewer.mapXY(50));
 await page.mouse.move(p50.x, p50.y); await page.waitForTimeout(150); await page.mouse.move(p50.x + 1, p50.y); await page.waitForTimeout(900); await page.mouse.move(p50.x, p50.y); await page.waitForTimeout(300);
 const prev = await ev(() => { const t = document.getElementById('mapTip'), c = t.querySelector('canvas'); if (t.style.display !== 'block' || !c) return null;
