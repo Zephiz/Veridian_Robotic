@@ -12,7 +12,8 @@
     "check": "node Robot360/pipeline/robot-check.mjs",
     "new": "node Robot360/pipeline/new-session.mjs",
     "process": "node Robot360/pipeline/process-session.mjs",
-    "view": "node Robot360/pipeline/viewer-template/serve.mjs"
+    "view": "node Robot360/pipeline/viewer-template/serve.mjs",
+    "test:hooks": "node .claude/hooks/test-guard.mjs"
   },
   "dependencies": {
     "web-ifc": "^0.0.81"
