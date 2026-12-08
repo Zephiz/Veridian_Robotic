@@ -215,7 +215,7 @@ function folderStatus(dir) {
     row('x5\\ .lrv', lrv.length > 0 || !!(inp('lrv') && existsSync(inp('lrv'))), lrv.join(', ') || 'missing: copied together with the 360 original'),
     row('frontcam\\ front camera', front.length > 0 || !!(inp('frontcam') && existsSync(inp('frontcam'))), front.join(', ') || (meta2.cams ? 'missing: copied from the robot' : 'missing: copy from the controller')),
     row('rearcam\\ rear camera', rear.length > 0, rear.join(', ') || (meta2.cams ? 'missing: copied from the robot' : 'not recorded'), !!meta2.cams),
-    row('export\\ stitched .mp4', !!exportFile, exportFile ? basename(exportFile) : 'missing: stitch on the 8K laptop'),
+    row('export\\ stitched .mp4', !!exportFile, exportFile ? basename(exportFile) : 'none yet: Process stitches it (Insta360 MediaSDK, 4K)', false),
     row('extras\\ notes.txt', files('extras').includes('notes.txt'), files('extras').join(', ') || 'none', false),
     row('session.json site/floor/route', !!(meta.site && meta.floor && meta.route), [meta.site, meta.floor, meta.route].filter(Boolean).join(' / ') || 'missing', false),
   ];
@@ -668,11 +668,12 @@ const actions = {
     const jpg = join(os.tmpdir(), 'export_check.jpg');
     const d = await run('ffmpeg', ['-v', 'error', '-ss', '10', '-i', f, '-frames:v', '1', '-vf', 'scale=1600:-2', '-y', jpg], { timeoutMs: 300000 });
     const v = Object.fromEntries((p.out.match(/(\w+)=([^|\n]+)/g) || []).map(s => s.split('=')));
-    const okCodec = v.codec_name === 'hevc', okSize = (v.width === '7680' && v.height === '3840') || (v.width === '5760' && v.height === '2880');
+    // 4K (the SDK default, H.264) or larger; 8K needs H.265 (hardware H.264 stops at 4096 px)
+    const w = +v.width, h = +v.height, okSize = w >= 3840 && w === 2 * h, okCodec = v.codec_name === 'hevc' || (v.codec_name === 'h264' && w <= 4096);
     const frameOk = d.code === 0 && existsSync(jpg) && statSync(jpg).size > 10000;
     const ok = p.code === 0 && okCodec && okSize && frameOk;
     return { ok, file: f, frame: frameOk ? readFileSync(jpg).toString('base64') : null,
-      out: `${f}\n${p.out.trim()}\n\ncodec ${v.codec_name} ${okCodec ? 'OK' : '(expected hevc)'} · ${v.width}x${v.height} ${okSize ? 'OK' : '(expected 7680x3840)'} · ` +
+      out: `${f}\n${p.out.trim()}\n\ncodec ${v.codec_name} ${okCodec ? 'OK' : '(expected h264 at 4K or hevc)'} · ${v.width}x${v.height} ${okSize ? 'OK' : '(expected 3840x1920 or larger, 2:1)'} · ` +
         `fps ${v.r_frame_rate}${v.r_frame_rate === '30000/1001' ? ' OK' : ' (expected 30000/1001)'} · ${(+v.duration / 60).toFixed(1)} min\n` +
         `frame at 10 s: ${frameOk ? 'decodes OK' : 'FAILED ' + d.out.trim()}` };
   },

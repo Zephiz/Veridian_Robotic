@@ -43,18 +43,19 @@ AFTER
                   scp -r user@10.21.31.106:/var/opt/robot/data/maps/map-YYYYMMDD-HHMMSS "<session folder>\robot\"
  12. x5\        from the X5 card: VID_..._00_....insv and the matching LRV_..._01_....lrv (the originals)
  13. frontcam\  the front-camera recording from the controller (.mp4)
- 14. Stitch the 360 video in Insta360 Studio (settings below) and save it into export\
+ 14. Nothing to stitch by hand: Process stitches the 360 video at 4K with the Insta360 MediaSDK into export\.
+     Only on a PC without the SDK: stitch in Insta360 Studio (settings below) and save it into export\
  15. Double-click "Process Session.cmd" and pick the session (or drag the session folder onto it).
      About 15-25 min. When it finishes, the QA report opens: green = fine, yellow = look at it, red = redo something.
  16. Open the viewer: <session>\viewer\Open 360 Viewer.cmd  (a run in a site: "Open Site.cmd")
      Tablets on the same Wi-Fi: node pipeline\viewer-template\serve.mjs --session <name> --lan, open the printed address.
 
-INSTA360 STUDIO EXPORT SETTINGS
+INSTA360 STUDIO EXPORT SETTINGS (only on a PC without the Insta360 MediaSDK, or with --stitch studio)
   - Import VID_..._00_....insv (keep the LRV file next to it).
   - Trim: do NOT trim the start. Trimming the end is fine (the pipeline also corrects a trimmed start, but don't rely on it).
   - FlowState Stabilization: ON.  Direction Lock: on or off, either works.  Tilt Recovery / Jitter restoration: off.
-  - Export: 360 Video, 8K 7680 x 3840 (5.7K 5760 x 2880 also works), frame rate "match source", H.265, default bitrate.
-  - The laptop's GPU crashed on 8K exports: stitch on the gaming PC and bring the .mp4 back.
+  - Export: 360 Video, 4K 3840 x 1920 (5.7K and 8K also work), frame rate "match source".
+  - The laptop's GPU crashed on 8K exports in Studio (the SDK stitches 8K on it without trouble).
 
 IF THE QA REPORT SHOWS RED OR YELLOW
   X5 <-> robot timing       Sync turns missing or too gentle, or the X5 started after mapping. Redo the run if red.

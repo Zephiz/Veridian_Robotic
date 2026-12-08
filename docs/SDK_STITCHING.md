@@ -65,4 +65,6 @@ The gyro-drift warning comes from the X5 gyro and the robot path, so it appears 
 
 - 4K / 24 fps: derive it from the 8 Dec office run's 8K recording once it is in Drive and compare stop stills and the 360 view.
   The pipeline flags an export whose frame rate differs from the `.insv`, so a real 24 fps test needs a 24 fps recording.
-- Wire the SDK into `process` (proposal in the thread; not built yet).
+- Wired in (8 Dec): `process` stitches by itself when `export\` is empty (`lib/stitch.mjs`). 4K at 30 Mbps is the default
+  (Hafiz, 8 Dec: 4K detail is enough for now). Use `--stitch 8k` or session.json `"stitch": "8k"` for full size, and
+  `--stitch studio` to wait for a Studio export. A Studio export in `export\` is always used as it is.

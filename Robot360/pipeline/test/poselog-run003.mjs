@@ -9,6 +9,7 @@
 //   node test/poselog-run003.mjs [fixtures/run003 folder] [--write <pose_log.jsonl>]
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import os from 'node:os';
 import { readMap } from '../lib/map.mjs';
 import { readImu, activity, gyroBias, yawRate } from '../lib/insv.mjs';
 import { fitRobot } from '../lib/sync.mjs';
@@ -41,7 +42,7 @@ for (let tr = tStart; tr <= tEnd; tr += 0.1) {
     roll: 0, pitch: 0, yaw: +(wrap180(p.yaw + noise(0.3)) * d2r).toFixed(5), loc: lost ? 1 : 0, conf: lost ? 0.1 : 0.95, reloc: 1, rtime: null }));
 }
 lines.push('{"t": 17964');   // a line cut off by a crash
-const out = opt('--write') || join(process.env.TMPDIR || '/tmp', 'pose_log_run003_synthetic.jsonl');
+const out = opt('--write') || join(os.tmpdir(), 'pose_log_run003_synthetic.jsonl');
 writeFileSync(out, lines.join('\n') + '\n');
 
 const plog = readPoseLogs([out]), kf = keyframesFromLog(plog.samples);

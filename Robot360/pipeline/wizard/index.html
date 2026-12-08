@@ -147,11 +147,11 @@ const STEPS = [
       '<li><b>X5</b>: downloaded over the X5 Wi-Fi after the robot files (about 30 s per GB; the laptop leaves the robot Wi-Fi meanwhile). Or put the X5 card in a card reader and it is copied from there. The card is never wiped.</li></ul>' +
       'Then put the laptop on the office Wi-Fi so Google Drive uploads the session.',
     expect: 'Map, on-board recording, X5, front and rear camera all ✓. The stitched export comes next.' },
-  { id: 'stitch', where: 'other', title: 'Stitch the 360 video (8K laptop)', kind: 'stitch',
-    what: () => `On the 8K laptop, in Insta360 Studio: open the <code>VID_…_00_…</code> (.insv from the card, or .mp4 from the X5 Wi-Fi) in <code>My Drive\\Sync_Workspace\\Robot360_Data\\sessions\\${esc(S.session || '<session>')}\\x5</code> (wait until Drive has it). ` +
-      'Export with Studio\'s <b>default name and folder</b>: the wizard finds the export by its name and puts it in <code>export\\</code>.',
-    checks: ['Do NOT trim the start (trimming the end is fine)', 'FlowState ON · Direction Lock on or off · Tilt Recovery / Jitter restoration OFF', 'Export: 360 Video, 8K 7680 x 3840, frame rate "match source", H.265'],
-    expect: '<b>Check export</b> shows hevc, 7680x3840, 30000/1001 fps and a sensible 360 picture.' },
+  { id: 'stitch', where: 'gaming', title: 'Stitch the 360 video (automatic)', kind: 'stitch',
+    what: () => 'Nothing to do by hand: <b>Process</b> stitches the 360 video at 4K with the Insta360 MediaSDK and saves it in <code>export\\</code>. ' +
+      `Only on a PC without the SDK (it looks in <code>Desktop\\Insta360_SDK</code>, or set <code>INSTA360_MEDIASDK</code>): in Insta360 Studio open the <code>VID_…_00_…</code> in <code>My Drive\\Sync_Workspace\\Robot360_Data\\sessions\\${esc(S.session || '<session>')}\\x5</code> and export with Studio's <b>default name and folder</b>; the wizard finds it and puts it in <code>export\\</code>.`,
+    checks: ['Studio only: do NOT trim the start (trimming the end is fine)', 'Studio only: FlowState ON · Direction Lock on or off · Tilt Recovery / Jitter restoration OFF', 'Studio only: 360 Video, 4K 3840 x 1920 or larger, frame rate "match source"'],
+    expect: 'After Process, <b>Check export</b> shows 3840x1920 (or larger), 30000/1001 fps and a sensible 360 picture.' },
   { id: 'process', where: 'gaming', title: 'Process the run', kind: 'process',
     what: 'On the processing laptop (any laptop or PC with the code, ffmpeg and Google Drive): update the code, wait for Drive to have the session, open this wizard there (<code>Robot360\\Capture Wizard.cmd</code>), pick the session and press <b>Process</b> (15-25 min; it can run unattended).',
     checks: ['git pull done', 'Drive shows the session fully downloaded (x5 and export are large)'],

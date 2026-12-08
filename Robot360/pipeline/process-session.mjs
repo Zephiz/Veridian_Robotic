@@ -1,5 +1,6 @@
 // Robot360 - turn one recording session into a 360 viewer with a QA report.
-// usage: node process-session.mjs [session folder] [--redo all|transcode,front,body,calib,cloud] [--no-wait]
+// usage: node process-session.mjs [session folder] [--redo all|stitch,transcode,front,body,calib,cloud] [--stitch 4k|8k|studio] [--no-wait]
+//   With no export in export\, the Insta360 MediaSDK stitches one (4K unless --stitch 8k; --stitch studio waits for Studio).
 //   Without a folder it lists the sessions in the data folder (see lib/paths.mjs) and asks which one.
 //   Slow steps are remembered in work\steps.json and skipped next time unless their inputs changed (or --redo).
 import { existsSync, readdirSync, statSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, renameSync, rmSync } from 'node:fs';
@@ -20,6 +21,7 @@ import { buildTrack, shiftedHeading, findEvents, tourData } from './lib/track.mj
 import { readPcd, floorCeil, voxel, packForViewer, calibrate, yawOffsets, smoothYaw } from './lib/calib.mjs';
 import { writeReport } from './lib/qa.mjs';
 import { writeLas, checkLas, mapTime } from './lib/las.mjs';
+import { STITCH_SIZES, DEFAULT_STITCH, STITCH_VERSION, EXE, sdkExportName, sdkExportSize, findStitcher, stitch } from './lib/stitch.mjs';
 
 const VERSION = 1;
 import { SESSIONS, MOUNT_FILE, MOUNT_SEED } from './lib/paths.mjs';
@@ -143,11 +145,11 @@ async function waitForExport(sess, cfg) {
 
 function studioInstructions(sess, insv, lrv) {
   return [
-    'Stitch the 360 video in Insta360 Studio (the one step done by hand):',
+    'Stitch the 360 video in Insta360 Studio (this PC has no Insta360 MediaSDK, or --stitch studio was given):',
     `  1. Open ${insv} in Studio${lrv ? ' (keep the LRV file next to it)' : ''}.`,
     '  2. Do NOT trim the start. Trimming the end is fine.',
     '  3. FlowState Stabilization ON. Direction Lock on or off - either works.',
-    '  4. Export as 360 Video, 8K (7680 x 3840; 5.7K also works), frame rate "match source", H.265.',
+    '  4. Export as 360 Video, 4K (3840 x 1920; 5.7K and 8K also work), frame rate "match source".',
     `  5. Save it into ${join(sess, 'export')}`,
   ].join('\n');
 }
@@ -268,16 +270,41 @@ async function main() {
     rows: fit.turns.map(t => [`${t.a.toFixed(1)}-${t.b.toFixed(1)}`, `${(t.a - fit.D).toFixed(1)}-${(t.b - fit.D).toFixed(1)}`, t.robot.toFixed(1), t.camera.toFixed(1), (t.camera - t.robot).toFixed(1)]) });
 
   // ---------------------------------------------------------------- 4. the stitched export
-  head('Checking the stitched 360 export');
+  // With no export yet, the Insta360 MediaSDK stitches one into export\ (lib/stitch.mjs): 4K by default, --stitch 8k
+  // (or session.json "stitch": "8k") for full size, --stitch studio to wait for a Studio export instead. A Studio
+  // export in export\ is always used as it is.
+  head('Getting the stitched 360 export');
+  const stitchWant = String(opt('--stitch') || cfg.stitch || DEFAULT_STITCH).toLowerCase();
+  if (stitchWant !== 'studio' && !STITCH_SIZES[stitchWant]) throw new Error(`--stitch ${stitchWant}: use ${Object.keys(STITCH_SIZES).join(', ')} or studio.`);
+  const madeSize = sdkExportSize(inp.export);
+  let stitchedBy = inp.export ? (madeSize ? `Insta360 MediaSDK (${madeSize.toUpperCase()})` : 'Insta360 Studio') : null;
+  if (stitchWant !== 'studio') {
+    const out = join(sess, 'export', sdkExportName(id, stitchWant)), key = `${STITCH_VERSION}|${fileSig(inp.insv)}|${stitchWant}`;
+    if (!inp.export || (madeSize && (madeSize !== stitchWant || !done('stitch', key, [out])))) {
+      const exe = findStitcher();
+      if (!exe) log(`  The Insta360 MediaSDK is not on this PC (no ${EXE}; set INSTA360_MEDIASDK to its folder), so the export comes from Studio.`);
+      else {
+        mkdirSync(dirname(out), { recursive: true });
+        await videoStep('stitch', key, [out], async () => {
+          log(`  stitching ${basename(inp.insv)} at ${stitchWant.toUpperCase()} with ${exe}`);
+          const r = await stitch(exe, inp.insv, part(out), stitchWant, { onProgress: f => progress('stitching', f) });
+          log(`  stitched in ${(r.seconds / 60).toFixed(1)} min`);
+        });
+        // an export of the other size that this pipeline made earlier is replaced (never a Studio export)
+        for (const f of listFiles(join(sess, 'export'), /_360_sdk_\w+\.mp4$/i)) if (f !== out) { rmSync(f); log(`  removed ${basename(f)} (stitched here earlier at another size)`); }
+        inp.export = out; stitchedBy = `Insta360 MediaSDK (${stitchWant.toUpperCase()})`;
+      }
+    }
+  }
   if (!inp.export) {
     log(studioInstructions(sess, inp.insv, inp.lrv));
     if (flag('--no-wait') || !process.stdin.isTTY) { log('\nRun this again once the export is in the export folder.'); process.exitCode = 2; return; }
-    inp.export = await waitForExport(sess, cfg); log('');
+    inp.export = await waitForExport(sess, cfg); log(''); stitchedBy = 'Insta360 Studio';
   }
   const pe = probe(inp.export), fps = pe.video.fps, fpsStr = pe.video.rate;
   log(`  ${basename(inp.export)}: ${pe.video.width} x ${pe.video.height}, ${fps.toFixed(3)} fps, ${pe.duration.toFixed(1)} s`);
   if (Math.abs(pe.video.width - 2 * pe.video.height) > 2) throw new Error(`${inp.export} is ${pe.video.width} x ${pe.video.height}, not a 2:1 360 video. Export it as "360 Video" in Studio.`);
-  check('Export format', pe.video.width >= 5760 ? 'ok' : 'warn', `${pe.video.width} x ${pe.video.height}, ${fps.toFixed(2)} fps`, '8K or 5.7K recommended; paused frames are shown at this size.');
+  check('Export format', pe.video.width >= 3840 ? 'ok' : 'warn', `${pe.video.width} x ${pe.video.height}, ${fps.toFixed(2)} fps, stitched by ${stitchedBy}`, '4K or larger; paused frames are shown at this size (--stitch 8k for sharper ones).');
   if (pi.video && Math.abs(pi.video.fps - fps) > 0.01) check('Export frame rate', 'fail', `${fps.toFixed(3)} fps vs. ${pi.video.fps.toFixed(3)} fps original`, 'Export with frame rate "match source".');
 
   // ---------------------------------------------------------------- 5. 4K copy + motion + robot-body band (one pass)
@@ -290,7 +317,7 @@ async function main() {
       `[0:v]split=3[a][b][c];[a]scale=3840:1920:flags=bicubic:in_range=${range}:out_range=tv,format=yuv420p[v4k];[b]scale=192:96:flags=area,format=gray[m];[c]crop=iw:ih/4:0:ih*3/4,scale=960:120:flags=area,format=gray[band]`,
       '-map', '[v4k]', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'faster', '-crf', '20', '-profile:v', 'high', '-level', '5.1', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0',
       '-c:a', 'copy', '-movflags', '+faststart', '-color_range', 'tv', part(pano),
-      '-map', '[m]', '-f', 'rawvideo', part(motRaw), '-map', '[band]', '-f', 'rawvideo', part(bandRaw)], { total: pe.duration, label: 'converting 8K -> 4K' });
+      '-map', '[m]', '-f', 'rawvideo', part(motRaw), '-map', '[band]', '-f', 'rawvideo', part(bandRaw)], { total: pe.duration, label: 'making the 4K copy' });
   });
   const N = Math.floor(statSync(bandRaw).size / (960 * 120));
   log(`  ${N} frames (${(N / fps).toFixed(2)} s); 4K copy ${mb(statSync(pano).size)}`);
@@ -582,7 +609,7 @@ async function main() {
   ] });
   const verdict = writeReport(join(qa, 'report.html'), { title, when: new Date().toLocaleString('en-GB'), checks, inputs, sections, images });
 
-  cfg.processed = { at: new Date().toISOString(), pipeline: VERSION, verdict, viewer: 'viewer', report: 'qa/report.html', path_source: plog ? (plog.onboard ? 'onboard_bag' : 'pose_log') : 'mapping',
+  cfg.processed = { at: new Date().toISOString(), pipeline: VERSION, verdict, viewer: 'viewer', report: 'qa/report.html', path_source: plog ? (plog.onboard ? 'onboard_bag' : 'pose_log') : 'mapping', stitched_by: stitchedBy,
     sync: { x5_minus_robot_s: +(-fit.D).toFixed(3), export_frame_offset: Ef, front_minus_export_s: hasFront ? +ctrlOffset.toFixed(3) : null, rear_minus_export_s: rearOffset !== null ? +rearOffset.toFixed(3) : null },
     camera: { height_above_floor_m: +camHeight.toFixed(3), cz: cal.cz, dfwd: cal.dfwd, dleft: cal.dleft, mount_yaw_deg: +wrap180(cal.dyaw).toFixed(2) },
     inputs: { map: inp.map, poselog: plog ? plog.files : [], insv: inp.insv, lrv: inp.lrv, frontcam: inp.frontcam, rearcam: inp.rearcam, export: inp.export } };
@@ -640,7 +667,7 @@ ${hasFront ? `  - Front camera: ${basename(inp.frontcam)}, front_t = video_t ${c
     ${(-cal.dleft).toFixed(2)} m right of the lidar pose. Floor ${fc.floorZ} m, ceiling ${fc.ceilZ} m (lidar height).
   - Robot forward in the export is measured every frame from the robot body at the bottom of the picture.
 
-Sharing: copy this whole viewer folder. The full-size paused frames need the 8K export too
+Sharing: copy this whole viewer folder. The full-size paused frames need the stitched export too
 (${inp.export}); without it the viewer uses the 4K copy when paused.
 `;
 }

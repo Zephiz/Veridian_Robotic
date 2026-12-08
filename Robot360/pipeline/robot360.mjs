@@ -26,7 +26,7 @@ if (!cmd || !COMMANDS[cmd]) {
   console.log(`robot360 <command>
   log [--check]        robot pose logger for route runs (read-only); --check = 2-minute robot check
   new <name>           make a new session folder
-  process [session]    process a session (--redo all|transcode,front,body,calib,cloud, --no-wait)
+  process [session]    process a session (--redo all|stitch,transcode,front,body,calib,cloud, --stitch 4k|8k|studio, --no-wait)
   view [--session x]   open a session's viewer
   las <pcd|map|session> [out.las]   point cloud at full detail as LAS (CloudCompare)
   view --site <site>   open a site: runs by start time, floors, compare, issues, reports

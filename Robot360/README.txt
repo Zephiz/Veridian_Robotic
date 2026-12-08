@@ -45,7 +45,8 @@ What "Process Session" does
       pose log (robot\pose_log.jsonl) when the session has one, else from the mapping run's poses.txt.
    3. Lines up X5 and robot time: the X5's gyro against every turn between robot keyframes, searched over the
       whole recording (clocks are not used, so device clocks don't need syncing).
-   4. Checks the stitched export. If it's missing, prints the Studio settings and waits for it to appear.
+   4. Stitches the 360 video with the Insta360 MediaSDK when export\ is empty (4K; --stitch 8k for full size).
+      Without the SDK on this PC (or with --stitch studio) it prints the Studio settings and waits for an export.
    5. Makes the 4K playback copy (the slowest step, ~10 min for a 4 min run), decode-checked, and one small
       picture per second for the timeline and floor-plan hover previews (viewer\data\thumbs).
    6. Checks the export starts at the first recorded frame (picture motion vs. the LRV, and sound).
