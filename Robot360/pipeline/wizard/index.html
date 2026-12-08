@@ -335,7 +335,7 @@ function body(s) {
         ${isMap() ? '' : `<label class="tick"><input type="checkbox" ${r.staged ? 'checked' : ''} onchange="setRun('staged', this.checked)"> Change-detection run: stage changes before recording (adds a step)</label>`}
         <div class="grid2" style="margin-top:10px"><span>Session name</span><input type="text" id="sName" value="${esc(P().name)}"></div>
         ${needsSetup() ? dataHtml() : ''}<div class="row"><button class="b primary" onclick="doNew(this)" ${needsSetup() ? 'disabled title="Set the data folder first"' : ''}>Start this run</button></div>${outBox('session')}
-        <div class="label">Or continue a session made earlier today</div><div id="sessList"></div>${needsSetup() ? '' : dataHtml()}`;
+        <div class="label">Or continue a session made earlier today</div><div id="sessList"></div>${needsSetup() ? '' : dataHtml()}${freshHtml()}`;
     }
     case 'staged': return `${noSess}<div class="row"><button class="b" onclick="openF('staged')">Open staged_changes.txt</button></div>`;
     case 'run': return `${noSess}<div class="label">1. Check</div><div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button><button class="b primary" onclick="doX5(this,'check','x5ready')">Check X5</button></div>${outBox('ready')}${outBox('x5ready')}
@@ -494,6 +494,42 @@ async function doRun(b, action, box) {
     if (action === 'runStop' && r.parts?.bag) S.rec = null;
     const good = action === 'runStatus' ? !!(r.running && r.running.bag && r.running.front && r.running.rear && r.running.x5 !== false) : r.ok;
     setOut(box, head, good ? 'ok' : 'bad', r.out || r.error);
+  });
+}
+// Start today fresh: list everything of today's runs (Drive, robot, X5 card), tick, delete after one confirm
+let FRESH = null;
+function freshHtml() {
+  const F = FRESH || {}, L = F.list, mb = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB';
+  let h = '<div class="note">Deletes today\'s runs everywhere so the next run starts clean: today\'s sessions in Google Drive, the robot\'s path recordings and camera files from today, and today\'s clips on the X5 card. Never maps, older runs, code or settings. Listing the X5 card takes the laptop off the robot Wi-Fi for about half a minute.</div>' +
+    '<div class="row"><button class="b" onclick="freshList(this)">List today\'s files</button></div>';
+  if (F.busy) h += '<div class="note">' + esc(F.busy) + '</div>';
+  if (L) {
+    h += (L.notes || []).map(n => '<div class="warnbox">' + esc(n) + '</div>').join('');
+    if (!L.items.length) h += '<div class="verdict ok">Nothing from today (' + esc(L.day) + ') found.</div>';
+    else h += '<table class="st">' + L.items.map((i, k) => '<tr><td><input type="checkbox" class="frTick" data-k="' + k + '" checked></td><td>' + esc(i.where) + '</td><td>' + esc(i.name) + (i.detail ? ' <span class="note">(' + esc(i.detail) + ')</span>' : '') + '</td><td>' + mb(i.size) + '</td></tr>').join('') + '</table>' +
+      '<div class="row"><button class="b danger" onclick="freshDelete(this)">Delete the ticked files</button></div>';
+  }
+  if (F.result) h += '<div class="verdict ' + (F.result.ok ? 'ok' : 'bad') + '">' + (F.result.ok ? 'Deleted' : 'Not everything was deleted') + '</div><pre class="out">' + esc(F.result.out || F.result.error || '') + '</pre>';
+  return '<details ' + (S.freshOpen ? 'open' : '') + ' ontoggle="S.freshOpen = this.open; save()"><summary class="note">Start today fresh (delete today\'s runs)</summary>' + h + '</details>';
+}
+async function freshList(b) {
+  FRESH = { busy: 'Listing… (Drive, then the robot, then the X5 card: up to a minute)' }; render();
+  try { FRESH = { list: await api('freshList', {}) }; } catch (e) { FRESH = { result: { ok: false, error: e.message } }; }
+  render();
+}
+async function freshDelete(b) {
+  const L = FRESH && FRESH.list; if (!L) return;
+  const pick = [...document.querySelectorAll('.frTick')].filter(c => c.checked).map(c => L.items[Number(c.dataset.k)]);
+  if (!pick.length) return alert('Nothing ticked.');
+  const where = [...new Set(pick.map(i => i.where))].join(', '), size = pick.reduce((s, i) => s + i.size, 0);
+  if (!confirm('Delete ' + pick.length + ' item(s), ' + (size / 1e9).toFixed(2) + ' GB, from: ' + where + '?\n\nThe robot and the X5 card have no recycle bin: this cannot be undone there. Google Drive keeps deleted files in its trash for 30 days.')) return;
+  await busy(b, 'Deleting… (up to a minute)', async () => {
+    const r = await api('freshDelete', { ids: pick.map(i => i.id) });
+    FRESH = { result: r };
+    // the wizard forgets today's runs too: no session picked, results and ticks cleared on both tabs
+    const gone = new Set(pick.filter(i => i.id.startsWith('session:')).map(i => i.name));
+    for (const t of [S, ...Object.values(S.tabs || {})]) if (t && (!t.session || gone.has(t.session))) Object.assign(t, { session: null, outputs: {}, checks: {} });
+    S.rec = null; save(); await refresh(); render();
   });
 }
 // One part at a time: Start / Stop / Is it recording? for each part. only = some parts, shown open (the mapping steps use the X5 row).

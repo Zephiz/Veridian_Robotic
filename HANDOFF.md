@@ -176,3 +176,7 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 - 2026-12-08 13:10 (capture laptop): X5 over Bluetooth tried on the X5: status works (~1 s), Wi-Fi off/on over
   Bluetooth works (hotspot up 12 s after Wi-Fi-on while the link is held). Check X5 now = Bluetooth state, Wi-Fi on
   over Bluetooth, hop for battery and card (14 s, checked twice in a row). Start/stop over Bluetooth not tried yet.
+- 2026-12-08 14:10 (capture laptop): today's runs deleted on Hafiz's go-ahead (Drive session 2026-12-08_office_l3_route,
+  12 X5 files of 8 Dec, robot bags _route/_2/_3 + logs; maps, 7 Dec and code untouched). New in step 1: "Start today
+  fresh" lists today's sessions, robot recordings and X5 clips with sizes and deletes the ticked ones after one confirm
+  (checked with a dummy session + a dummy robot folder; X5 listing checked, X5 delete path is the one used above).

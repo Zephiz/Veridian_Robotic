@@ -12,7 +12,7 @@
 //   node pipeline/wizard/server.mjs [--port 8377] [--no-open]
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, appendFileSync, statfsSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, appendFileSync, statfsSync, unlinkSync, rmSync } from 'node:fs';
 import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
@@ -168,6 +168,45 @@ function walk(dir) {           // [count, bytes] of all files below dir
     if (e.isDirectory()) { const [cn, cb] = walk(p); n += cn; b += cb; } else { n++; b += statSync(p).size; }
   }
   return [n, b];
+}
+
+
+// ---------- Start today fresh (Hafiz 8 Dec) ----------
+// Everything of today's runs, listed with sizes; deleted only after the operator confirms that exact list. Today's only:
+// session folders made today (Google Drive), the robot's path recordings named <today>_... and camera parts
+// <cam>_t<epoch today>_pNN.* (also in discarded/), and X5 clips with today's date in their name. Never maps, older runs,
+// the recorder script, code or settings. Day = this laptop's local date.
+const DAY = () => new Date().toLocaleDateString('en-CA');
+const ROBOT_PATH = /^\/home\/[A-Za-z0-9._-]+\/robot360_(bags|cams)(\/discarded)?\/[A-Za-z0-9._-]+$/;
+async function freshScan({ x5 = true } = {}) {
+  const day = DAY(), d8 = day.replace(/-/g, ''), items = [], notes = [];
+  for (const e of safeList(SESSIONS)) {
+    if (!e.isDirectory() || e.name.startsWith('_') || !SAFE_NAME.test(e.name)) continue;
+    const dir = join(SESSIONS, e.name), meta = readJson(join(dir, 'session.json')) || {};
+    const made = meta.created ? new Date(meta.created).toLocaleDateString('en-CA') : null;
+    if (made === day || (!made && e.name.startsWith(day))) { const [n, b] = walk(dir); items.push({ id: 'session:' + e.name, where: 'Google Drive', name: e.name, size: b, detail: n + ' files' }); }
+  }
+  if (await reach()) {
+    const [bs, cs] = await Promise.all([actions.bagStatus(), cams.status({ cams: 'front,rear' }).catch(() => ({ running: {} }))]);
+    if (bs.running || cs.running?.front || cs.running?.rear) notes.push('The robot is recording right now: stop the run first. Nothing on the robot is listed while it records.');
+    else {
+      const r = await ssh('for f in ~/robot360_bags/* ~/robot360_bags/discarded/* ~/robot360_cams/* ~/robot360_cams/discarded/*; do [ -e "$f" ] && echo "$(du -sk "$f" | cut -f1) $f"; done; true', 40000);
+      for (const line of r.out.split('\n')) {
+        const m = line.trim().match(/^(\d+) (\/\S+)$/); if (!m || !ROBOT_PATH.test(m[2])) continue;
+        const name = basename(m[2]), t = name.match(/_t(\d{9,11})_p\d+/);
+        if (name.startsWith(day + '_') || (t && new Date(Number(t[1]) * 1000).toLocaleDateString('en-CA') === day))
+          items.push({ id: 'robot:' + m[2], where: 'Robot', name: m[2].replace(/^\/home\/[^/]+\//, '~/'), size: Number(m[1]) * 1024 });
+      }
+    }
+  } else notes.push('Robot not reachable (' + NOS + '): its files are not listed. Join the robot Wi-Fi and list again.');
+  if (x5) {
+    const re = new RegExp('^(VID|LRV)_' + d8 + '_\\d{6}_\\d{2}_\\d{3}\\.(mp4|insv|lrv)$', 'i');
+    try {
+      const r = await withX5s(async o => (await o.listAll()).filter(e => re.test(e.name || '')).map(e => ({ name: e.name, size: e.size, url: e.fileUrl })));
+      for (const e of r.out) items.push({ id: 'x5:' + e.url, where: 'X5 card', name: e.name, size: e.size });
+    } catch (e) { notes.push('X5 card not listed: ' + e.message.split('\n')[0]); }
+  }
+  return { ok: true, day, items, notes, total: items.reduce((s, i) => s + i.size, 0) };
 }
 
 // ---------- after-run copies and folder checks ----------
@@ -716,6 +755,42 @@ const actions = {
       if (op === 'check' && b.ok) return { ok: true, out: `${b.out.replace(/ · Bluetooth.*/, '')} (Bluetooth) · battery and card not read: the X5 Wi-Fi was not reached\n${e.message}${e.log ? '\n' + e.log.join('\n') : ''}` };
       return { ok: false, error: e.message + '\n' + note + (e.log ? e.log.join('\n') : '') };
     }
+  },
+  // Start today fresh: list (x5 false = skip the X5 card, no Wi-Fi hop), then delete exactly the ticked items that are
+  // still today's and still there (listed again first)
+  async freshList({ x5 = true } = {}) { return freshScan({ x5 }); },
+  async freshDelete({ ids }) {
+    const want = new Set([].concat(ids || []));
+    if (!want.size) return { ok: false, error: 'Nothing ticked.' };
+    if (proc.proc) return { ok: false, error: 'Processing is running: wait for it to finish or stop it first.' };
+    const scan = await freshScan({ x5: [...want].some(i => i.startsWith('x5:')) });
+    if (scan.notes.some(n => /recording right now/.test(n))) return { ok: false, error: scan.notes.join('\n') };
+    const pick = scan.items.filter(i => want.has(i.id)), out = [];
+    for (const i of pick.filter(i => i.id.startsWith('session:'))) {
+      const dir = join(SESSIONS, i.name);
+      rmSync(dir, { recursive: true, force: true });
+      out.push((existsSync(dir) ? 'NOT deleted' : 'deleted') + ': session ' + i.name + ' (' + gb(i.size) + ')');
+    }
+    const rp = pick.filter(i => i.id.startsWith('robot:')).map(i => i.id.slice(6)).filter(p => ROBOT_PATH.test(p));
+    if (rp.length) {
+      const sh = 'SU() { printf "\'\\n" | sudo -S -p \'\' "$@"; }; ' + rp.map(p => 'SU rm -rf -- "' + p + '"; [ -e "' + p + '" ] && echo "NOT deleted: robot ' + p + '" || echo "deleted: robot ' + p + '"; ').join('');
+      const r = await ssh('echo ' + Buffer.from(sh).toString('base64') + ' | base64 -d | bash', 60000);
+      out.push(r.out.trim().replace(/\/home\/[^/]+\//g, '~/') || 'robot: no answer');
+    }
+    const xp = pick.filter(i => i.id.startsWith('x5:'));
+    if (xp.length) {
+      try {
+        const r = await withX5s(async o => {
+          for (let k = 0; k < xp.length; k += 2) await o.deleteClips(xp.slice(k, k + 2).map(i => i.id.slice(3)));   // 1-4 URLs per call
+          const left = new Set((await o.listAll()).map(e => e.name));
+          return xp.map(i => (left.has(i.name) ? 'NOT deleted' : 'deleted') + ': X5 ' + i.name + ' (' + gb(i.size) + ')');
+        });
+        out.push(...r.out);
+      } catch (e) { out.push('X5: NOT deleted (' + e.message.split('\n')[0] + ')'); }
+    }
+    const gone = want.size - pick.length;
+    if (gone) out.push(gone + ' ticked item(s) were no longer there or no longer today\'s: left alone.');
+    return { ok: !out.some(l => /NOT deleted/.test(l)), out: out.join('\n'), day: scan.day };
   },
   // the data folder for this laptop (used from the next time the wizard is opened)
   async setDataRoot({ path }) {
