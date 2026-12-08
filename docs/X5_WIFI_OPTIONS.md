@@ -2,6 +2,14 @@
 
 Research only: nothing here was tried on the X5 or the robot yet. Sources are listed at the end.
 
+**Tried 8 Dec (option 1, capture laptop, X5 firmware A3_1.14.21):** works. `lib/x5ble.py` finds `X5 6K4PBQ` over
+Bluetooth, the handshake is echoed, `0x0F` answers in about 1 s (`0a 06 08 00 10 00 50 00` = not recording). `0x22`
+switched the hotspot off (200 OK) and `0x21` back on: the hotspot appeared 12 s later **only while the Bluetooth link
+was held** (dropped right after sending, it never came up), so the wizard holds the link for the whole Wi-Fi hop.
+Check X5 in the wizard, with the X5 Wi-Fi off: Bluetooth state, Wi-Fi on, hop, battery 37 % and card read, 14 s.
+The X5 has no Bluetooth battery service (only BE80 and the generic ones), so battery and card come over the Wi-Fi.
+Start/stop over Bluetooth not tried yet (no recording was started in this test).
+
 ## The problem
 
 The wizard (`Robot360/pipeline/wizard`, `lib/x5wifi.mjs`, `lib/x5osc.mjs`, [X5_OSC.md](X5_OSC.md)) reaches the X5

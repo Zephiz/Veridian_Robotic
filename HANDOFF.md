@@ -173,3 +173,6 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   waits until Hafiz is back at the office. Also: "Try this" hints under every failed result, from one list of known
   problems (wizard/fixes.js), with safe fix buttons (check again, open a step, start the X5, pick the data folder).
   Page-tested with stubbed robot calls.
+- 2026-12-08 13:10 (capture laptop): X5 over Bluetooth tried on the X5: status works (~1 s), Wi-Fi off/on over
+  Bluetooth works (hotspot up 12 s after Wi-Fi-on while the link is held). Check X5 now = Bluetooth state, Wi-Fi on
+  over Bluetooth, hop for battery and card (14 s, checked twice in a row). Start/stop over Bluetooth not tried yet.

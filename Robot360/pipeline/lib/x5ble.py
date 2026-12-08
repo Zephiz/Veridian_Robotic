@@ -125,11 +125,18 @@ class X5:
                                f"and the Insta360 phone app closed (the X5 takes one Bluetooth client)?")
         self.synced = asyncio.get_running_loop().create_future()
         self.rx = b""
-        c = BleakClient(dev, disconnected_callback=self._gone, timeout=20)
-        await c.connect()
-        self.client = c
-        ch = c.services.get_characteristic(BE81)
-        if not ch: await self.disconnect(); raise RuntimeError("The X5 has no BE81 characteristic (not an X5, or firmware changed).")
+        # Windows sometimes hands back an incomplete service list on a quick reconnect (8 Dec: "no BE81" on the second
+        # connect within a minute): the second try asks the camera again instead of the Windows cache
+        ch = None
+        for attempt in range(2):
+            kw = {} if attempt == 0 or sys.platform != "win32" else {"winrt": {"use_cached_services": False}}
+            c = BleakClient(dev, disconnected_callback=self._gone, timeout=20, **kw)
+            await c.connect()
+            self.client = c
+            ch = c.services.get_characteristic(BE81)
+            if ch: break
+            await self.disconnect(); await asyncio.sleep(1)
+        if not ch: raise RuntimeError("The X5 has no BE81 characteristic (not an X5, or firmware changed).")
         self.wresp = "write-without-response" not in ch.properties
         await c.start_notify(BE82, self._note)
         await self._write(SYNC)
@@ -216,7 +223,7 @@ class X5:
             return {"ok": True, "recording": False, "file": f, "out": f"X5 stopped over Bluetooth{', file ' + f if f else ''}"}
         if op == "wifi-on":
             await self.cmd(WIFI_ON, reply=False)
-            return {"ok": True, "out": "X5 Wi-Fi switched on over Bluetooth (the hotspot takes ~10 s to appear)"}
+            return {"ok": True, "out": "X5 Wi-Fi switched on over Bluetooth (the hotspot appears ~10 s later, while the link is held)"}
         if op == "wifi-off":
             code, _ = await self.cmd(WIFI_OFF)
             return {"ok": code == 0x00C8, "out": f"X5 Wi-Fi off: {RESP.get(code, hex(code))}"}
@@ -239,6 +246,8 @@ async def once(op, name):
     try:
         r = await x.op(op)
         if op == "status" and x.rec_note: r["note_2010"] = x.rec_note[0]
+        # the hotspot only comes up while the link is held (8 Dec: 12 s with the link held, never when dropped at once)
+        if op == "wifi-on": await asyncio.sleep(20); r["out"] += "; link held 20 s"
         return r
     except Exception as e:
         return {"ok": False, "error": str(e) or type(e).__name__}

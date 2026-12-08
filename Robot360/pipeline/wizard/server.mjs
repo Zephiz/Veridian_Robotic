@@ -686,13 +686,15 @@ const actions = {
   // X5 start / stop / status over the camera's Wi-Fi (laptop bench option; the laptop leaves the robot Wi-Fi for ~20 s).
   async x5({ op, session }) {
     const t0 = Date.now(), dir = session ? sessionDir(session) : null;
-    const b = ['status', 'start', 'stop'].includes(op) ? await bleX5(op) : { ok: false };
-    if (b.ok) {
+    // check = Check X5 before the run: recording state over Bluetooth, then battery, card and free space over the X5 Wi-Fi
+    // (the X5 has no battery over Bluetooth, 8 Dec); withX5s switches the X5 Wi-Fi on over Bluetooth first if it is off
+    const b = ['status', 'start', 'stop', 'check'].includes(op) ? await bleX5(op === 'check' ? 'status' : op) : { ok: false };
+    if (b.ok && op !== 'check') {
       if (op === 'start') { X5S.recording = Date.now(); if (dir) setRun(dir, { x5Started: new Date().toISOString(), x5File: null }); }
       if (op === 'stop' && dir && b.file) setRun(dir, { x5File: basename(b.file) });
       return { ok: true, out: `${b.out}${op === 'status' ? '\n(card space is only reported over the X5 Wi-Fi)' : ''}` };
     }
-    const note = b.error ? bleNote(b) + '\n' : '';
+    const note = op === 'check' && b.ok ? `Bluetooth: ${b.out}\n` : b.error ? bleNote(b) + '\n' : '';
     try {
       const r = await withX5s(async (osc) => {
         if (op === 'start') { await osc.startVideo(); X5S.recording = Date.now(); if (dir) setRun(dir, { x5Started: new Date().toISOString(), x5File: null }); return 'X5 recording started'; }
@@ -706,11 +708,14 @@ const actions = {
         const free = Number.isFinite(sp.remainingSpace) ? `, ${gb(sp.remainingSpace * 1024)} free${Number.isFinite(sp.totalSpace) ? ` of ${gb(sp.totalSpace * 1024)}` : ''}` : '';
         const cap = st.state?._captureStatus, hm = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
         if (cap && /idle/i.test(cap)) X5S.recording = null;
-        const rec = cap ? (/idle/i.test(cap) ? 'X5 not recording' : `X5 recording (${cap})`) : X5S.recording ? `X5 started by the wizard at ${hm(X5S.recording)} (check its red light)` : 'X5 recording state not reported: look for its red light';
+        const rec = op === 'check' && b.ok ? (b.recording ? 'X5 recording' : 'X5 not recording') : cap ? (/idle/i.test(cap) ? 'X5 not recording' : `X5 recording (${cap})`) : X5S.recording ? `X5 started by the wizard at ${hm(X5S.recording)} (check its red light)` : 'X5 recording state not reported: look for its red light';
         return `${rec} · battery ${Math.round((st.state?.batteryLevel ?? 0) * 100)}% · card ${st.state?._cardState}${free} · ${i.model} firmware ${i.firmwareVersion}`;
       });
       return { ok: true, ...r, out: `${r.out}\n${note}${r.log.join('\n')}\n(${((Date.now() - t0) / 1000).toFixed(0)} s)` };
-    } catch (e) { return { ok: false, error: e.message + '\n' + note + (e.log ? e.log.join('\n') : '') }; }
+    } catch (e) {
+      if (op === 'check' && b.ok) return { ok: true, out: `${b.out.replace(/ · Bluetooth.*/, '')} (Bluetooth) · battery and card not read: the X5 Wi-Fi was not reached\n${e.message}${e.log ? '\n' + e.log.join('\n') : ''}` };
+      return { ok: false, error: e.message + '\n' + note + (e.log ? e.log.join('\n') : '') };
+    }
   },
   // the data folder for this laptop (used from the next time the wizard is opened)
   async setDataRoot({ path }) {
