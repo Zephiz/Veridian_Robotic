@@ -434,7 +434,9 @@ const actions = {
           return { st, sp: sp?.results?.options || null };
         });
         res.x5 = true; setRun(dir, { x5Started: new Date().toISOString(), x5File: null });
-        const card = r.out.sp && Number.isFinite(r.out.sp.remainingSpace) ? `, card ${gb(r.out.sp.remainingSpace)} free${Number.isFinite(r.out.sp.totalSpace) ? ` of ${gb(r.out.sp.totalSpace)}` : ''}` : '';
+        // the X5 reports card space in KB, not bytes (8 Dec: remainingSpace 228234240, totalSpace 249806848 on a 256 GB card)
+        const kb = v => Number.isFinite(v) ? v * 1024 : NaN, free = kb(r.out.sp?.remainingSpace), total = kb(r.out.sp?.totalSpace);
+        const card = Number.isFinite(free) ? `, card ${gb(free)} free${Number.isFinite(total) ? ` of ${gb(total)}` : ''}` : '';
         out.push(`X5: recording (battery ${Math.round((r.out.st?.state?.batteryLevel ?? 0) * 100)}%${card})\n${r.log.join('\n')}`);
       } catch (e) { res.x5 = false; out.push(`X5: FAILED - ${e.message}${e.log ? '\n' + e.log.join('\n') : ''}\nPress record on the camera itself.`); }
     }
