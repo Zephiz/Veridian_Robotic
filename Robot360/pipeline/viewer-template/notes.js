@@ -105,6 +105,7 @@ function freeAir(x, y, z) {
 // measurement ran diagonally across the floor plan. An edge seen face-on (a box edge) is one-sided too, but compact in
 // depth, so it is not called grazing.
 function rayClusters(o, u, wide) {
+  if (!cloud) return [];   // a run without a lidar cloud (synthetic, or not processed yet): only the floor / ceiling planes
   const P = cloud, ox = o.x, oy = o.y, oz = o.z, ux = u[0], uy = u[1], uz = u[2], hits = [], ang = 0.0065 * wide, r0 = 0.035 * wide;
   for (let i = 0; i < P.length; i += 3) {
     const vx = P[i] - ox, vy = P[i + 1] - oy, vz = P[i + 2] - oz, t = vx * ux + vy * uy + vz * uz;

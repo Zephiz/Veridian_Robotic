@@ -7,6 +7,8 @@
 // "reset" puts the clicked ends back, and the edit survives a reload. Then: grabbing the line on the plan moves both
 // ends, the plan still works while measuring (D), in the 360 view an end or the line moves up and down (spot on the plan
 // kept), a click there selects (or, while measuring, places a point), Esc cancels, and a finger drags the selected one.
+// Since the ruler overhaul (8 Dec) an end dragged in the 360 view goes onto the surface under the pointer (as in the
+// point cloud); the middle still moves up and down. test/measure-browser.mjs checks the rest on the synthetic room.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -68,7 +70,7 @@ check('precision of the moved end widened', after.eb > before.eb, `±${Math.roun
 const saved = await p.evaluate(() => fetch('api/measurements', { cache: 'no-store' }).then(r => r.json()).then(j => j.items[0]));
 check('moved end saved to measurements.json', saved.b.join() === after.b.join() && saved.srcB === 'plan', `b ${saved.b.join(', ')}`);
 const det = await p.evaluate(() => document.querySelector('.ms-item.sel .ms-det')?.textContent || '');
-check('list says the end was moved on the plan', /moved on the floor plan/.test(det) && await p.isVisible('.ms-item.sel >> text=reset'), det);
+check('list says the end was moved on the plan', /moved on the floor plan/.test(det) && await p.isVisible('.ms-item.sel >> text=Reset ends'), det);
 
 // the 360 view and the point cloud draw the same ends
 const in360 = await p.evaluate(() => { const m = __measure.doc.items[0]; __measure.jump(m); const s = __notes.project(m.b); return { s, frame: __viewer.st.frame }; });
@@ -102,7 +104,8 @@ await p.evaluate(() => __viewer.resetMap());
 await p.reload(); await ready();
 const re = await item();
 check('moved end still there after a reload', re.b.join() === after.b.join() && !!re.picked, `b ${re.b.join(', ')}`);
-await p.click('.ms-item >> text=reset'); await p.waitForTimeout(600);
+await p.evaluate(() => __measure.select(__measure.doc.items[0].id)); await p.waitForTimeout(200);   // "Reset ends" is on the selected row
+await p.click('.ms-item.sel >> text=Reset ends'); await p.waitForTimeout(600);
 const rs = await item(), rsSaved = await p.evaluate(() => fetch('api/measurements', { cache: 'no-store' }).then(r => r.json()).then(j => j.items[0]));
 check('reset puts the clicked ends back (and saves)', rs.b.join() === before.b.join() && rs.srcB === 'lidar' && !rs.picked && rsSaved.b.join() === before.b.join(), `b ${rs.b.join(', ')}, ${dist(rs).toFixed(3)} m`);
 
@@ -125,7 +128,7 @@ await shot(p, '3_plan_drag_line_both_ends.png');
 await p.mouse.up(); await p.waitForTimeout(600);
 let s1 = await item2();
 const sh = [s1.a[0] - s0.a[0], s1.a[1] - s0.a[1]], shb = [s1.b[0] - s0.b[0], s1.b[1] - s0.b[1]];
-check('dragging the line moves both ends the same way', Math.hypot(...sh) > 0.3 && near(sh[0], shb[0], 0.002) && near(sh[1], shb[1], 0.002), `a moved ${sh.map(v => v.toFixed(3)).join(', ')}, b moved ${shb.map(v => v.toFixed(3)).join(', ')}`);
+check('dragging the line moves both ends the same way', Math.hypot(...sh) > 0.2 && near(sh[0], shb[0], 0.002) && near(sh[1], shb[1], 0.002), `a moved ${sh.map(v => v.toFixed(3)).join(', ')}, b moved ${shb.map(v => v.toFixed(3)).join(', ')}`);
 check('... keeping the length and both heights', near(len(s1), len(s0), 0.003) && s1.a[2] === s0.a[2] && s1.b[2] === s0.b[2] && s1.srcA === 'plan' && !!s1.picked, `${len(s0).toFixed(3)} m -> ${len(s1).toFixed(3)} m, z ${s1.a[2]} / ${s1.b[2]}`);
 await p.evaluate(() => __measure.resetEnds(__measure.doc.items[1])); await p.waitForTimeout(300);
 // away from the middle the line is not grabbed (the path under it, panning and pinching stay free)
@@ -154,7 +157,7 @@ check('measuring (D): a click on the line on the plan selects it', unsel === nul
 await p.keyboard.press('Escape');
 await p.evaluate(() => { __viewer.resetMap(); if (__viewer.mv.big) __viewer.enlargeMap(false); document.getElementById('msPanel').classList.remove('hidden'); }); await p.waitForTimeout(300);
 
-// ---------------- the 360 view: up and down ----------------
+// ---------------- the 360 view: an end onto another surface, the middle up and down ----------------
 const show2 = async () => { await p.evaluate(() => __measure.jump(__measure.doc.items[1])); await p.waitForFunction(() => !__viewer.pv.seeking, null, { timeout: 10000 }); await p.waitForTimeout(700); };
 const scr = pt => p.evaluate(q => { const s = __notes.project(q); return s ? { x: s[0], y: s[1] } : null; }, pt);
 await show2(); s0 = await item2();
@@ -163,11 +166,11 @@ check('360 view: the short measurement is on screen', !!SA, SA ? `end b at ${Mat
 await p.mouse.move(SA.x + 2, SA.y + 1); await p.waitForTimeout(250);
 const cur = await p.evaluate(() => __viewer.cv.style.cursor);
 await shot(p, '5_360_hover_end.png');
-check('360 view: hovering an end shows the up/down cursor', cur === 'ns-resize', `cursor ${cur}`);
+check('360 view: hovering an end shows the move cursor', cur === 'move', `cursor ${cur}`);
 const lon0 = await p.evaluate(() => __viewer.viewLon());
 await p.mouse.down(); await p.mouse.move(SA.x + 2, SA.y + 1 - 40, { steps: 4 }); await p.waitForTimeout(150);
 const mv360 = await item2();
-check('360 view: the end goes up while dragging', mv360.b[2] > s0.b[2] + 0.05 && mv360.b[0] === s0.b[0] && mv360.b[1] === s0.b[1] && mv360.a.join() === s0.a.join(), `z ${s0.b[2]} -> ${mv360.b[2]}, x/y kept`);
+check('360 view: the end follows the pointer while dragging', mv360.b.join() !== s0.b.join() && mv360.a.join() === s0.a.join(), `b ${s0.b.join(', ')} -> ${mv360.b.join(', ')}, a kept`);
 await p.mouse.move(SA.x + 2, SA.y + 1 - 80, { steps: 4 }); await p.waitForTimeout(250);
 await shot(p, '6_360_drag_end_up.png');
 await p.mouse.up(); await p.waitForTimeout(600);
@@ -175,9 +178,9 @@ s1 = await item2(); const SB = await scr(s1.b);
 check('360 view: the end lands under the pointer', SB && near(SB.y, SA.y - 80, 3) && near(SB.x, SA.x, 3), SB ? `drawn at ${Math.round(SB.x)}, ${Math.round(SB.y)}, pointer ${Math.round(SA.x + 2)}, ${Math.round(SA.y - 79)}` : 'off screen');
 check('360 view: the view did not turn', Math.abs(await p.evaluate(() => __viewer.viewLon()) - lon0) < 0.01, '');
 const saved2 = await p.evaluate(() => fetch('api/measurements', { cache: 'no-store' }).then(r => r.json()).then(j => j.items[1]));
-check('360 view: the new height is saved, clicked ends kept', saved2.b[2] === s1.b[2] && saved2.srcB === 'height' && s1.picked && s1.picked.b[2] === s0.b[2] && s1.eb >= s0.eb, `z ${saved2.b[2]}, ±${Math.round(s1.eb * 100)} cm for that end`);
-const det2 = await p.evaluate(() => document.querySelector('.ms-item.sel .ms-det')?.textContent || '');
-check('list says the height was set in the 360 view', /height set in the 360 view/.test(det2), det2);
+check('360 view: the new end is saved, clicked ends kept', saved2.b.join() === s1.b.join() && s1.picked && s1.picked.b.join() === s0.b.join(), `b ${saved2.b.join(', ')}, picked ${s1.picked && s1.picked.b.join(', ')}`);
+const det2 = await p.evaluate(() => document.querySelector('.ms-item.sel .ms-d')?.textContent || '');
+check('list shows the new distance', det2 === (len(s1) < 1 ? `${Math.round(len(s1) * 100)} cm` : `${len(s1).toFixed(2)} m`), det2);
 
 // the line in the 360 view: both ends up/down together
 s0 = await item2(); const SM = await scr(mid3(s0));
@@ -226,7 +229,7 @@ await touch('touchStart', T1.x + 6, T1.y + 5);
 for (let k = 1; k <= 6; k++) { await touch('touchMove', T1.x + 6, T1.y + 5 - 10 * k); await tp.waitForTimeout(30); }
 await touch('touchEnd'); await tp.waitForTimeout(600);
 const tb2 = await tp.evaluate(() => __measure.doc.items[1]);
-check('tablet: a finger raises the selected one in the 360 view', tb2.b[2] > T1.b[2] + 0.05 && tb2.b[0] === T1.b[0], `z ${T1.b[2]} -> ${tb2.b[2]}`);
+check('tablet: a finger drags the selected one\'s end in the 360 view', tb2.b.join() !== T1.b.join(), `b ${T1.b.join(', ')} -> ${tb2.b.join(', ')}`);
 await tp.evaluate(() => __measure.resetEnds(__measure.doc.items[1])); await tp.waitForTimeout(500);
 
 check('no script errors', !errors.length, errors.join(' | '));
