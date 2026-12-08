@@ -51,7 +51,7 @@
   #play { width: 40px; font-size: 15px; padding: 0; }
   #time { font-variant-numeric: tabular-nums; min-width: 120px; text-align: center; color: var(--dim); }
   #time b { color: var(--fg); font-weight: 500; }
-  #timeline { flex: 1; height: 36px; cursor: pointer; min-width: 100px; touch-action: none; }
+  #timeline { flex: 1; height: 48px; cursor: pointer; min-width: 100px; touch-action: none; }
   #speedWrap { position: relative; }
   #speedBtn { min-width: 62px; }
   #speedMenu { position: absolute; bottom: 40px; left: 0; display: flex; flex-direction: column; gap: 3px; padding: 5px; min-width: 76px; z-index: 6; }
@@ -159,6 +159,7 @@
     <tr><td>Tab</td><td>fold the control bar to the timeline (or ▾); hover the timeline to preview a moment</td></tr>
     <tr><td>M / C</td><td>show / hide floor plan, front camera (also in the Display menu)</td></tr>
     <tr><td>N</td><td>new note: click around the thing, double-click or Enter to finish (one click + Enter = pin); Ctrl+Enter saves the card</td></tr>
+    <tr><td>Note card</td><td>drag its header to move it; ✥ Edit points, then drag the white points on the view (Done saves, Cancel puts them back, Esc stops)</td></tr>
     <tr><td>L</td><td>show / hide the notes list (click a note's time to jump to it)</td></tr>
     <tr><td>D</td><td>measure: click two points (360 view or point cloud); Backspace redoes the first, Esc stops. On the floor plan, drag an end of a measurement, or its middle to move both ends (heights kept); in the 360 view, drag the same up or down to change the height. "reset" in the list puts it back</td></tr>
     <tr><td>P</td><td>switch between the 360 view and the point cloud (opens in robot view, which moves with the robot; in the cloud: V robot view, K ceiling, G go to robot, T top view)</td></tr>

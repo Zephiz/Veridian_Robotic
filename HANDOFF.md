@@ -174,3 +174,9 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   viewer shots; stops in the cloud), /get-fixtures (copies the Drive fixtures into a cloud thread from Hafiz's computer).
   New `test/viewer-shot.mjs`: read-only evidence shots of any viewer. Checked in the cloud on fixtures copied that way:
   `npm run test:quick` all passed, `viewer-browser.mjs` 38/38, `viewer-shot.mjs` 8/8.
+- 2026-12-08 (cloud): Note card UI. The note card moves by its header and stays where it is put; "✥ Edit points"
+  (or "Move pin") lets you drag an outline's points on the 360 view (pinned notes slide along their lidar surface
+  plane; Done saves, Cancel puts them back, Esc stops; the thumbnail is retaken when saved at the note's moment).
+  Timeline 12 px taller with bigger note dots under the keyframe ticks. Run 003 fixtures: `test:quick` all passed,
+  `viewer-browser.mjs` 38/38, measure checks passed, `viewer-shot.mjs` 8/8, plus a 20-check scratch script for the
+  card drag and point editing (also 20/20 on the synthetic Holo360D room).

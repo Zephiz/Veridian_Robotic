@@ -386,6 +386,7 @@ function render() {
   const state = n => (card && n === card.edit) || n.id === highlightId ? 'selected' : n.id === hoverId ? 'hover' : 'normal';
   shown.sort((a, b) => (state(a.n) === 'selected') - (state(b.n) === 'selected'));
   for (const s of shown) drawNote(s.n, s.g, state(s.n), P);
+  drawHandles(P);
   if (drawing) drawDrawing(P);
 }
 function inPoly(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
@@ -460,7 +461,7 @@ async function finishDrawing() {
 const cardEl = mk('div', 'panel hidden'); cardEl.id = 'noteCard'; document.body.appendChild(cardEl);
 cardEl.addEventListener('keydown', ev => {
   ev.stopPropagation();   // typing in the card must not drive the viewer
-  if (ev.key === 'Escape' && !ev.defaultPrevented) { ev.preventDefault(); cancelCard(); }
+  if (ev.key === 'Escape' && !ev.defaultPrevented) { ev.preventDefault(); if (card && card.editPts) setEditPts(false); else cancelCard(); }
   else if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); commitCard(); }
 });
 cardEl.addEventListener('pointerdown', ev => ev.stopPropagation());
@@ -470,7 +471,7 @@ function openCard(n, isNew = false) {
   card = { note: n, edit: JSON.parse(JSON.stringify(n)), isNew, confirmDelete: false };
   selectedId = n.id; buildCard(); cardEl.classList.remove('hidden'); render(); placeCard(); refreshList(); V.drawMap(); V.drawTimeline();
 }
-function closeCard() { card = null; cardEl.classList.add('hidden'); cardEl.innerHTML = ''; render(); refreshList(); V.drawMap(); V.drawTimeline(); }
+function closeCard() { if (card && card.editPts) setEditPts(false); card = null; cardEl.classList.add('hidden'); cardEl.innerHTML = ''; render(); refreshList(); V.drawMap(); V.drawTimeline(); }
 function cancelCard() { if (card) closeCard(); }
 function commitCard() {
   if (!card) return;
@@ -478,11 +479,11 @@ function commitCard() {
   const changed = isNew || strip(note) !== strip(edit);
   localStorage.removeItem('hallway360.author');   // older viewers remembered the name; authors are typed every time now
   localStorage.setItem(LS_CAT, edit.category);
-  let target = note;
+  let target = note; const moved = !!card.ptsMoved;
   if (changed) { edit.updated = nowIso(); if (isNew) { doc.items.push(edit); target = edit; } else Object.assign(note, edit); }
   closeCard();
   if (changed) { save(); refreshAll(); }
-  if (isNew && st.frame === target.frame) takeSnapshot(target);
+  if ((isNew || moved) && st.frame === target.frame) takeSnapshot(target);   // the picture shows the outline as it is now
 }
 function deleteNote(n) {
   doc.items = doc.items.filter(x => x.id !== n.id);
@@ -545,6 +546,7 @@ function buildCard() {
   time.onclick = () => jumpTo(card.note, false);
   const x = mk('button', 'nc-x', '×'); x.type = 'button'; x.title = isNew ? 'Discard this note (Esc)' : 'Close without saving changes (Esc)'; x.onclick = cancelCard;
   head.append(dot, title, time, x); cardEl.append(head);
+  head.title = 'Drag here to move this window'; head.onpointerdown = dragCard;
   const paintHead = () => { dot.style.background = catOf(n.category).color; title.textContent = `#${n.num} · ${n.category}`; render(); };
   lab('Category'); cardEl.append(catPicker(n, paintHead));
   lab('Status'); cardEl.append(seg(STATUSES, STATUSES, () => n.status, v => { n.status = v; render(); }));
@@ -569,6 +571,15 @@ function buildCard() {
     ? `📍 Pinned to the building: ${surfaceText(n)}, ${n.world.dist.toFixed(1)} m away. Stays on it as the robot moves; hidden behind walls.`
     : `🕑 Pinned to this moment only (no lidar surface in that direction), so it shows around ${fmt(n.t)}.`;
   meta.append(mk('div', '', where));
+  const ptsRow = mk('div', 'nc-pts'), ptsBtn = mk('button', 'nc-ptsbtn'), ptsHint = mk('span', 'nc-ptshint');
+  card.paintPts = () => {
+    const on = !!card.editPts, k = n.anchor === 'world' && n.world ? n.world.pts.length : n.dirs.length;
+    ptsBtn.textContent = on ? '✓ Done moving' : k === 1 ? '✥ Move pin' : '✥ Edit points'; ptsBtn.classList.toggle('on', on);
+    ptsBtn.title = on ? 'Stop moving points (Esc). Done saves the note; Cancel puts the points back' : 'Drag the outline\'s points on the 360 view to move them';
+    ptsHint.textContent = on ? 'Drag the white points on the view' : '';
+  };
+  ptsBtn.onclick = () => setEditPts(!card.editPts);
+  ptsRow.append(ptsBtn, ptsHint); meta.append(ptsRow); card.paintPts();
   meta.append(mk('div', '', `Robot at x ${n.robot.x.toFixed(2)}, y ${n.robot.y.toFixed(2)} m · mapping ${(n.t + T.robotOffset).toFixed(1)} s${roomName(n) ? ' · room: ' + roomName(n) : ''}`));
   meta.append(mk('div', '', isNew ? 'New note - not saved yet' : `Created ${fmtDate(n.created)}${n.updated && n.updated !== n.created ? ' · edited ' + fmtDate(n.updated) : ''}`));
   cardEl.append(meta);
@@ -593,12 +604,104 @@ function buildCard() {
 function placeCard() {
   if (!card) return;
   const W = innerWidth, H = innerHeight, cw = cardEl.offsetWidth, ch = cardEl.offsetHeight;
+  if (card.placed) { cardEl.style.left = clamp(cardEl.offsetLeft, 0, Math.max(0, W - cw)) + 'px'; cardEl.style.top = clamp(cardEl.offsetTop, 0, Math.max(0, H - 40)) + 'px'; return; }   // moved by hand: stay there
   const s = shown.find(q => q.n === card.edit), minX = panel.classList.contains('hidden') ? 12 : panel.getBoundingClientRect().right + 12;
   let x, y;
   if (s) { const b = { ...s.g.box }, L = s.g.label; if (L) { b.x0 = Math.min(b.x0, L.x); b.x1 = Math.max(b.x1, L.x + L.w); b.y0 = Math.min(b.y0, L.y); } x = b.x1 + 22; if (x + cw > W - 12) x = b.x0 - 22 - cw; if (x < minX) x = W - cw - 330; y = (b.y0 + b.y1) / 2 - ch / 2; }
   else { x = W / 2 + 60; y = 90; }
   cardEl.style.left = clamp(x, minX, W - cw - 12) + 'px'; cardEl.style.top = clamp(y, 12, H - V.barH() - ch + 2) + 'px';
 }
+// the card moves by its header (a press on its buttons still clicks them) and then stays where it was put
+function dragCard(ev) {
+  if (!card || (ev.pointerType === 'mouse' && ev.button !== 0) || ev.target.closest('button')) return;
+  ev.preventDefault();   // no text selection while dragging
+  const r = cardEl.getBoundingClientRect(), ox = ev.clientX - r.left, oy = ev.clientY - r.top, head = ev.currentTarget;
+  try { head.setPointerCapture(ev.pointerId); } catch { }
+  cardEl.classList.add('moving');
+  const move = e => {
+    if (e.pointerId !== ev.pointerId || !card) return;
+    card.placed = true;
+    cardEl.style.left = clamp(e.clientX - ox, 0, Math.max(0, innerWidth - r.width)) + 'px';
+    cardEl.style.top = clamp(e.clientY - oy, 0, Math.max(0, innerHeight - 40)) + 'px';
+  };
+  const up = e => { if (e.pointerId !== ev.pointerId) return; cardEl.classList.remove('moving'); head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up); };
+  head.addEventListener('pointermove', move); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
+}
+
+// ---------------- moving a note's points (Edit points on the card) ----------------
+// The card's copy of the note changes as the points are dragged; Done on the card saves it, Cancel puts them back.
+// A note pinned to the building keeps its points on the same surface: the dragged point slides along the surface's
+// plane (lidar plane fit), or for notes without one it lands on the lidar surface at about the same range.
+const ptCount = n => (n.anchor === 'world' && n.world ? n.world.pts.length : n.dirs.length);
+function vertsOnScreen(n, P = viewParams(), cam = camAt(st.frame)) {   // every point of note n on screen (null if behind the view)
+  const vs = n.anchor === 'world' && n.world ? n.world.pts.map(p => c2v(P, w2c(cam, p[0] - cam.x, p[1] - cam.y, p[2] - cam.z))) : n.dirs.map(d => c2v(P, dirToC(d)));
+  return vs.map(v => (v[2] > ZN ? v2s(P, v) : null));
+}
+function vertexAt(x, y, r) {
+  if (!card || !card.editPts || !shown.some(s => s.n === card.edit)) return -1;
+  let best = -1, bd = r; vertsOnScreen(card.edit).forEach((p, k) => { if (p) { const d = Math.hypot(p[0] - x, p[1] - y); if (d < bd) { bd = d; best = k; } } });
+  return best;
+}
+function setEditPts(on) {
+  if (!card) return;
+  card.editPts = on; card.dragPt = -1;
+  if (on) {
+    if (drawing) endDrawing();
+    pv.pause();
+    if (!shown.some(s => s.n === card.edit)) jumpTo(card.note, false);   // not on screen: go to its moment and view first
+    banner.textContent = ptCount(card.edit) === 1 ? 'Drag the pin to move it · Esc or ✓ Done moving to stop · Cancel on the card puts it back'
+      : 'Drag the white points to move the outline · Esc or ✓ Done moving to stop · Cancel on the card puts them back';
+    banner.classList.remove('hidden');
+  } else { banner.classList.add('hidden'); cv.classList.remove('nc-grab', 'nc-grabbing'); card.hoverPt = -1; }
+  if (card.paintPts) card.paintPts();
+  render();
+}
+function moveVertex(n, k, x, y, final) {
+  const P = viewParams(), d = s2c(P, x, y), L = Math.hypot(d[0], d[1], d[2]), dc = d.map(v => v / L);
+  if (!(n.anchor === 'world' && n.world)) { n.dirs[k] = cToDir(dc); return; }
+  const w = n.world, cam = camAt(st.frame), u = c2w(cam, dc), p0 = w.pts[k];
+  const D0 = Math.hypot(p0[0] - cam.x, p0[1] - cam.y, p0[2] - cam.z);
+  const onPlane = (nm, q) => { const den = u[0] * nm[0] + u[1] * nm[1] + u[2] * nm[2]; if (Math.abs(den) < 0.05) return null; const t = ((q[0] - cam.x) * nm[0] + (q[1] - cam.y) * nm[1] + (q[2] - cam.z) * nm[2]) / den; return t > 0.3 && t < MAX_DIST ? t : null; };
+  let t = null;
+  if (w.normal) t = onPlane(w.normal, w.c);                         // the surface the note was pinned to
+  else if (w.src === 'plane') t = onPlane([0, 0, 1], p0);           // estimated floor / ceiling
+  if (t === null && final && cloud) {                               // uneven surface: the lidar surface nearest the old range
+    const h = raycast(cam, u), tol = 0.35 * D0 + 0.5;
+    if (h) { const c = [h, ...h.alts()].filter(a => Math.abs(a.t - D0) <= tol).sort((a, b) => Math.abs(a.t - D0) - Math.abs(b.t - D0))[0]; if (c) t = c.t; }
+  }
+  if (t === null) t = D0;
+  w.pts[k] = [cam.x + u[0] * t, cam.y + u[1] * t, cam.z + u[2] * t].map(r3);
+  w.c = [0, 1, 2].map(j => r3(w.pts.reduce((s, p) => s + p[j], 0) / w.pts.length));
+  if (w.cam) w.dist = r3(Math.hypot(w.c[0] - w.cam[0], w.c[1] - w.cam[1], w.c[2] - w.cam[2]));
+  const c0 = camAt(n.frame), q = w.pts[k];   // keep the directions from the note's own moment in step
+  if (n.dirs && n.dirs.length === w.pts.length) n.dirs[k] = cToDir(w2c(c0, q[0] - c0.x, q[1] - c0.y, q[2] - c0.z));
+}
+function drawHandles(P) {
+  if (!card || !card.editPts || !shown.some(s => s.n === card.edit)) return;
+  const c = octx, col = catOf(card.edit.category).color;
+  c.save();
+  vertsOnScreen(card.edit, P).forEach((p, k) => {
+    if (!p) return;
+    const hot = k === card.dragPt || k === card.hoverPt, [x, y] = p;
+    c.beginPath(); c.arc(x, y, hot ? 9 : 7, 0, 7); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 3; c.strokeStyle = col; c.stroke();
+    c.beginPath(); c.arc(x, y, hot ? 9 : 7, 0, 7); c.lineWidth = 1; c.strokeStyle = 'rgba(0,0,0,.7)'; c.stroke();
+  });
+  c.restore();
+}
+const prevPanoGrab = hooks.panoGrab;
+hooks.panoGrab = ev => {
+  const k = drawing ? -1 : vertexAt(ev.clientX, ev.clientY, ev.pointerType === 'mouse' ? 12 : 22);
+  if (k < 0) return prevPanoGrab ? prevPanoGrab(ev) : null;
+  pv.pause(); card.dragPt = k; cv.classList.add('nc-grabbing'); render();
+  return {
+    move(e) { if (!card || card.dragPt !== k) return; moveVertex(card.edit, k, e.clientX, e.clientY, false); card.ptsMoved = true; render(); V.drawMap(); },
+    end(e, done) {
+      if (!card) return;
+      if (done) { moveVertex(card.edit, k, e.clientX, e.clientY, true); card.ptsMoved = true; }
+      card.dragPt = -1; cv.classList.remove('nc-grabbing'); render(); V.drawMap();
+    },
+  };
+};
 
 // ---------------- jump to a note ----------------
 function jumpTo(n, withCard) {
@@ -741,19 +844,20 @@ hooks.mapClick = ev => {
   if (card && card.isNew && p.n === card.edit) return true;
   jumpTo(p.n, true); return true;
 };
+const markY = y => Math.min(y + 13, tl.clientHeight - 6.5);   // note marks: a row under the keyframe ticks
 hooks.afterTimeline = (ctx, y) => {
   tlMarks = [];
-  const sel = card ? card.note.id : selectedId;
+  const sel = card ? card.note.id : selectedId, my = markY(y);
   for (const n of listedNotes()) {
     const X = V.tlX(n.t), on = n.id === sel;
-    ctx.beginPath(); ctx.arc(X, y + 11, on ? 4.2 : 3.3, 0, 7); ctx.fillStyle = catOf(n.category).color; ctx.fill();
-    ctx.lineWidth = 1.2; ctx.strokeStyle = on ? '#fff' : '#0b0d12'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(X, my, on ? 5.5 : 4.5, 0, 7); ctx.fillStyle = catOf(n.category).color; ctx.fill();
+    ctx.lineWidth = on ? 2 : 1.5; ctx.strokeStyle = on ? '#fff' : '#0b0d12'; ctx.stroke();
     tlMarks.push({ n, X });
   }
 };
 function markAt(ev) {
   const y = tl.clientHeight / 2 + 4; if (ev.offsetY < y + 4) return null;
-  let best = null, bd = 6; for (const m of tlMarks) { const d = Math.abs(m.X - ev.offsetX); if (d < bd) { bd = d; best = m; } }
+  let best = null, bd = 7; for (const m of tlMarks) { const d = Math.abs(m.X - ev.offsetX); if (d < bd) { bd = d; best = m; } }
   return best;
 }
 hooks.timelineTip = ev => { const m = markAt(ev); return m ? { time: `#${m.n.num} ${m.n.category} · ${fmt(m.n.t)}`, sub: `${m.n.status}${m.n.notes ? ' · ' + m.n.notes.split('\n')[0].slice(0, 50) : ''}`, img: thumbSrc(m.n) } : null; };
@@ -775,6 +879,7 @@ hooks.afterDraw = () => {
 };
 hooks.panoClick = ev => {
   if (drawing) { addVertex(ev.clientX, ev.clientY); return true; }
+  if (card && card.editPts) return true;   // moving points: a stray click must not play the video or open another note
   const n = hitTest(ev.clientX, ev.clientY);
   if (!n) return false;
   if (!(card && n === card.edit)) openCard(doc.items.find(x => x.id === n.id) || n);
@@ -783,6 +888,11 @@ hooks.panoClick = ev => {
 cv.addEventListener('pointermove', ev => {
   if (drawing) { drawing.mouse = [ev.clientX, ev.clientY]; render(); return; }
   if (ev.buttons) return;
+  if (card && card.editPts) {
+    const k = vertexAt(ev.clientX, ev.clientY, ev.pointerType === 'mouse' ? 12 : 22);
+    cv.classList.toggle('nc-grab', k >= 0); if (k !== card.hoverPt) { card.hoverPt = k; render(); }
+    return;
+  }
   const n = hitTest(ev.clientX, ev.clientY), id = n ? n.id : null;
   if (id !== hoverId) { hoverId = id; cv.style.cursor = n ? 'pointer' : ''; render(); }
 });
@@ -804,7 +914,7 @@ hooks.keydown = ev => {
     if (k === 'n' || k === 'N') { finishDrawing(); return true; }
     return false;
   }
-  if (card && k === 'Escape') { cancelCard(); return true; }
+  if (card && k === 'Escape') { if (card.editPts) setEditPts(false); else cancelCard(); return true; }
   return false;
 };
 hooks.newNote = () => { if (drawing) finishDrawing(); else startDrawing(); };
