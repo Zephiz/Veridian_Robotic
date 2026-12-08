@@ -149,7 +149,7 @@ const STEPS = [
     cmds: [{ label: 'stop mapping', cmd: () => 'sudo drmap stop_mapping' }],
     expect: 'The end message; the new map is now active.' },
   { id: 'collect', where: 'laptop', title: 'Collect the files', kind: 'collect',
-    what: 'The wizard fills the session by itself while this page is open (it looks every 5 s). It only copies; originals stay where they are.<ul>' +
+    what: 'Press <b>Collect the files</b>: the wizard then fills the session by itself while this page is open (it looks every 5 s). It only copies; originals stay where they are.<ul>' +
       '<li><b>Map and on-board recording</b>: copied from the robot while the laptop is still on the robot Wi-Fi.</li>' +
       '<li><b>Robot front and rear cameras</b>: copied from the robot at the same time, checked, then deleted on the robot.</li>' +
       '<li><b>X5</b>: downloaded over the X5 Wi-Fi after the robot files (about 30 s per GB; the laptop switches the X5 Wi-Fi on over Bluetooth, then leaves the robot Wi-Fi meanwhile). Or put the X5 card in a card reader and it is copied from there. The card is never wiped.</li></ul>' +
@@ -161,7 +161,7 @@ const STEPS = [
     checks: ['Studio only: do NOT trim the start (trimming the end is fine)', 'Studio only: FlowState ON · Direction Lock on or off · Tilt Recovery / Jitter restoration OFF', 'Studio only: 360 Video, 4K 3840 x 1920 or larger, frame rate "match source"'],
     expect: 'After Process, <b>Check export</b> shows 3840x1920 (or larger), 30000/1001 fps and a sensible 360 picture.' },
   { id: 'process', where: 'gaming', title: 'Process and view', kind: 'process',
-    what: 'On the processing laptop (any laptop or PC with this code, ffmpeg and Google Drive): <code>git pull</code> in the Veridian_Robotic folder, open this wizard there (<code>Robot360\\Capture Wizard.cmd</code>), pick the session and press <b>Process</b> (15-25 min; it can run unattended). <b>This laptop</b> below says what is missing first. When it is done, open the viewer from here.',
+    what: 'On the processing laptop (any laptop or PC with this code, ffmpeg and Google Drive): <code>git pull</code> in the Veridian_Robotic folder, open this wizard there (<code>Robot360\\Capture Wizard.cmd</code>), pick the session, press <b>Check files</b> and <b>Check this laptop</b>, then <b>Process</b> (15-25 min; it can run unattended). When it is done, open the viewer from here.',
     expect: 'A verdict: <b>ok</b> (green), <b>warn</b> (yellow: read the yellow rows) or <b>fail</b> (red: redo what it names). Then the walkthrough with floor plan, stops, cameras, point cloud and measuring. To share: <b>Viewer folder</b> (the other person double-clicks <code>Open 360 Viewer.cmd</code>).' },
 ];
 const val = v => typeof v === 'function' ? v() : v;
@@ -193,9 +193,9 @@ async function refresh() {
 setInterval(refresh, 1500);
 
 // collect: one pass every 5 s while the step is open
-let COL = null, colBusy = false;
+let COL = null, colBusy = false, COL_ON = null;   // COL_ON: the session the operator pressed Collect for
 async function collectPass() {
-  if (colBusy || !S.session || (cur() || {}).kind !== 'collect') return;
+  if (colBusy || !S.session || COL_ON !== S.session || (cur() || {}).kind !== 'collect') return;
   colBusy = true;
   try { COL = await api('collect', { session: S.session }); } catch (e) { COL = { ok: false, error: e.message }; }
   colBusy = false; drawCollect();
@@ -271,6 +271,7 @@ function statusTable(r) {
 function drawCollect() {
   const el = document.getElementById('collectBox'); if (!el) return;
   if (!S.session) { el.innerHTML = '<div class="warnbox">Pick the session first (step 1).</div>'; return; }
+  if (COL_ON !== S.session) { el.innerHTML = '<div class="row"><button class="b primary" onclick="startCollect()">Collect the files</button></div><div class="note">Copies everything of this run into the session: the map, path recording and camera videos from the robot (laptop on the robot Wi-Fi), the X5 clip (card reader, or over the X5 Wi-Fi), the front camera from Downloads. It keeps checking every 5 s until all is in. Originals are only read.</div>'; return; }
   if (!COL) { el.innerHTML = '<div class="waiting spin">Looking for the files… (robot, X5 card, Downloads)</div>'; return; }
   if (COL.error) { el.innerHTML = `<div class="warnbox">${esc(COL.error)}</div>`; return; }
   const w = COL.window, f = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -287,7 +288,8 @@ function renderNav() {
   }).join('');
 }
 const goStep = id => { const i = steps().findIndex(s => s.id === id); if (i >= 0) go(i); };
-function go(i) { S.step = Math.max(0, Math.min(steps().length - 1, i)); PRE = null; save(); render(); window.scrollTo(0, 0); if ((cur() || {}).kind === 'collect') { COL = null; collectPass(); } }
+function go(i) { S.step = Math.max(0, Math.min(steps().length - 1, i)); PRE = null; save(); render(); window.scrollTo(0, 0); if ((cur() || {}).kind === 'collect' && COL_ON === S.session) collectPass(); }
+function startCollect() { COL_ON = S.session; COL = null; drawCollect(); collectPass(); }
 function copyText(t, btn) {
   const done = () => { const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1200); };
   if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, () => fallback()); else fallback();
@@ -317,7 +319,6 @@ function render() {
         ${S.step < list.length - 1 ? `<button class="b primary" onclick="go(${S.step + 1})">Next: ${esc(val(list[S.step + 1].title))} →</button>` : ''}</div>`;
   document.getElementById('card').innerHTML = h;
   liveUpdate(); drawCollect();
-  if (s.kind === 'process' && S.session && (PRE || {}).session !== S.session) preflightPass();
 }
 function tickHtml(s, k) { const ch = val(s.checks) || [], c = S.checks[s.id] || {}; return `<label class="tick"><input type="checkbox" ${c[k] ? 'checked' : ''} onchange="tick('${s.id}',${k},this.checked)"> ${esc(ch[k])}</label>`; }
 function tick(id, k, v) { (S.checks[id] ||= {})[k] = v; save(); renderNav(); }
@@ -365,7 +366,7 @@ function body(s) {
       const Pr = ST.processing, mine = Pr && Pr.session === S.session;
       return `<div class="label">Session</div><div id="sessList"></div>
           <div class="label">Session files</div><div class="row"><button class="b" onclick="doCheckFiles(this)">Check files</button></div>${filesHtml()}
-          <div class="label">This laptop</div><div id="preBox">${!S.session ? '' : PRE && PRE.rows ? statusTable(PRE) : '<div class="waiting spin">Checking this laptop… (ffmpeg, free space, Google Drive, code: about 10 s)</div>'}</div>
+          <div class="label">This laptop</div><div class="row"><button class="b" onclick="preflightPass()">Check this laptop</button></div><div id="preBox">${!S.session ? '' : PRE && PRE.session === S.session && PRE.rows ? statusTable(PRE) : PRE && PRE.session === S.session ? '<div class="waiting spin">Checking this laptop… (ffmpeg, free space, Google Drive, code: about 10 s)</div>' : '<div class="note">Checks ffmpeg, free space, the stitcher, and that the code is up to date.</div>'}</div>
           <div class="row"><button class="b primary" onclick="doProcess(this,false)" ${mine && Pr.running ? 'disabled' : ''}>Process</button>
           <button class="b" onclick="doProcess(this,true)" ${mine && Pr.running ? 'disabled' : ''}>Redo everything</button>
           ${mine && Pr.running ? '<button class="b stop" onclick="api(\'processStop\')">Stop</button>' : ''}</div>${S.folderHtml || ''}<div id="procBox"></div>
@@ -589,7 +590,7 @@ function clearResults() { const id = (cur() || {}).id; for (const k of BOXES[id]
 // processing laptop check (ffmpeg, space, Drive, code, SDK): once per session when the Process step opens
 let PRE = null;
 async function preflightPass() {
-  const sess = S.session; PRE = { session: sess };
+  const sess = S.session; if (!sess) return alert('Pick the session first.'); PRE = { session: sess }; render();
   try { const r = await api('preflight', { session: sess }); if (S.session === sess) PRE = { ...r, session: sess }; } catch (e) { PRE = { session: sess, rows: [{ name: 'This laptop', ok: false, need: false, detail: e.message }] }; }
   if ((cur() || {}).kind === 'process') render();
 }
@@ -626,7 +627,7 @@ function startTimer(sec) {
   timerIv = setInterval(() => { const left = Math.max(0, (end - Date.now()) / 1000); el.textContent = left.toFixed(left < 10 ? 1 : 0);
     if (!left) { clearInterval(timerIv); el.textContent = 'Done'; el.classList.add('go'); beep(); setTimeout(() => beep(1100), 300); } }, 100);
 }
-refresh().then(() => { render(); if ((cur() || {}).kind === 'collect') collectPass(); });
+refresh().then(() => render());
 </script>
 </body>
 </html>
