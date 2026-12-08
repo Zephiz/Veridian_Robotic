@@ -108,4 +108,3 @@ export function tourData({ id, title, fps, rows, heading, fwd, keyframes, events
 }
 
 // helper for the QA: robot-forward longitude, unwrapped
-export const lonOf = (fwd, i) => wrap180(fwd[i]);

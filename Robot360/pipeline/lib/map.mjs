@@ -44,7 +44,7 @@ export function readMap(dir, { needPoses = true } = {}) {
   const pf = posesFiles(dir);
   const cloud = existsSync(join(dir, 'full_cloud.pcd')) ? join(dir, 'full_cloud.pcd') : null;
   if (!pf.length && !needPoses) return { dir, res, origin: [ox, oy], W, H, px, pgm, posesFile: null, extraSessions: 0, poses: [], cloud };
-  if (!pf.length) throw new Error(`No .sessions/*/poses.txt in ${dir}. Copy the whole map folder from the robot (including the hidden .sessions folder), or for a route run on an existing map log the path with "robot360 log".`);
+  if (!pf.length) throw new Error(`No .sessions/*/poses.txt in ${dir}. Copy the whole map folder from the robot (including the hidden .sessions folder), or for a route run on an existing map record the run with the Capture Wizard (it records the path on the robot).`);
   const poses = readFileSync(pf[0], 'utf8').trim().split(/\r?\n/).map(l => l.trim().split(/\s+/).map(Number))
     .filter(p => p.length >= 8 && p.every(Number.isFinite))
     .map(p => ({ t: p[0], x: p[1], y: p[2], z: p[3], yaw: Math.atan2(2 * (p[7] * p[6] + p[4] * p[5]), 1 - 2 * (p[5] * p[5] + p[6] * p[6])) * 180 / Math.PI }));

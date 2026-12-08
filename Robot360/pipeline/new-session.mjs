@@ -25,18 +25,18 @@ if (existsSync(TEMPLATE_SESSION)) {
   delete tpl._help;
   writeFileSync(join(dir, 'session.json'), JSON.stringify({ ...tpl, ...meta, location: tpl.location || '', operator: tpl.operator || '' }, null, 1));
 } else {
-  for (const sub of ['robot', 'x5', 'frontcam', 'export']) mkdirSync(join(dir, sub), { recursive: true });
+  for (const sub of ['robot', 'x5', 'frontcam', 'rearcam', 'export']) mkdirSync(join(dir, sub), { recursive: true });
   writeFileSync(join(dir, 'session.json'), JSON.stringify(meta, null, 1));
   writeFileSync(join(dir, 'WHERE FILES GO.txt'), `WHERE FILES GO - ${name || slug}
 ==============================================
 
-robot\\      the whole map folder copied from the robot, e.g. map-20261203-162418 (keep the hidden .sessions folder):
-               scp -r user@<robot-ip>:/var/opt/robot/data/maps/<map-folder> robot\\
+The Capture Wizard's Collect step fills these by itself. By hand:
+robot\\      the map folder from the robot (keep the hidden .sessions folder) and the run's on-board recording (.db3)
 x5\\         from the X5 card: VID_..._00_....insv and the matching LRV_..._01_....lrv (originals, not edited)
-frontcam\\   the front-camera recording from the controller (.mp4)
-export\\     the stitched 360 video from Insta360 Studio (do not trim the start; see CHECKLIST.txt)
+frontcam\\   front camera recorded on the robot (.mkv); rearcam\\ the rear one
+export\\     leave empty: Process stitches the 360 video with the Insta360 MediaSDK (4K)
 
-Then double-click "Process Session.cmd" in Veridian_Robotic\\Robot360 (the GitHub folder) and pick this session.
+Then press Process in the Capture Wizard, or double-click "Process Session.cmd" in Veridian_Robotic\\Robot360.
 The viewer appears in viewer\\ and the checks in qa\\report.html.
 
 Files somewhere else? Put their full paths in session.json "inputs" instead of copying them:
