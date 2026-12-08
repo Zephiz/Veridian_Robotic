@@ -8,7 +8,7 @@ How it works inside: docs\HOW_IT_WORKS.md. Robot and camera details: docs\HARDWA
 
   Capture Wizard.cmd ... everything, one step at a time with buttons (also in the Veridian_Robotic folder).
                          Its window starts minimised in the taskbar; Quit (top right of the page) stops it.
-                         Log (top right) shows what it printed: %LOCALAPPDATA%\Robot360\wizard.log
+                         If it stops with an error, its log opens in Notepad (%LOCALAPPDATA%\Robot360\wizard.log).
   Process Session.cmd .. process a session without the wizard (pick from the list, or drag a session folder onto it)
   Open Site.cmd ........ the site viewer (every run of a site)
   robot360.cmd ......... robot360 check | new | process | view | las | site | bim   (in PowerShell: .\robot360 ...)

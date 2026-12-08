@@ -12,7 +12,7 @@
 //   node pipeline/wizard/server.mjs [--port 8377] [--no-open]
 import http from 'node:http';
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, appendFileSync, statfsSync, unlinkSync, rmSync, renameSync, openSync, readSync, closeSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, appendFileSync, statfsSync, unlinkSync, rmSync, renameSync } from 'node:fs';
 import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
@@ -32,7 +32,7 @@ const MAPS = '/var/opt/robot/data/maps';
 const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
 
 // ---------- log file (Hafiz 8 Dec): the window starts minimised, so everything it prints also goes to a file ----------
-// %LOCALAPPDATA%\Robot360\wizard.log, opened from the wizard's Log button (/log). Over 2 MB it moves to wizard.old.log.
+// %LOCALAPPDATA%\Robot360\wizard.log (Capture Wizard.cmd opens it in Notepad if the wizard stops with an error). Over 2 MB it moves to wizard.old.log.
 const LOG_DIR = join(process.env.LOCALAPPDATA || join(os.homedir(), 'AppData', 'Local'), 'Robot360');
 const LOG = join(LOG_DIR, 'wizard.log');
 try {
@@ -934,12 +934,6 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/fixes.js') return send(200, readFileSync(join(HERE, 'fixes.js')), 'text/javascript; charset=utf-8');   // known problems and their fixes
     if (req.method === 'GET' && url.pathname === '/logo.svg') {
       const f = join(PIPE, '..', 'brand', 'veridian-mark.svg'); return existsSync(f) ? send(200, readFileSync(f), 'image/svg+xml') : send(404, {});
-    }
-    if (req.method === 'GET' && url.pathname === '/log') {     // the end of the log file, newest last
-      if (!existsSync(LOG)) return send(200, `No log yet: ${LOG}`, 'text/plain; charset=utf-8');
-      const size = statSync(LOG).size, n = Math.min(size, 512 * 1024), buf = Buffer.alloc(n), fd = openSync(LOG, 'r');
-      try { readSync(fd, buf, 0, n, size - n); } finally { closeSync(fd); }
-      return send(200, `${LOG}${n < size ? '  (last 512 KB)' : ''}\n\n${buf.toString('utf8')}`, 'text/plain; charset=utf-8');
     }
     const m = url.pathname.match(/^\/api\/(\w+)$/);
     if (!m || !actions[m[1]]) return send(404, { error: 'not found' });
