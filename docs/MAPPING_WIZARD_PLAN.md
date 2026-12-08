@@ -204,3 +204,26 @@ If the app needs its own load step, the wizard shows that as a tick box, as it d
 
 The capture wizard is now on main (`Robot360/pipeline/wizard/`), with a mapping mode that shows the `drmap` commands
 for you to run in your own SSH window. The build will extend that wizard rather than add a separate page.
+
+---
+
+## 8. Update 8 Dec: more routes, a new area, re-mapping a floor
+
+- **Another route on the same floor:** no new map. Save it on the controller and give the session its own route tag
+  (`--route l3-east`). The site keeps routes per floor, and runs compare within a route.
+- **A new area on the same floor:** the vendor docs have no "extend a map" command. `drmap mapping` always makes a
+  whole new map, so the floor is mapped again with the new area included (up to about 50 × 50 m per map). If the floor
+  is bigger than that, the extra area becomes its own map with its own floor id (e.g. `L2-east`) until maps can be
+  joined.
+- **Re-mapping a floor to improve it:** the new map is a new dated folder; the old one stays on the robot and in the
+  library. What changes:
+  - **Routes.** A new map has its own coordinate frame (it starts where that mapping run started), so stops saved
+    on the old map point to the wrong places. Expect to set and save the routes again on the new map (inferred; Q2
+    checks how the controller keeps routes).
+  - **Site history.** The site build keeps the floor on its oldest run's map and leaves out runs on any other map
+    (`lib/site.mjs`). So runs on the new map would not show until the two maps are aligned.
+- **Fix to build: map-to-map alignment.** Once per new map: fit the new cloud to the old one (ICP on
+  `full_cloud.pcd`, started from 2-3 matching points picked on the two floor plans, as BIM compare does), check it,
+  and store the transform in the library (`floor.json`: map, aligned to, x/y/yaw, fit error). The site build then
+  moves old-map runs into the floor's current map frame, so compare, issues and reports carry on across the re-map.
+  The wizard offers this as the last step after a re-map ("Align to the previous level-2 map").
