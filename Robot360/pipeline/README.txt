@@ -55,6 +55,7 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
   Browser checks (Playwright + Chromium; each file's first lines say how to start it):
     test\viewer-browser.mjs  the viewer's tools, desktop and tablet (35 checks)
     test\measure-check.cjs   point cloud view and measuring against the cloud
+    test\viewer-shot.mjs     read-only evidence screenshots of ANY viewer, a real session too (8 checks)
     test\measure-drag-check.mjs  dragging a measurement on the floor plan and in the 360 view, any session (37 checks)
     test\site-synthetic.mjs  makes a synthetic site from run 003 (labelled SYNTHETIC); test\site-browser.mjs checks it (25)
     test\bim-run003.mjs      BIM import on a stand-in office model (9 checks); test\bim-browser.mjs aligns and checks it (14)
