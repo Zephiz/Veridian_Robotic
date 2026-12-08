@@ -146,6 +146,13 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   so "reset" in the list puts them back; Esc cancels a drag, a plain click on an end shows it, panning a zoomed plan still works,
   works with a finger on tablets. New check `test/measure-drag-check.mjs` (any session) 18/18 and `viewer-check.mjs` 17/17
   on the public-dataset synthetic session (run 003 fixtures were not reachable from the cloud; run it there next).
+- 2026-12-08 (cloud): Point cloud robot view. The cloud now opens from the 360 camera (its height, looking where the 360
+  view looks, same field of view) and moves with the robot as the video plays or the timeline is scrubbed; dragging there
+  turns the 360 view too, the wheel zooms it. "Robot view" button / V goes back to it; Top view (T, unchanged), Go to
+  robot (G), right-drag and double-click switch to the free view. Fixed the free view being upside down (flipped right/up
+  axes in `cloudview.js` and `bim.js`; the Top view is rotated to stay the same). `test/measure-check.cjs` now opens the
+  cloud with `__cloud.show()` (the button click timed out on main). Checked on the run 003 fixtures: 12 robot-view
+  checks, `viewer-browser.mjs` 35/35, `measure-check.cjs` all ok.
 - 8 Dec 2026 (cloud): measurement dragging, part 2. Measurements on the floor plan can be picked and moved while measuring
   (D) too; grabbing the middle of a line on the plan moves both ends (heights kept); in the 360 view an end, or the middle,
   is dragged up and down (its spot on the plan kept), so plan + 360 place an end anywhere (ends marked `height` /
