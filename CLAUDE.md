@@ -26,8 +26,9 @@ workflow (gaming PC, Studio, laptop pose logger): history only. Read only the pa
 - BIM compare: `node Robot360/pipeline/robot360.mjs bim import <model.ifc> --site <s> --floor <f>` (needs `npm install`; `docs/design/BIM_COMPARE_PLAN.md`)
 - Point-cloud check: `python tools/pcd-check/pcd_check.py <file.pcd> --report`; LAS of any map: `robot360 las <pcd|map|session>`
 - Public 360 dataset (Holo360D, internal testing only) as a session: `tools/public-datasets/README.txt`
-- Smoke test on the run 003 fixtures: `npm test` (about 2 min; `npm run test:quick` about 10 s). Fixtures: `ROBOT360_FIXTURES`,
-  else `<data folder>/fixtures/run003`. In the cloud, get them from the Drive folder `Robot360_Data/fixtures` first.
+- Smoke test on the run 003 fixtures: `npm test` (about 3 min; `npm run test:quick` about 10 s). Fixtures: `ROBOT360_FIXTURES`,
+  else `<data folder>/fixtures/run003`. `npm test` also runs `test/smoke-route2.mjs` on a route run (`ROBOT360_FIXTURES_ROUTE2`,
+  else `<data folder>/fixtures/route2`). In the cloud, get them from the Drive folder `Robot360_Data/fixtures` first.
   Browser checks (Playwright): `test/viewer-browser.mjs`, `test/site-browser.mjs`, `test/bim-browser.mjs`, `test/measure-check.cjs`
   (how to run each: `Robot360/pipeline/README.txt`).
 

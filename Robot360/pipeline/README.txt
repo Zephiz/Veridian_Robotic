@@ -48,6 +48,8 @@ Run from the Robot360 folder:  node pipeline\process-session.mjs [session] [--re
 Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fixtures\run003
   npm test   (quick: npm run test:quick)   test\smoke-run003.mjs (the processing steps against the reference outputs)
                                            and test\poselog-run003.mjs (pose-log path, stand-in log)
+  npm test also runs test\smoke-route2.mjs   (a route run: on-board .db3 path, robot-clock cameras, gyro lag;
+                                           fixtures ROBOT360_FIXTURES_ROUTE2, else <data folder>\fixtures\route2)
   test\fake-robot.mjs        a stand-in robot for trying robot360 check without the robot (--host 127.0.0.1)
   test\viewer-run003.mjs     builds a scratch viewer from the fixtures (then: viewer-template\serve.mjs --session <scratch>)
   Browser checks (Playwright + Chromium; each file's first lines say how to start it):

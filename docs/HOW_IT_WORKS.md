@@ -142,6 +142,8 @@ Clocks are never set and never trusted on their own; every offset is measured fr
 
 ## Tests
 
-`npm test` (about 2 min) / `npm run test:quick` (about 10 s) run the processing steps on the run 003 fixtures
-(`Robot360_Data\fixtures\run003`, or `ROBOT360_FIXTURES`) against reference outputs. Browser checks (Playwright) for
+`npm test` (about 3 min) / `npm run test:quick` (about 10 s) run the processing steps on the run 003 fixtures
+(`Robot360_Data\fixtures\run003`, or `ROBOT360_FIXTURES`; a mapping run) against reference outputs. `npm test` also
+runs the route-run steps on `fixtures\route2` (or `ROBOT360_FIXTURES_ROUTE2`; 8 Dec route run, `test/smoke-route2.mjs`):
+on-board path, X5 sync, export start, gyro lag, robot-clock cameras, track. Browser checks (Playwright) for
 the viewer, site viewer, BIM and measuring: [pipeline README](../Robot360/pipeline/README.txt).

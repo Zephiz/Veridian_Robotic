@@ -11,6 +11,15 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
 
 ## Log
 
+- 2026-12-08 18:50 (gaming PC): Route-run test fixture and template READMEs (Hafiz: cleanup Q4, Q5). New Drive
+  `Robot360_Data\fixtures\route2\` (318 MB, copies only; README.md there): route 2 of 8 Dec with its map (no
+  lidar_cloud/.blocks), on-board `.db3`, cams.json, front/rear `.mkv`, `.insv` trailer (readImu identical to the original,
+  106,992 samples), LRV, a 20 s stream-copy cut of the export (frames 144-623, framemd5-checked) and a 2K full copy
+  (2,530 frames, decodes cleanly), plus the reference outputs. SHA-256 of the 14 originals unchanged before/after.
+  New `test/smoke-route2.mjs` (15 checks: on-board path, X5 sync +0.306 s, export start, body tracking, gyroLag 0.891 s,
+  front +4.921 / rear +4.814 s on the robot clock, track 0.4 cm rms, events), in `npm test`. Drive
+  `sessions\_template\` READMEs now describe the wizard's Collect step and SDK stitching; new `rearcam\README.txt`.
+
 - 2026-12-08 (cloud): Cleanup (Hafiz's go-ahead on docs/CLEANUP_PLAN.md Q1-Q4). New current docs: README.md (front
   page), Robot360/README.txt (operator guide, CHECKLIST.txt merged in), docs/STATUS.md, docs/HOW_IT_WORKS.md,
   docs/HARDWARE.md (ROBOT_CAMS.md and X5_OSC.md merged in); plans moved to docs/design/, the 2-7 Dec docs to

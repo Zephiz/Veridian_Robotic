@@ -40,7 +40,7 @@ Then press Process in the Capture Wizard, or double-click "Process Session.cmd" 
 The viewer appears in viewer\\ and the checks in qa\\report.html.
 
 Files somewhere else? Put their full paths in session.json "inputs" instead of copying them:
-  "inputs": { "map": "C:/...", "insv": "C:/...", "lrv": "C:/...", "frontcam": "C:/...", "export": "C:/..." }
+  "inputs": { "map": "C:/...", "bag": "C:/....db3", "insv": "C:/...", "lrv": "C:/...", "frontcam": "C:/...", "rearcam": "C:/...", "export": "C:/..." }
   `);
 }
 console.log(`New session: ${dir}`);

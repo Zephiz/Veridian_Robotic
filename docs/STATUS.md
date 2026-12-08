@@ -18,17 +18,15 @@ Update this page when something lands; the dated detail goes in [HANDOFF.md](../
 | Processing | Any laptop with Drive, ffmpeg and this code. Per-run gyro offset (8 Dec): the floor path follows turns. |
 | 360 viewer | Floor plan, front / rear camera, notes, measuring (360 and point cloud), LAS export, view links, PDF, rooms, tablets, the path on the floor, BIM compare (prototype, waiting on a JKR model). |
 | Site viewer | Runs of a route by start time and floor, compare at stops (split, reveal, contact sheet), issues across runs, run reports. |
-| Tests | `npm test` on the run 003 fixtures (a mapping run); browser checks for viewer, site, BIM, measuring. |
+| Tests | `npm test` on the run 003 fixtures (a mapping run) and the route 2 fixtures (8 Dec route run: on-board recording, robot cameras, SDK 4K, gyro offset); browser checks for viewer, site, BIM, measuring. |
 
 ## Left before 17 Dec
 
-1. **Route-run test fixture** (Hafiz said yes, 8 Dec): a short cut of a real route run in `Robot360_Data\fixtures\`,
-   so `npm test` covers the on-board recording, robot cameras, SDK 4K and the gyro offset.
-2. **Demo script** (below) agreed with Hafiz and rehearsed in the office.
-3. **Stop stills as files** (`stops.json` per session): stops are found when a site is built and shown on the plan and
+1. **Demo script** (below) agreed with Hafiz and rehearsed in the office.
+2. **Stop stills as files** (`stops.json` per session): stops are found when a site is built and shown on the plan and
    in Compare; there is no per-session file yet.
-4. **PCD check in the QA report** (`tools/pcd-check/pcd_check.py` on the map's `full_cloud.pcd`).
-5. **Code freeze on 15 Dec**, then the rehearsal capture the day before the demo, processed.
+3. **PCD check in the QA report** (`tools/pcd-check/pcd_check.py` on the map's `full_cloud.pcd`).
+4. **Code freeze on 15 Dec**, then the rehearsal capture the day before the demo, processed.
 
 Waiting on others: a JKR BIM model (BIM compare), Hafiz's decision on the mapping wizard plan (PR 19).
 
