@@ -16,5 +16,4 @@ desktop.ini
 node_modules/
 Robot360/pipeline/viewer-template/data/
 
-# Local secrets (X5 Wi-Fi password etc.)
 *.local.json
