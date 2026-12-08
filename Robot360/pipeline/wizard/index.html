@@ -17,6 +17,7 @@
   .tabs button { border:0; background:none; padding:5px 12px; border-radius:6px; font:inherit; font-size:14px; color:var(--muted); cursor:pointer }
   .tabs button.cur { background:var(--card); color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.1) }
   .pill { padding:4px 10px; border-radius:999px; background:var(--chip); font-size:13px; white-space:nowrap }
+  .restarted { position:fixed; right:16px; bottom:16px; max-width:520px; padding:10px 14px; background:#e7f6ec; border:1px solid #9fd5b0; border-radius:8px; font-size:14px; box-shadow:0 2px 10px rgba(0,0,0,.12); z-index:20 }
   .pill.on { background:#dff3e8; color:var(--ok); font-weight:600 }
   .pill.bad { background:#fbe3e1; color:var(--bad); font-weight:600 }
   .pill.warn { background:#fdf0d9; color:#8a5300; font-weight:600 }
@@ -86,6 +87,7 @@
   <span class="pill" id="connPill" style="display:none" title="Checked every 5 s. Out of range is normal while the robot walks its route: everything keeps recording on the robot and the X5."></span>
   <span class="pill" id="recPill" style="display:none"></span>
   <span class="pill" id="sessPill">no session</span>
+  <span class="pill" id="updPill" style="cursor:pointer" onclick="restartWizard(this)" title="Gets the latest code (git pull) and restarts the wizard in about 5 s. Recordings on the robot and the X5 are not touched. Not while recording, collecting or stitching.">Update &amp; restart</span>
 </header>
 <main>
   <nav id="nav"></nav>
@@ -668,6 +670,29 @@ function startTimer(sec) {
     if (!left) { clearInterval(timerIv); el.textContent = 'Done'; el.classList.add('go'); beep(); setTimeout(() => beep(1100), 300); } }, 100);
 }
 refresh().then(() => render());
+// Update & restart: git pull on the server, the server starts again, this page reloads and says what changed
+async function restartWizard(el) {
+  if (el.dataset.busy) return;
+  if (!confirm('Get the latest code (git pull) and restart the wizard? It takes about 5 s. Recordings on the robot and the X5 are not touched.')) return;
+  const label = el.textContent; el.dataset.busy = '1'; el.textContent = 'Updating…'; el.classList.add('spin');
+  const undo = () => { delete el.dataset.busy; el.textContent = label; el.classList.remove('spin'); };
+  let r; try { r = await api('restart'); } catch (e) { r = { ok: false, error: 'The wizard window is not answering: ' + e.message }; }
+  if (!r.ok) { undo(); return alert(r.error + fixText(r.error, 'alert')); }
+  el.textContent = 'Restarting…';
+  sessionStorage.setItem('restartNote', r.out);
+  await new Promise(res => setTimeout(res, 1500));
+  for (let i = 0; i < 40; i++) {
+    try { const s = await fetch('/api/status', { method: 'POST', body: '{}' }); if (s.ok) return location.reload(); } catch { }
+    await new Promise(res => setTimeout(res, 500));
+  }
+  undo(); alert('The wizard did not come back after the restart. Look at its black window, or double-click Capture Wizard.cmd again.');
+}
+(() => {   // after a restart: what was updated, for 20 s
+  const n = sessionStorage.getItem('restartNote'); if (!n) return; sessionStorage.removeItem('restartNote');
+  const d = document.createElement('div'); d.className = 'restarted';
+  d.innerHTML = '<b>Wizard restarted.</b> ' + esc(n) + ' <a href="#" onclick="this.parentNode.remove();return false">close</a>';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 20000);
+})();
 </script>
 </body>
 </html>

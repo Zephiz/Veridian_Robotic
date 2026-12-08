@@ -65,6 +65,9 @@ const FIXES = [
     try: 'The session is in another folder than the one this wizard uses (the first folder named above, in Robot360_Data, is the shared one every laptop uses). Move the session folder there in File Explorer, then pick it again. If the wizard\'s own folder is not Robot360_Data, close the black wizard window, run Update (git pull).cmd and open the wizard again: it then finds Robot360_Data by itself.',
     fix: ['Go to step 1', 'go(0)'] },
 
+  { g: 'update', test: /Update failed, nothing was changed/i,
+    try: 'Usually no internet, or a file changed on this laptop is also in the update. Get on a Wi-Fi with internet and press <b>Update &amp; restart</b> again. If it says a file would be overwritten, double-click <b>Update (git pull).cmd</b> in the Veridian_Robotic folder and send a screenshot of it in the project chat.' },
+
   // ---- Stitch step (Stitch the 360 video) ----
   { g: 'sdk', boxes: ['stitch'], test: /Insta360 SDK \(MediaSDKTest\.exe\) was not found|INSTA360_MEDIASDK is set to/i,
     try: 'The stitcher comes from the shared Google Drive folder. On this laptop: <b>1.</b> Google Drive for desktop is running and signed in (Drive icon in the taskbar), and it has finished syncing. ' +

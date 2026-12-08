@@ -33,8 +33,9 @@ if errorlevel 1 (
 echo.
 echo ============================================================
 for /f "delims=" %%L in ('git log -1 --format^="%%h  %%s  (%%cr)"') do echo  UP TO DATE: %%L
-echo  If Capture Wizard is open, close its black window and
-echo  double-click Robot360\Capture Wizard.cmd again.
+echo  If Capture Wizard is open, press "Update ^& restart" at the top
+echo  of the wizard page (or close its black window and
+echo  double-click Capture Wizard.cmd again).
 echo ============================================================
 :end
 echo.

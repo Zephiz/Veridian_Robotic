@@ -198,3 +198,7 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   parts of a stopped run are cleared, Stop ends the stitcher (taskkill /T) and deletes the session's parts, and the stitch
   first checks free space (2x the X5 file + 1 GB) with a disk-full Try this. Checked: sparse 2 TB fake file refused, stitcher
   killed mid-way (9 MB part deleted), Stop from the wizard (stitcher gone, part deleted), normal stitch still OK.
+- 2026-12-08 16:25 Capture Wizard.cmd also in the Veridian_Robotic folder (next to Update), and "Update & restart" in the
+  wizard's top bar: git pull, the server starts again in the same window (exit code 75, the launcher loops), the page reloads
+  and says what was updated. Refused while recording, collecting, stitching or processing. A wizard started by an older
+  launcher comes back in a new window. Checked: restart in place (new server, same window), refused during a stitch, old-launcher case.

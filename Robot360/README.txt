@@ -31,7 +31,8 @@ New laptop setup (to record or process)
      Recording laptops also: winget install Python.Python.3.12   then (new window)   python -m pip install bleak
      (the wizard drives the X5 over Bluetooth with it; without it, the X5 goes over its Wi-Fi, slower)
   2. git clone https://github.com/Zephiz/Veridian_Robotic  to the Desktop (not inside Google Drive)
-     To update later: double-click "Update (git pull).cmd" in the Veridian_Robotic folder.
+     To update later: press "Update & restart" at the top of the wizard page, or double-click "Update (git pull).cmd"
+     in the Veridian_Robotic folder. "Capture Wizard.cmd" is in that folder too.
   3. Google Drive for desktop, signed in. Add the shared Sync_Workspace folder to My Drive (Add shortcut) if it isn't there.
   4. Double-click Robot360\Capture Wizard.cmd. The top bar shows where sessions are saved; if it says
      "set the data folder", step 1 walks through it once.

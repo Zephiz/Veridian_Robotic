@@ -948,10 +948,35 @@ const server = http.createServer(async (req, res) => {
     if (!m || !actions[m[1]]) return send(404, { error: 'not found' });
     let body = '';
     for await (const c of req) body += c;
-    const r = await actions[m[1]](body ? JSON.parse(body) : {});
+    const quiet = m[1] === 'status' || m[1] === 'restart';    // everything else counts as the wizard being busy
+    if (!quiet) inflight++;
+    let r; try { r = await actions[m[1]](body ? JSON.parse(body) : {}); } finally { if (!quiet) inflight--; }
     send(200, r);
   } catch (e) { send(200, { ok: false, error: e.message }); }
 });
+
+// ---------- Update & restart (Hafiz 8 Dec): git pull, then this server starts again with the new code ----------
+let inflight = 0;      // buttons still being answered (collect, robot copies, checks…)
+function restartNow() {
+  console.log('\nRestarting the wizard with the latest code…\n');
+  server.close();
+  if (process.env.ROBOT360_LAUNCHER) process.exit(75);        // Capture Wizard.cmd starts it again in this window
+  // started another way (an older Capture Wizard.cmd): a new window with the new code, then this one ends
+  spawn('cmd', ['/c', 'start', 'Robot360 - capture wizard', join(PIPE, '..', 'Capture Wizard.cmd'), '--port', String(PORT), '--no-open', '--restarted'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  console.log('The wizard goes on in a new window. You can close this one.');
+  setTimeout(() => process.exit(0), 300);
+}
+actions.restart = async () => {
+  const busy = proc.proc ? `${proc.only ? 'Stitching' : 'Processing'} ${proc.session} is running` : job && job.state === 'copying' ? 'Files are being copied into the session'
+    : CONN.recording || X5S.recording ? 'A run is recording' : inflight > 0 ? 'The wizard is still busy with a button (collecting, a check or a copy)' : null;
+  if (busy) return { ok: false, error: `${busy}: update and restart once it has finished or been stopped.` };
+  const repo = resolve(PIPE, '..', '..'), git = a => run('git', a, { cwd: repo, timeoutMs: 90000 });
+  const h0 = (await git(['rev-parse', 'HEAD'])).out.trim(), pull = await git(['pull', '--ff-only']);
+  if (pull.code !== 0) return { ok: false, error: `Update failed, nothing was changed and the wizard was not restarted:\n${pull.out.trim()}` };
+  const h1 = (await git(['rev-parse', 'HEAD'])).out.trim(), last = (await git(['log', '-1', '--format=%h  %s  (%cr)'])).out.trim();
+  setTimeout(restartNow, 400);
+  return { ok: true, changed: h0 !== h1, out: `${h0 !== h1 ? 'Updated to' : 'Already up to date:'} ${last}` };
+};
 
 server.listen(PORT, '127.0.0.1', () => {
   const url = `http://localhost:${PORT}/`;
@@ -961,7 +986,10 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log('  Keep this window open while the wizard is in use. Close it when you are done.');
   if (!argv.includes('--no-open')) spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 });
+let listenTries = 0;
 server.on('error', e => {
+  // right after Update & restart the old server may still hold the port for a moment: try again for 10 s
+  if (e.code === 'EADDRINUSE' && argv.includes('--restarted') && (listenTries = (listenTries || 0) + 1) <= 20) return setTimeout(() => server.listen(PORT, '127.0.0.1'), 500);
   if (e.code === 'EADDRINUSE') {
     console.log(`The wizard is already running: opening http://localhost:${PORT}/`);
     spawn('cmd', ['/c', 'start', '', `http://localhost:${PORT}/`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
