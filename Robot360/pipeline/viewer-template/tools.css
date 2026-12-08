@@ -14,6 +14,11 @@
 .tl-chk { display: flex; align-items: center; gap: 8px; padding: 5px 4px; cursor: pointer; }
 .tl-chk input { width: 16px; height: 16px; accent-color: var(--acc); margin: 0; }
 .tl-sep { height: 1px; background: var(--line); margin: 4px 0; }
+.tl-num { width: 78px; height: 26px; background: rgba(0,0,0,.4); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; font: 13px Consolas, monospace; font-variant-numeric: tabular-nums; }
+.tl-num:focus { border-color: var(--acc); outline: none; }
+.tl-camh { max-width: 250px; padding-top: 0; }
+.tl-camh.set { color: var(--warm); }
+.tl-small:disabled { opacity: .45; cursor: default; }
 #shareBtn.on, #dispBtn.on, #fsBtn.on { background: var(--acc); color: #001522; border-color: var(--acc); }
 #tlOv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; opacity: .9; }
 body.cloud-on #tlOv { display: none; }

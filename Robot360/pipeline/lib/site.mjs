@@ -25,7 +25,17 @@ export function writeJsonAtomic(file, obj, { backup = false } = {}) {
 // ---------------------------------------------------------------- runs
 export function readTour(viewerDir) {
   const f = join(viewerDir, 'data', 'track.js'); if (!existsSync(f)) return null;
-  return JSON.parse(readFileSync(f, 'utf8').replace(/^[\s\S]*?window\.TOUR\s*=\s*/, '').replace(/;\s*$/, ''));
+  return applyCameraHeight(JSON.parse(readFileSync(f, 'utf8').replace(/^[\s\S]*?window\.TOUR\s*=\s*/, '').replace(/;\s*$/, '')), viewerDir);
+}
+// camera height set by hand in the viewer (Display menu, viewer/data/camera.json { height_m }): moves camera.cz so
+// that the camera is height_m above the floor, the same change the viewer makes (tools.js, V.camDz). Can be called
+// again after the file changes: the pipeline's own fit is kept in camera.czFit.
+export function applyCameraHeight(T, viewerDir) {
+  const cam = T && T.camera; if (!cam || !Number.isFinite(cam.cz) || !Number.isFinite(cam.floorZ)) return T;
+  if (!Number.isFinite(cam.czFit)) cam.czFit = cam.cz;
+  const h = readJson(join(viewerDir, 'data', 'camera.json'), {}).height_m;
+  cam.cz = Number.isFinite(h) && h >= 0.2 && h <= 3 ? +(cam.floorZ + h).toFixed(3) : cam.czFit;
+  return T;
 }
 // "2026-12-03T16:22:52" (local clock of the X5, no zone) from session.json "start", the X5 file name, or "created"
 export function runStart(sess, dir) {

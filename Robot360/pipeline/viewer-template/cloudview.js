@@ -108,7 +108,7 @@ const pathArr = new Float32Array(pathPts.length * 3); pathPts.forEach((f, k) => 
 const cam = { tx: 0, ty: 0, tz: 0, yaw: 0, pitch: 45, dist: 12, fov: 55 };
 const ORBIT_FOV = cam.fov;
 let cut = 'ceiling', dirty = true, on = false, mvp = null, eye = [0, 0, 0], follow = true;
-const camPos = i => { const h = fh(i) * D2R, c = Math.cos(h), s = Math.sin(h); return [fx(i) + CAM.dfwd * c - CAM.dleft * s, fy(i) + CAM.dfwd * s + CAM.dleft * c, T.camZ ? T.camZ[i] / 100 : CAM.cz]; };
+const camPos = i => { const h = fh(i) * D2R, c = Math.cos(h), s = Math.sin(h); return [fx(i) + CAM.dfwd * c - CAM.dleft * s, fy(i) + CAM.dfwd * s + CAM.dleft * c, (T.camZ ? T.camZ[i] / 100 : CAM.cz) + (V.camDz || 0)]; };   // V.camDz: camera height set by hand (tools.js)
 // robot view: the orbit camera put at the 360 camera, looking along the 360 view (heading, pitch, same field of view),
 // its target 1 m ahead. Written into cam so everything that reads cam (bim.js) sees the same view.
 function syncRobot() {

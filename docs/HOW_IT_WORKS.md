@@ -97,6 +97,9 @@ only when complete.
 10. **Fitting the camera position to the lidar map.** Height, offsets and direction of the camera on the robot, by
     matching lidar edges with picture edges in 12 frames (`lib/calib.mjs`; overlays in `qa\align_*.jpg`). Packs the
     cloud for the viewer (3 cm grid) and writes every map point to `viewer\data\cloud_full.las` (read back to check).
+    The search starts from the last good fit (`camera_mount.json`), so a moved mast is found by the next run; check
+    "Camera height" in the QA report. The viewer's Display menu can still set the height by hand per run
+    (`viewer\data\camera.json`); the site viewer uses it too.
 11. **Writing the viewer and the QA report.** `viewer\` from `pipeline\viewer-template\`, `qa\report.html` with a
     verdict (ok / warn / fail). If session.json names a site, the site is rebuilt. Notes in `viewer\data` are kept.
 

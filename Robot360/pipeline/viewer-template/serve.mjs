@@ -4,6 +4,7 @@
 //   which export is named in data/viewer.json (written by the Robot360 pipeline)
 // - /api/notes, /api/snapshot/<id>.jpg store the viewer's notes in data/annotations.json and data/snapshots/
 // - /api/measurements stores the viewer's measurements in data/measurements.json
+// - /api/camera stores the camera height set by hand in the viewer (Display menu) in data/camera.json
 // - in the template folder (pipeline\viewer-template, which has no data of its own) it previews a recorded session:
 //   the page, script and styles come from the template, data\ and media\ from the session's viewer. So a change to the
 //   template can be tried on real data before the next "Process Session". The session is the first recording in the
@@ -207,6 +208,17 @@ async function notesApi(req, res, url) {
         if (existsSync(F)) writeFileSync(F.replace(/\.json$/, '.bak.json'), readFileSync(F));
         const tmp = F + '.tmp'; writeFileSync(tmp, JSON.stringify(data, null, 1)); renameSync(tmp, F);
         return json(res, 200, { ok: true, count: data.items.length });
+      }
+    }
+    if (url.pathname === '/api/camera') {   // camera height set by hand in the viewer (Display menu): data/camera.json
+      const F = join(NOTES_DIR, 'camera.json');
+      if (req.method === 'GET') return existsSync(F) ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }), createReadStream(F).pipe(res)) : json(res, 200, {});
+      if (req.method === 'PUT') {
+        const data = JSON.parse((await readBody(req, 1e4)).toString('utf8')), h = data && data.height_m;
+        if (h !== null && !(Number.isFinite(h) && h >= 0.2 && h <= 3)) return json(res, 400, { error: 'height_m: metres (0.2 - 3) or null' });
+        if (h === null) { try { unlinkSync(F); } catch { } return json(res, 200, { ok: true, height_m: null }); }   // back to the pipeline's fit
+        const tmp = F + '.tmp'; writeFileSync(tmp, JSON.stringify({ version: 1, height_m: h, fitted_m: Number.isFinite(data.fitted_m) ? data.fitted_m : null, set: new Date().toISOString() }, null, 1)); renameSync(tmp, F);
+        return json(res, 200, { ok: true, height_m: h });
       }
     }
     const b = /^\/api\/bim\/(align|measurements)$/.exec(url.pathname);
