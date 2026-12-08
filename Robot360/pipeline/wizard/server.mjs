@@ -171,6 +171,62 @@ function walk(dir) {           // [count, bytes] of all files below dir
 }
 
 
+// ---------- Check files (step 5, Hafiz 8 Dec): every file processing needs, opened and checked, not just listed ----------
+// Videos: ffprobe for the length, and the last 3 s decoded (a file cut short by a copy or by Drive still syncing fails
+// there). Path recording: its message count and length. Map: the grid and the point cloud. Each row says what is wrong
+// in words the page's "Try this" list (fixes.js) recognises.
+async function probeVideo(f) {
+  const st = statSync(f);
+  if (!st.size) return { ok: false, detail: 'empty file (0 bytes): Drive still downloading, or the copy failed' };
+  const p = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height', '-of', 'json', f], { timeoutMs: 60000 });
+  if (p.code !== 0) return { ok: false, detail: /ENOENT|not recognized/i.test(p.out) ? 'ffprobe not found: ffmpeg is not installed' : 'does not open as a video (damaged, or still copying): ' + p.out.trim().split('\n')[0].slice(0, 120) };
+  let j = {}; try { j = JSON.parse(p.out); } catch { }
+  const dur = Number(j.format?.duration), v = (j.streams || []).find(s => s.codec_type === 'video') || {};
+  const d = await run('ffmpeg', ['-v', 'error', '-sseof', '-3', '-i', f, '-map', '0:v:0', '-f', 'null', '-'], { timeoutMs: 120000 });
+  const bad = d.code !== 0 || d.out.trim().length > 0;
+  const size = st.size >= 1e9 ? (st.size / 1e9).toFixed(1) + ' GB' : Math.round(st.size / 1e6) + ' MB';
+  return { ok: !bad, dur, detail: (bad ? 'the end does not decode (cut short or damaged): ' + d.out.trim().split('\n')[0].slice(0, 100) + ' · ' : '') + basename(f) + ' · ' + size + ' · ' + (Number.isFinite(dur) ? fmtDur(dur) : '? min') + (v.width ? ' · ' + v.width + 'x' + v.height : '') };
+}
+const fmtDur = s => Math.floor(s / 60) + ' min ' + String(Math.round(s % 60)).padStart(2, '0') + ' s';
+async function checkFiles(dir) {
+  const f = folderStatus(dir), meta = readJson(join(dir, 'session.json')) || {}, run0 = meta.run || {}, rows = [];
+  const row = (name, ok, detail, need = true) => rows.push({ name, ok, detail, need });
+  const list = (sub, re) => safeList(join(dir, sub)).filter(e => e.isFile() && re.test(e.name)).map(e => join(dir, sub, e.name));
+  // map
+  const maps = safeList(join(dir, 'robot')).filter(e => e.isDirectory() && existsSync(join(dir, 'robot', e.name, 'occ_grid.yaml'))).map(e => join(dir, 'robot', e.name));
+  if (!maps.length) row('Map', false, 'missing: the map was not copied from the robot');
+  else { const m = maps[0], pcd = join(m, 'full_cloud.pcd'), pgm = join(m, 'occ_grid.pgm');
+    const okM = existsSync(pgm) && statSync(pgm).size > 0 && existsSync(pcd) && statSync(pcd).size > 0;
+    row('Map', okM, okM ? basename(m) + ' · grid + point cloud ' + Math.round(statSync(pcd).size / 1e6) + ' MB' : basename(m) + ': map incomplete (occ_grid.pgm or full_cloud.pcd missing or empty): copy the map again'); }
+  // path recording (on-board bag, or a pose log)
+  let pathDur = null;
+  const bags = safeList(join(dir, 'robot')).filter(e => e.isDirectory()).map(e => join(dir, 'robot', e.name)).filter(d => safeList(d).some(x => x.name.endsWith('.db3')));
+  if (bags.length) {
+    const b = bags[0], y = (() => { try { return readFileSync(join(b, 'metadata.yaml'), 'utf8'); } catch { return ''; } })();
+    const n = Number((y.match(/message_count:\s*(\d+)/) || [])[1]), ns = Number((y.match(/duration:\s*\n\s*nanoseconds:\s*(\d+)/) || [])[1]);
+    pathDur = ns ? ns / 1e9 : null;
+    const okB = !!y && n > 0;
+    row('Path recording (robot)', okB, okB ? basename(b) + ' · ' + n + ' messages · ' + (pathDur ? fmtDur(pathDur) : '?') : basename(b) + ': path recording incomplete (metadata.yaml missing or 0 messages): it was not stopped cleanly; copy it again from the robot');
+  } else if (list('robot', /^pose_log.*\.jsonl$/).length) row('Path recording (pose log)', true, list('robot', /^pose_log.*\.jsonl$/).map(p => basename(p)).join(', '));
+  else row('Path recording (robot)', false, 'missing: the path recording was not copied from the robot');
+  // videos
+  const vid = async (name, files, missing, need = true) => {
+    if (!files.length) return row(name, false, missing, need);
+    const r = await probeVideo(files[0]);
+    if (r.ok && pathDur && Number.isFinite(r.dur) && r.dur < pathDur * 0.5) { r.ok = false; r.detail = 'much shorter than the path recording (' + fmtDur(r.dur) + ' vs ' + fmtDur(pathDur) + '): stopped early or the wrong clip · ' + r.detail; }
+    row(name, r.ok, r.detail, need);
+  };
+  const insv = list('x5', /\.insv$|^VID_\d{8}_\d{6}_00_\d+\.mp4$/i);
+  await vid('X5 360 video', insv, run0.x5File ? 'missing: ' + run0.x5File + ' is not copied from the X5 card yet' : 'missing: copy the clip from the X5 card', !f.exportFile);
+  const lrv = list('x5', /\.lrv$/i);
+  row('X5 preview (.lrv)', lrv.length > 0, lrv.length ? basename(lrv[0]) + ' · ' + Math.round(statSync(lrv[0]).size / 1e6) + ' MB' : 'missing: copied together with the X5 clip', false);
+  await vid('Front camera', list('frontcam', /\.(mp4|mkv)$/i), run0.cams ? 'missing: the robot front camera video was not copied from the robot' : 'missing: send the front camera video from the controller (ShareMe)');
+  if (run0.cams) await vid('Rear camera', list('rearcam', /\.mkv$/i), 'missing: the robot rear camera video was not copied from the robot');
+  if (f.exportFile) await vid('Stitched 360 video', [f.exportFile], '', false);
+  else row('Stitched 360 video', !!insv.length, insv.length ? 'not yet: Process stitches it from the X5 video' : 'not yet: Process stitches it once the X5 360 video is here', false);
+  return { ok: rows.every(r => r.ok || !r.need), rows };
+}
+
 // ---------- Start today fresh (Hafiz 8 Dec) ----------
 // Everything of today's runs, listed with sizes; deleted only after the operator confirms that exact list. Today's only:
 // session folders made today (Google Drive), the robot's path recordings named <today>_... and camera parts
@@ -800,6 +856,7 @@ const actions = {
     return { ok: true, out: `Saved for this laptop: ${p}${existsSync(join(p, 'sessions')) ? '' : '\n(It has no sessions folder yet: the first session makes one.)'}\n\nClose the black wizard window and open Capture Wizard.cmd again to use it.` };
   },
   async checkFolders({ session }) { return folderStatus(sessionDir(session)); },
+  async checkFiles({ session }) { return checkFiles(sessionDir(session)); },
   // before Process: what this laptop has (ffmpeg, space, the SDK, up-to-date code) and whether Drive has the whole session
   async preflight({ session }) {
     const dir = sessionDir(session), f = folderStatus(dir), row = (name, ok, detail, need = true) => ({ name, ok, detail, need });

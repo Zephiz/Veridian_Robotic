@@ -61,6 +61,27 @@ const FIXES = [
   { g: 'parts', test: /path off|front off|rear off|X5 off/i, boxes: ['run'],
     try: 'A part is not recording. If the run is on, start that part on its row (One part at a time); if the run is over, this is expected.' },
 
+  // ---- session files (Check files, step 5) ----
+  { g: 'file', test: /ffprobe not found/i,
+    try: 'ffmpeg is missing on this laptop: run <code>winget install Gyan.FFmpeg</code>, then close and reopen the wizard.' },
+  { g: 'file', test: /empty file \(0 bytes\)|still copying|still downloading/i,
+    try: 'Google Drive may still be bringing this file to the laptop (look at the Drive icon in the taskbar). When it has finished, press <b>Check files</b> again. If it stays bad, copy it in again from where it was recorded.',
+    fix: ['Check files again', 'doCheckFiles(this)'] },
+  { g: 'file', test: /does not decode|damaged/i,
+    try: 'The file is cut short or damaged. Copy it in again from where it was recorded (X5 card, robot or controller), then press <b>Check files</b> again. Keep the original until the copy checks out.',
+    fix: ['Go to Collect', "goStep('collect')"] },
+  { g: 'file', test: /much shorter than the path recording/i,
+    try: 'This video stopped long before the path recording ended, or it is a different clip. Check the camera was recording the whole route; if the right clip is elsewhere, put it in this session folder instead.' },
+  { g: 'file', test: /not copied from the X5 card|copy the clip from the X5 card|copied together with the X5 clip/i,
+    try: 'Put the X5 card in a card reader (or keep the X5 near the laptop: it downloads over the X5 Wi-Fi), then open <b>Collect the files</b>: it finds the clip by its time.',
+    fix: ['Go to Collect', "goStep('collect')"] },
+  { g: 'file', test: /not copied from the robot|copy the map again|copy it again from the robot/i,
+    try: 'Put this laptop on the robot Wi-Fi and open <b>Collect the files</b>: it copies the map, the path recording and the robot camera videos by itself.',
+    fix: ['Go to Collect', "goStep('collect')"] },
+  { g: 'file', test: /from the controller \(ShareMe\)/i,
+    try: 'On the controller, send the front camera recording to this laptop with ShareMe (it lands in Downloads), then open <b>Collect the files</b>.',
+    fix: ['Go to Collect', "goStep('collect')"] },
+
   // ---- sessions and the data folder ----
   { g: 'session', test: /Set the data folder|Not a folder on this laptop/i,
     try: 'Point this laptop at the Robot360_Data folder in Google Drive (step 1).',
