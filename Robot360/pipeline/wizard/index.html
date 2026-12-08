@@ -157,7 +157,7 @@ const STEPS = [
     expect: 'Map, on-board recording, X5, front and rear camera all ✓.' },
   { id: 'stitch', where: 'gaming', title: 'Stitch the 360 video (automatic)', kind: 'stitch',
     what: () => 'Nothing to do by hand: <b>Process</b> stitches the 360 video at 4K with the Insta360 MediaSDK and saves it in <code>export\\</code>. ' +
-      `Only on a PC without the SDK (it looks in <code>Desktop\\Insta360_SDK</code>, or set <code>INSTA360_MEDIASDK</code>): in Insta360 Studio open the <code>VID_…_00_…</code> in <code>My Drive\\Sync_Workspace\\Robot360_Data\\sessions\\${esc(S.session || '<session>')}\\x5</code> and export with Studio's <b>default name and folder</b>; the wizard finds it and puts it in <code>export\\</code>.`,
+      `The SDK comes from the shared Drive copy in <code>Sync_Workspace\\Tools\\Insta360_SDK</code> and is unpacked once per laptop by itself. Only on a laptop without Google Drive: in Insta360 Studio open the <code>VID_…_00_…</code> in <code>My Drive\\Sync_Workspace\\Robot360_Data\\sessions\\${esc(S.session || '<session>')}\\x5</code> and export with Studio's <b>default name and folder</b>; the wizard finds it and puts it in <code>export\\</code>.`,
     checks: ['Studio only: do NOT trim the start (trimming the end is fine)', 'Studio only: FlowState ON · Direction Lock on or off · Tilt Recovery / Jitter restoration OFF', 'Studio only: 360 Video, 4K 3840 x 1920 or larger, frame rate "match source"'],
     expect: 'After Process, <b>Check export</b> shows 3840x1920 (or larger), 30000/1001 fps and a sensible 360 picture.' },
   { id: 'process', where: 'gaming', title: 'Process and view', kind: 'process',

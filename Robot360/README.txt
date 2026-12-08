@@ -35,8 +35,8 @@ New laptop setup (to record or process)
   3. Google Drive for desktop, signed in. Add the shared Sync_Workspace folder to My Drive (Add shortcut) if it isn't there.
   4. Double-click Robot360\Capture Wizard.cmd. The top bar shows where sessions are saved; if it says
      "set the data folder", step 1 walks through it once.
-  5. Stitching on that laptop needs the Insta360 SDK in Desktop\Insta360_SDK (licensed: copy it by hand, never into
-     git or Drive). Without it, export the 360 video in Insta360 Studio instead.
+  5. Stitching uses the shared Drive copy of the Insta360 SDK in Sync_Workspace\Tools\Insta360_SDK, unpacked once per
+     laptop by itself (licensed: never into git). Without Drive, export the 360 video in Insta360 Studio instead.
 
   sessions\_template\               (in the Drive folder) what New Session copies; its README.txt says what goes where
   sessions\<date>_<name>\           (in the Drive folder)
