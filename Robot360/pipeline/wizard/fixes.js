@@ -1,0 +1,95 @@
+// Known problems and what to do about them. Under every failed result the wizard shows a "Try this" line from here and,
+// where it is safe, a button that does the fix. The first entries that match the result text win (most specific first).
+// Fixed list, no guessing: it works offline on site, and each new problem we meet gets one entry here.
+//   g:     kind of problem: only the first match of each kind is shown
+//   test:  regular expression, matched against the result's headline and its details
+//   boxes: optional, only for these result boxes (ready, x5ready, run, bag, cams, x5start, discard, session, export, notes,
+//          copy, process, alert)
+//   try:   what to do, in plain words (HTML allowed)
+//   fix:   optional [label, code] for a button; code runs in the page (this = the button). Fix buttons only check things,
+//          open a step or start a recording part: never robot motion, never a delete.
+const FIXES = [
+  // ---- robot connection ----
+  { g: 'robot', test: /Robot not reachable yet: nothing stopped/i,
+    try: 'Nothing is lost: the robot and the X5 keep recording. Wait until the top bar shows <b>robot connected</b> (walk to the robot if it stays away), then press <b>Stop all recording</b> again.' },
+  { g: 'robot', test: /Robot not reachable|robot did not answer|Robot not reachable yet/i,
+    try: 'Put this laptop on the robot Wi-Fi (CA9B_NO…) and stand within sight of the robot, then press it again. If Windows asked about Node.js and the firewall, allow it.',
+    fix: ['Check robot', 'doReady(this)'] },
+  { g: 'robot', test: /ssh: .*(timed out|refused|No route|unreachable|Could not resolve)|Connection (timed out|refused)/i,
+    try: 'The robot did not answer. Put this laptop on the robot Wi-Fi and press it again; if the robot was just switched on, give it two minutes.',
+    fix: ['Check robot', 'doReady(this)'] },
+  { g: 'loc', test: /localisation (is )?lost|localisation LOST/i,
+    try: 'Relocalise the robot on the controller (set its position on the map where it stands), then press <b>Check robot</b> again. Don\'t start the route while it is lost.',
+    fix: ['Check robot', 'doReady(this)'] },
+  { g: 'map', test: /not the map this floor used before/i,
+    try: 'If this floor was mapped again, carry on: the new map is remembered when the run starts. If not, load this floor\'s usual map on the controller, then press <b>Check robot</b>.',
+    fix: ['Check robot', 'doReady(this)'] },
+  { g: 'space', test: /Not enough space on the robot/i,
+    try: 'Copy the last run\'s files off the robot first (<b>Collect the files</b>: robot copies are deleted only after a checked copy). Set-aside attempts in ~/robot360_cams/discarded and ~/robot360_bags/discarded can also go: ask before deleting them.',
+    fix: ['Go to Collect', "goStep('collect')"] },
+
+  // ---- X5 ----
+  { g: 'x5', test: /X5 did NOT start/i,
+    try: 'The robot is already recording: don\'t stop it. Press record on the X5 itself, or start only the X5 here.',
+    fix: ['Start the X5 only', "doX5(this,'start')"] },
+  { g: 'x5', test: /busy with another X5 command/i,
+    try: 'Another X5 command still has the laptop on the X5 Wi-Fi. Wait half a minute, then press it again.' },
+  { g: 'ble', test: /Python with bleak not found/i,
+    try: 'Bluetooth control is not set up on this laptop, so the X5 goes over its Wi-Fi (slower). To set it up: install Python 3.12, run <code>python -m pip install bleak</code>, reopen the wizard (README, New laptop setup).' },
+  { g: 'x5', test: /No X5 Wi-Fi details/i,
+    try: 'This laptop has no X5 Wi-Fi password file. Run <code>git pull</code> in the Veridian_Robotic folder (it has wizard\\x5.local.json), then reopen the wizard.' },
+  { g: 'x5', test: /already recording, or card full/i,
+    try: 'Look at the X5 screen: if it is already recording, leave it. If the card is full, copy the old clips off it first (card reader), then clear it on the camera.',
+    fix: ['Ask the X5 again', "doX5(this,'status','x5ready')"] },
+  { g: 'x5', test: /not found over Bluetooth|Could not join "X5|X5 not reached|not reached over Bluetooth|X5: FAILED|is the X5 on with Wi-Fi/i,
+    try: 'Wake the X5 (press its power button) and close the Insta360 phone app (the X5 takes one Bluetooth client). Still not found: switch its Wi-Fi on (swipe down, Settings, Wi-Fi). In a hurry: press record on the camera itself and carry on; the files are matched by time.',
+    fix: ['Ask the X5 again', "doX5(this,'status','x5ready')"] },
+  { g: 'x5', test: /is not on the X5 card/i,
+    try: 'The clip is not on the card the wizard expected: put the X5 card in a card reader, and the clip is matched by its time.',
+    fix: ['Go to Collect', "goStep('collect')"] },
+
+  // ---- recording parts ----
+  { g: 'parts', test: /Could not stop everything, so nothing was discarded/i,
+    try: 'Press <b>Is it recording?</b> to see which part still runs, stop that part on its row (One part at a time), then try again.',
+    fix: ['Is it recording?', "doRun(this,'runStatus','run')"] },
+  { g: 'parts', test: /POSE RECORDING: FAILED|ROBOT CAMERAS: FAILED|Failed: (path|robot cameras)/i,
+    try: 'Press <b>Is it recording?</b> to see which part is off, then press Start on that part\'s row (One part at a time). If it fails twice, copy the Details into the chat.',
+    fix: ['Is it recording?', "doRun(this,'runStatus','run')"] },
+  { g: 'parts', test: /path off|front off|rear off|X5 off/i, boxes: ['run'],
+    try: 'A part is not recording. If the run is on, start that part on its row (One part at a time); if the run is over, this is expected.' },
+
+  // ---- sessions and the data folder ----
+  { g: 'session', test: /Set the data folder|Not a folder on this laptop/i,
+    try: 'Point this laptop at the Robot360_Data folder in Google Drive (step 1).',
+    fix: ['Pick the folder', 'setDataRoot()'] },
+  { g: 'session', test: /Pick (a|the) session first|No such session/i,
+    try: 'Start this run in step 1, or pick today\'s session there.',
+    fix: ['Go to step 1', 'go(0)'] },
+  { g: 'session', test: /Type a short name/i, try: 'Type a short name for the run in step 1, then press Start this run.', fix: ['Go to step 1', 'go(0)'] },
+  { g: 'session', test: /was made on .*not today/i, try: 'Start a new session for today in step 1, unless you really mean to add to that old one.', fix: ['Go to step 1', 'go(0)'] },
+
+  // ---- processing laptop ----
+  { g: 'laptop', test: /ffmpeg.*not found|'ffmpeg' is not recognized|spawn ffmpeg ENOENT|spawn ffprobe ENOENT/i,
+    try: 'ffmpeg is missing on this laptop: run <code>winget install Gyan.FFmpeg</code>, then close and reopen the wizard.' },
+  { g: 'disk', test: /ENOSPC|no space left/i,
+    try: 'This laptop\'s disk is full. Free about 20 GB (empty the recycle bin, move old exports off), then press Process again.' },
+  { g: 'export', test: /Export not found|export: not found/i,
+    try: 'Stitch the 360 video first (the Stitch step; Insta360 Studio\'s default folder is fine), then press it again.',
+    fix: ['Go to Stitch', "goStep('stitch')"] },
+];
+// shown for a failure that is not in the list
+const FIX_UNKNOWN = 'Not a known problem yet. Open Details and press it once more. If it fails again, copy the Details into the chat so it gets added here.';
+
+function fixesFor(text, box) {
+  const t = String(text || '');
+  const seen = new Set();     // one hint per kind of problem (g), at most two
+  return FIXES.filter(f => (!f.boxes || f.boxes.includes(box)) && f.test.test(t) && !seen.has(f.g) && seen.add(f.g)).slice(0, 2);
+}
+// the "Try this" block under a failed result (cls bad or warn)
+function fixHtml(text, box) {
+  const m = fixesFor(text, box);
+  const rows = m.length ? m.map((f, i) => `<div>${f.try}${f.fix ? ` <button class="b" onclick="${f.fix[1].replace(/"/g, '&quot;')}">${f.fix[0]}</button>` : ''}</div>`).join('') : `<div>${FIX_UNKNOWN}</div>`;
+  return `<div class="fix"><b>Try this</b>${rows}</div>`;
+}
+// plain text for alert() boxes
+function fixText(text, box) { const m = fixesFor(text, box); return m.length ? '\n\nTry this: ' + m.map(f => f.try.replace(/<[^>]+>/g, '')).join('\n') : ''; }

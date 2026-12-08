@@ -167,3 +167,9 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   Robot360\data_folder.local.json) and makes no session until then; it never quietly saves into the code folder.
   The page shows where sessions are saved. README: new laptop setup. Tested with a spare drive letter (subst).
   Also: git main ref here was zeroed at 11:23 (crash mid-commit), restored to db906b7 from the reflog; fsck clean.
+- 2026-12-08 12:40 (capture laptop): wizard X5 over Bluetooth written (lib/x5ble.py + x5ble.mjs, Python 3.12 + bleak
+  installed here): Start/Stop/Is it recording? go over Bluetooth first, Wi-Fi hop as fallback, X5 Wi-Fi switched on
+  over Bluetooth before every hop. Only tested without the X5 (not found after ~12 s, falls back). Test with the X5
+  waits until Hafiz is back at the office. Also: "Try this" hints under every failed result, from one list of known
+  problems (wizard/fixes.js), with safe fix buttons (check again, open a step, start the X5, pick the data folder).
+  Page-tested with stubbed robot calls.

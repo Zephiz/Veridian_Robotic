@@ -784,6 +784,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) return send(200, readFileSync(join(HERE, 'index.html')), 'text/html; charset=utf-8');
+    if (req.method === 'GET' && url.pathname === '/fixes.js') return send(200, readFileSync(join(HERE, 'fixes.js')), 'text/javascript; charset=utf-8');   // known problems and their fixes
     if (req.method === 'GET' && url.pathname === '/logo.svg') {
       const f = join(PIPE, '..', 'brand', 'veridian-mark.svg'); return existsSync(f) ? send(200, readFileSync(f), 'image/svg+xml') : send(404, {});
     }

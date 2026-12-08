@@ -54,6 +54,8 @@
   table.parts { border-collapse:collapse; margin:6px 0 } table.parts td { padding:3px 8px 3px 0 } table.parts td:first-child { font-weight:600; padding-right:18px }
   details.err > summary { color:var(--muted); font-size:13px; cursor:pointer }
   .verdict { font-weight:700; font-size:18px; margin:8px 0 }
+  .fix { margin:6px 0 10px; padding:8px 12px; border-left:4px solid var(--warn); background:#fff6e0; border-radius:6px; font-size:15px }
+  .fix > div { margin-top:4px } .fix button.b { margin:4px 0 0 6px; padding:4px 12px; font-size:14px }
   .verdict .clr { float:right; font:13px system-ui; font-weight:400; border:1px solid var(--line); background:var(--card); color:var(--muted); border-radius:6px; padding:2px 10px; cursor:pointer } .verdict.ok { color:var(--ok) } .verdict.warn { color:var(--warn) } .verdict.bad { color:var(--bad) }
   .timer { font:700 64px/1 system-ui; font-variant-numeric:tabular-nums; margin:10px 0 }
   .timer.go { color:var(--ok) }
@@ -86,6 +88,7 @@
   <nav id="nav"></nav>
   <section class="card" id="card"></section>
 </main>
+<script src="fixes.js"></script>
 <script>
 const LS = 'robot360_wizard_v2';
 let S = Object.assign({ step: 0, session: null, checks: {}, mapName: '', outputs: {}, rec: null, run: {}, floorMaps: {} }, JSON.parse(localStorage.getItem(LS) || '{}'));
@@ -243,14 +246,14 @@ function setBox(box, head, text) {
 }
 function jobHtml(J) {
   return J ? `<div class="label">Copy</div><div>${esc(J.files.join(' + '))}: ${J.state === 'copying' ? `${J.pct}% of ${(J.total / 1e9).toFixed(1)} GB, ${J.secs} s` : esc(J.state)}</div>
-    <div class="bar"><div style="width:${J.pct}%"></div></div>${J.out ? `<pre class="out">${esc(J.out)}</pre>` : ''}` : '';
+    <div class="bar"><div style="width:${J.pct}%"></div></div>${J.state === 'failed' ? fixHtml(J.out, 'copy') : ''}${J.out ? `<pre class="out">${esc(J.out)}</pre>` : ''}` : '';
 }
 function liveUpdate() {
   const pb = document.getElementById('procBox'), Pr = ST.processing;
   if (pb) {
     const mine = Pr && Pr.session === S.session, R = mine ? Pr.result : null;
     setBox(pb, !mine ? '<div class="note">Not processed in this window yet.</div>'
-      : `<div class="live">${Pr.running ? `Processing… ${Math.floor(Pr.secs / 60)} min ${Pr.secs % 60} s` : R ? `Finished: verdict <span class="${R.verdict === 'ok' ? 'yes' : R.verdict === 'warn' ? '' : 'no'}">${esc(R.verdict)}</span>` : `Stopped (exit ${Pr.exit})`}</div>`,
+      : `<div class="live">${Pr.running ? `Processing… ${Math.floor(Pr.secs / 60)} min ${Pr.secs % 60} s` : R ? `Finished: verdict <span class="${R.verdict === 'ok' ? 'yes' : R.verdict === 'warn' ? '' : 'no'}">${esc(R.verdict)}</span>` : `Stopped (exit ${Pr.exit})`}</div>${!Pr.running && (R ? !['ok', 'warn'].includes(R.verdict) : Pr.exit) ? fixHtml(Pr.tail, 'process') : ''}`,
       mine ? Pr.tail : '');
     if (pb.dataset.running === 'true' && !Pr?.running) render();
     pb.dataset.running = String(!!(Pr && Pr.running));
@@ -280,6 +283,7 @@ function renderNav() {
     return `<button class="${i === S.step ? 'cur' : ''} ${done ? 'done' : ''}" onclick="go(${i})"><span class="n">${i + 1}</span><span>${esc(val(s.title))}</span></button>`;
   }).join('');
 }
+const goStep = id => { const i = steps().findIndex(s => s.id === id); if (i >= 0) go(i); };
 function go(i) { S.step = Math.max(0, Math.min(steps().length - 1, i)); PRE = null; save(); render(); window.scrollTo(0, 0); if ((cur() || {}).kind === 'collect') { COL = null; collectPass(); } }
 function copyText(t, btn) {
   const done = () => { const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1200); };
@@ -288,11 +292,12 @@ function copyText(t, btn) {
 }
 function outBox(id) {
   const o = S.outputs[id]; if (!o) return '';
-  const head = `<div class="verdict ${o.cls}"><button class="clr" onclick="clearOut('${id}')" title="Only empties this result on the page">Clear</button>${esc(o.verdict)}</div>`;
+  const head = `<div class="verdict ${o.cls}"><button class="clr" onclick="clearOut('${id}')" title="Only empties this result on the page">Clear</button>${esc(o.verdict)}</div>`
+    + (o.cls === 'bad' || o.cls === 'warn' ? fixHtml(`${o.verdict}\n${o.out || ''}`, id) : '');
   return head + (!o.out ? '' : o.cls === 'bad' ? `<details class="err"><summary>Details</summary><pre class="out">${esc(o.out)}</pre></details>` : `<pre class="out">${esc(o.out)}</pre>`);
 }
 function clearOut(id) { delete S.outputs[id]; save(); render(); }
-async function busy(btn, label, fn) { const o = btn.textContent; btn.disabled = true; btn.textContent = label; try { await fn(); } catch (e) { alert(e.message); } finally { btn.disabled = false; btn.textContent = o; } }
+async function busy(btn, label, fn) { const o = btn.textContent; btn.disabled = true; btn.textContent = label; try { await fn(); } catch (e) { alert(e.message + fixText(e.message, 'alert')); } finally { btn.disabled = false; btn.textContent = o; } }
 function setOut(id, verdict, cls, out) { S.outputs[id] = { verdict, cls, out, at: Date.now() }; save(); render(); }
 const where = { laptop: 'Laptop – this page', controller: 'Controller', x5: 'X5 camera', robot: 'At the robot', other: 'Other laptop', gaming: 'Processing laptop' };
 
@@ -432,9 +437,9 @@ async function doProcess(b, redo) {
   if (miss.length && !confirm('This laptop is not ready:\n• ' + miss.map(x => `${x.name}: ${x.detail}`).join('\n• ') + '\n\nProcess anyway?')) return render();
   let r = await api('processStart', { session: S.session, redo });
   if (r.otherHost && confirm(r.error + '\n\nProcess on this laptop anyway?')) r = await api('processStart', { session: S.session, redo, force: true });
-  if (!r.ok && !r.otherHost) alert(r.error); await refresh(); render();
+  if (!r.ok && !r.otherHost) alert(r.error + fixText(r.error, 'alert')); await refresh(); render();
 }
-async function openRes(what) { if (!S.session) return alert('Pick the session first.'); const r = await api('openResult', { session: S.session, what }); if (!r.ok) alert(r.error); }
+async function openRes(what) { if (!S.session) return alert('Pick the session first.'); const r = await api('openResult', { session: S.session, what }); if (!r.ok) alert(r.error + fixText(r.error, 'alert')); }
 async function doExport(b) { if (!S.session) return alert('Pick the session first.'); await busy(b, 'Looking for it and checking… (up to a minute)', async () => {
   await api('collect', { session: S.session, robot: false, parts: ['export'] });
   const r = await api('checkExport', { session: S.session }); EXPORT_FRAME = r.frame || null;
