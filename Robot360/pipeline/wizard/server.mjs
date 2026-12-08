@@ -460,8 +460,9 @@ const actions = {
     const c = await cams.stop({ cams: 'front,rear' }).catch(e => ({ ok: false, out: e.message }));
     res.cams = c.ok; out.push(`ROBOT CAMERAS: ${c.ok ? 'stopped' : 'FAILED'}\n${(c.out || '').trim()}`);
     const bag = await actions.bagStop({ session });
-    res.bag = bag.ok; out.push(`POSE RECORDING: ${bag.ok ? 'stopped' : 'FAILED'}\n${bag.out.trim()}`);
-    if (c.ok && bag.ok) CONN.recording = null;
+    const bagIdle = !bag.ok && /^NOT RUNNING/m.test(bag.out);   // never started, or already stopped: nothing to stop
+    res.bag = bag.ok || bagIdle; out.push(`POSE RECORDING: ${bag.ok ? 'stopped' : bagIdle ? 'was not running' : 'FAILED'}\n${bag.out.trim()}`);
+    if (c.ok && res.bag) CONN.recording = null;
     return { ok: Object.values(res).every(Boolean), parts: res, out: out.join('\n\n') };
   },
   // Interrupted run: stop everything, then set this attempt's robot files aside (keep) or delete them (del), the
@@ -505,6 +506,18 @@ const actions = {
     }
     return { ok, out: `${del ? 'DELETED' : 'SET ASIDE'} this attempt's robot files${del ? '' : ` (in ${C}/discarded and ${B}/discarded on the robot)`}.${x5}\n\n${r.out.trim()}\n\n--- stop ---\n${stop.out}` };
   },
+  async camsStart({ session }) {
+    const dir = sessionDir(session), c = await cams.start({ cams: 'front,rear' }).catch(e => ({ ok: false, out: e.message }));
+    if (c.ok) { setRun(dir, { cams: ['front', 'rear'], camsT: (c.out || '').match(/_t(\d{9,11})_p\d+\.mkv\.part/)?.[1] || null }); CONN.recording = session; }
+    return { ok: c.ok, out: c.out };
+  },
+  async camsStop() { const c = await cams.stop({ cams: 'front,rear' }).catch(e => ({ ok: false, out: e.message })); return { ok: c.ok, out: c.out }; },
+  async camsStatus() { const c = await cams.status({ cams: 'front,rear' }).catch(e => ({ ok: false, running: {}, out: e.message })); return { ok: c.ok, running: c.running, out: c.out }; },
+  // what the current start recorded, shown before Cancel/Redo deletes or sets it aside
+  async runAttempt({ session }) {
+    const r = (readJson(join(sessionDir(session), 'session.json')) || {}).run || {};
+    return { ok: true, bagDir: r.bagDir || null, camsT: r.camsT || null, camsUtc: r.camsT ? new Date(Number(r.camsT) * 1000).toISOString() : null, x5Started: r.x5Started || null, x5File: r.x5File || null };
+  },
   async runStatus() {
     const [b, c] = await Promise.all([actions.bagStatus(), cams.status({ cams: 'front,rear' }).catch(e => ({ ok: false, running: {}, out: e.message }))]);
     const running = { bag: !!b.running, front: !!c.running?.front, rear: !!c.running?.rear };
@@ -518,7 +531,7 @@ const actions = {
   async bagStart({ session }) {
     const dir = sessionDir(session);
     const r = await ssh(bagScript('start', session), 60000), ok = /^STARTED /m.test(r.out);
-    if (ok) setRun(dir, { started: new Date().toISOString(), stopped: null });   // the run's window: files are matched to it
+    if (ok) setRun(dir, { started: new Date().toISOString(), stopped: null, bagDir: (r.out.match(/^STARTED (\S+)/m) || [])[1] || null });   // the run's window: files are matched to it
     return { ok, out: r.out };
   },
   async bagStatus() { const r = await ssh(bagScript('status'), 40000); return { ok: r.code === 0, running: /^RUNNING /m.test(r.out), out: r.out }; },
@@ -612,12 +625,16 @@ const actions = {
     return { ok: true, result: r };
   },
   // X5 start / stop / status over the camera's Wi-Fi (laptop bench option; the laptop leaves the robot Wi-Fi for ~20 s).
-  async x5({ op }) {
-    const t0 = Date.now();
+  async x5({ op, session }) {
+    const t0 = Date.now(), dir = session ? sessionDir(session) : null;
     try {
       const r = await withX5(async (osc) => {
-        if (op === 'start') { await osc.startVideo(); return 'X5 recording started'; }
-        if (op === 'stop') { const s = await osc.stopVideo(); return `X5 stopped: ${(s?.results?._localFileUrls || s?.results?.fileUrls || []).join(', ') || 'no file named'}`; }
+        if (op === 'start') { await osc.startVideo(); if (dir) setRun(dir, { x5Started: new Date().toISOString(), x5File: null }); return 'X5 recording started'; }
+        if (op === 'stop') {
+          const s = await osc.stopVideo(), res0 = s?.results || {}, urls = [].concat(res0._localFileUrls || res0.fileUrls || res0.fileUrl || []);
+          if (dir && urls[0]) setRun(dir, { x5File: basename(urls[0]) });
+          return `X5 stopped: ${urls.map(u => basename(u)).join(', ') || 'no file named'}`;
+        }
         const [i, st] = [await osc.info(), await osc.state()];
         return `${i.model} ${i.serialNumber} firmware ${i.firmwareVersion} · battery ${Math.round((st.state?.batteryLevel ?? 0) * 100)}% · card ${st.state?._cardState}`;
       });
