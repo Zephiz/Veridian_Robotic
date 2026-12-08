@@ -6,7 +6,7 @@
 //  4. optional --sample <file.ifc>: a public IFC (e.g. web-ifc's example.ifc, Revit IFC2x3 in mm) imports with storeys
 //   node test/bim-run003.mjs <fixtures/run003> <scratch> [--sample example.ifc]
 // Then the browser check:  node viewer-template/serve.mjs --session <scratch>  and  node test/bim-browser.mjs
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,8 @@ const [fixArg, outArg] = args.filter((a, i) => !a.startsWith('--') && !(i > 0 &&
 if (!fixArg || !outArg || !existsSync(fixArg)) { console.error('usage: node test/bim-run003.mjs <fixtures/run003> <scratch> [--sample file.ifc]'); process.exit(2); }
 const FIX = resolve(fixArg), OUT = resolve(outArg), BIM = join(OUT, 'viewer', 'data', 'bim');
 mkdirSync(BIM, { recursive: true });
+// a fresh model starts unplaced: a placement left from an earlier browser check would give the Align check 6, 9... pairs
+for (const f of ['align.json', 'align.bak.json']) rmSync(join(BIM, f), { force: true });
 const results = []; const check = (what, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what.padEnd(48)} ${detail}`); };
 
 // 1. stand-in model -> web model
