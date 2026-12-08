@@ -34,6 +34,12 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 
 ## Log
 
+- 2026-12-08 (laptop): `process` stitches by itself when `export\` is empty (`lib/stitch.mjs`, 4K at 30 Mbps by default,
+  `--stitch 8k|studio`). Checked end to end on a copy of the 7 Dec office route with no export: stitched in 4.3 min (560 MB,
+  decode-checked), whole run 14.2 min, sync -0.809 s, start offset 0 frames, mount yaw -84.93 deg, verdict warn (gyro drift
+  only, as with Studio). `npm run test:quick` passes. Needs the SDK unzipped on the processing PC (`Desktop\Insta360_SDK` or
+  `INSTA360_MEDIASDK`).
+
 - 2026-12-08 (laptop): Phase C checked. MediaSDK 3.2.0 `MediaSDKTest.exe` stitches the X5 .insv and the Wi-Fi .mp4 at 8K on
   the laptop (8.5 min for the 160 s office route, 1.8 GB). The pipeline gives the same sync, start frame and camera fit as
   with Studio's export, and 4K at 30 Mbps (0.56 GB) does too. Results: [docs/SDK_STITCHING.md](docs/SDK_STITCHING.md).
