@@ -13,17 +13,23 @@ import { existsSync, readdirSync, statSync, mkdirSync, rmSync, renameSync } from
 import { join, dirname, basename } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
+import { DATA_ROOT, DATA_SETTING } from './paths.mjs';
 
 const SDK_REL = join('Sync_Workspace', 'Tools', 'Insta360_SDK');
 export const DRIVE_SDK = join(os.homedir(), 'My Drive', SDK_REL);
 // Every place the shared Drive folder can show up on a PC (Drive for desktop: mirrored My Drive in the home folder, or
 // a drive letter with My Drive and Shared drives).
+// The laptop's own data folder comes first (Hafiz, 8 Dec): wherever this laptop finds Robot360_Data, the SDK is in the
+// Tools folder of the same Sync_Workspace (e.g. G:\.shortcut-targets-by-id\<id>\Sync_Workspace on a laptop that has the
+// shared folder as a shortcut). Then shared-folder shortcuts on every drive letter.
 export function driveSdkRoots() {
-  const roots = [DRIVE_SDK];
+  const ws = [DATA_ROOT, DATA_SETTING].filter(Boolean).flatMap(d => /[\\/]Robot360_Data[\\/]?$/i.test(d) ? [dirname(d)] : [d, dirname(d)]);
+  const roots = [...ws.map(w => join(w, 'Tools', 'Insta360_SDK')), DRIVE_SDK];
   for (const l of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
     const base = `${l}:\\`; if (!existsSync(base)) continue;
     roots.push(join(base, 'My Drive', SDK_REL));
     try { for (const d of readdirSync(join(base, 'Shared drives'))) roots.push(join(base, 'Shared drives', d, SDK_REL)); } catch { }
+    try { for (const d of readdirSync(join(base, '.shortcut-targets-by-id'))) roots.push(join(base, '.shortcut-targets-by-id', d, SDK_REL), join(base, '.shortcut-targets-by-id', d, 'Tools', 'Insta360_SDK')); } catch { }
   }
   return roots.filter((r, i, a) => a.indexOf(r) === i && existsSync(r));
 }
@@ -98,7 +104,7 @@ export function sdkSearched() {
   const out = [], ls = d => { try { return readdirSync(d); } catch { return []; } };
   if (process.env.INSTA360_MEDIASDK) out.push(`${process.env.INSTA360_MEDIASDK} (INSTA360_MEDIASDK): no ${EXE} there`);
   const drive = driveSdkRoots();
-  if (!drive.length) out.push(`${DRIVE_SDK}: no such folder (also looked under every drive letter's My Drive and Shared drives)`);
+  if (!drive.length) out.push(`Tools\\Insta360_SDK next to this laptop's data folder (${DATA_ROOT}), and ${DRIVE_SDK}: no such folder (also looked under every drive letter's My Drive, shared-folder shortcuts and Shared drives)`);
   for (const r of drive) { const n = ls(r); out.push(`${r}: ${n.length ? `holds ${n.slice(0, 5).join(', ')}${n.length > 5 ? ', …' : ''}, but no ${EXE} and no MediaSDK-…-win64.zip` : 'empty (Google Drive may still be downloading it)'}`); }
   for (const d of [join(os.homedir(), 'Desktop', 'Insta360_SDK'), join(os.homedir(), 'OneDrive', 'Desktop', 'Insta360_SDK')]) out.push(`${d}: ${existsSync(d) ? `no ${EXE} in it` : 'no such folder'}`);
   out.push(`${LOCAL_SDK}: ${existsSync(LOCAL_SDK) ? `no ${EXE} in it` : 'nothing unzipped here yet'}`);

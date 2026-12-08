@@ -190,3 +190,6 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   that holds a Robot360_Data folder now means that one (lib/paths.mjs dataFolderOf; also when set in the wizard). A session
   that is in another data folder is named with where it is and a Try this. Checked: Sync_Workspace setting resolves to
   Robot360_Data\sessions; moved-session message on a test folder.
+- 2026-12-08 16:15 SDK lookup follows the laptop's data folder (Hafiz): Tools\Insta360_SDK in the same Sync_Workspace as its
+  Robot360_Data comes first (e.g. G:\.shortcut-targets-by-id\<id>\Sync_Workspace), then My Drive, shared-folder shortcuts
+  and Shared drives on every drive letter. Checked with a shortcut-style test folder: found there first.
