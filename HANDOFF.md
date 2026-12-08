@@ -180,6 +180,12 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   Timeline 12 px taller with bigger note dots under the keyframe ticks. Run 003 fixtures: `test:quick` all passed,
   `viewer-browser.mjs` 38/38, measure checks passed, `viewer-shot.mjs` 8/8, plus a 20-check scratch script for the
   card drag and point editing (also 20/20 on the synthetic Holo360D room).
+- 2026-12-08 (cloud): Camera height in the 360 viewer (Display menu). Default is the pipeline's lidar fit (run 003:
+  1.21 m); a height set by hand moves the camera for measuring, new notes, pins, double-click and the floor path, and
+  the point cloud's robot view. Saved per run in `viewer/data/camera.json` (`/api/camera` in both servers; the site
+  build reads it in `readTour`). Saved notes and measurements keep their points. New `test/camera-height-browser.mjs`
+  13/13 (single viewer and site run viewer), `viewer-browser.mjs` 38/38, `measure-check.cjs` and
+  `measure-drag-check.mjs` pass, `viewer-shot.mjs` 8/8. `site-browser.mjs` fails "imported issues listed" on main too.
 - 2026-12-08 (cloud): One info box and camera titles. The top-left info panel is gone as a separate box: its rows
   (video/frame, route/keyframe, robot, view, room) open inside the run box bottom left (click it, or ☀ "Info details";
   remembered). The robot camera inset always says which camera ("Front camera" / "Rear camera" / "Front + rear

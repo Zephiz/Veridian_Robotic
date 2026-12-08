@@ -19,7 +19,10 @@ data\ and media\ are written for that run).
                  view stamped with run, time, position, direction; full 360 frame (full size when the export is there);
                  one-page PDF of the view (picture, plan, notes and measurements in view).
                  Display menu (☀): brightness (slider, auto), robot cover (the Veridian logo over the robot, from veridian-logo.js;
-                 off by default), plan / front camera / info panel on and off. ⛶ full screen.
+                 off by default), plan / front camera / info panel on and off, camera height above the floor (the
+                 pipeline's fit by default; set by hand if the X5 mast moved or clicks land high or low: moves the camera
+                 for measuring, new notes, pins and the floor path; saved per run in data\camera.json, "Fitted" removes
+                 it; saved notes and measurements keep their points). ⛶ full screen.
                  Double-click (double-tap) the floor or a thing: go to the nearest moment there, same direction.
                  W (or the Display menu): the robot's path drawn on the floor of the 360 view, walked part deeper blue,
                  the part ahead light blue, hidden behind walls; on by default.

@@ -3,7 +3,8 @@
 //    (S), save the full 360 frame (8K export when there is one), one-page PDF of the view (picture, plan, notes and
 //    measurements in view; the browser's Print / Save as PDF)
 //  - Display menu: brightness (slider and auto), robot cover (the robot under the camera hidden under a small Veridian
-//    disc; off by default), floor plan / front camera / info panel on and off (tablets have no keyboard)
+//    disc; off by default), floor plan / front camera / info panel on and off (tablets have no keyboard), camera height
+//    (the pipeline's fit by default; set by hand if the X5 mast moved, saved per run in data/camera.json)
 //  - full screen; double-click (double-tap) the floor or a thing in the 360 view to go to the nearest moment there,
 //    still looking the same way in the building; a ring on the floor shows where the mouse would take you
 //  - floor-plan hover preview: the picture at that spot, looking the way you look now (data/thumbs from the pipeline,
@@ -285,6 +286,69 @@ if (!T.controller) camChk.parentElement.classList.add('hidden');
 dm.onopen = () => { planChk.checked = st.mapOn; camChk.checked = st.camOn; hudChk.checked = !$('hud').classList.contains('hidden'); };
 applyBright(bright.b); if (coverOn) setCover(true);
 
+// ---------------- camera height (calibration) ----------------
+// The pipeline fits the X5's height to the lidar map for every run (track.js camera.cz, floorZ), and that stays the
+// default. If the mast was moved, or the fit looks off (clicks land a little above or below the thing), the height
+// can be set here. It moves the camera for everything that is worked out from the 360 view: measuring, new notes and
+// their pins, double-click to go, the floor path and where notes and measurements are drawn on the view, and the
+// robot view in the point cloud. Saved notes and measurements keep their points (they are on the lidar map already).
+// Saved per run in data/camera.json by serve.mjs (browser storage when there is no server); "Fitted" puts it back.
+const LS_CAMH = 'robot360.cameraHeight' + (T.id ? ':' + T.id : '');
+const camFit = (() => {   // the pipeline's camera height above the floor (median for a run with a height per frame)
+  const fz = Number.isFinite(CAM.floorZ) ? CAM.floorZ : -0.58, cz = Number.isFinite(CAM.cz) ? CAM.cz : 0.615;
+  if (!T.camZ || !T.camZ.length) return +(cz - fz).toFixed(3);
+  const s = Array.from(T.camZ).sort((a, b) => a - b); return +(s[s.length >> 1] / 100 - fz).toFixed(3);
+})();
+let camH = { height: camFit, storage: 'loading' };
+dm.append(mk('div', 'tl-sep'), mk('div', 'tl-lab', 'Camera height above the floor'));
+const hRow = mk('div', 'tl-row'), hIn = mk('input'), hUnit = mk('span', 'tl-val', 'm'), hReset = mk('button', 'tl-small', 'Fitted');
+hIn.type = 'number'; hIn.id = 'camHeight'; hIn.min = '0.2'; hIn.max = '3'; hIn.step = '0.01'; hIn.className = 'tl-num';
+hIn.title = 'Height of the 360 camera lens above the floor, in metres. Measuring, notes and pins on the view use it.';
+hUnit.style.minWidth = '0'; hUnit.style.textAlign = 'left';
+hReset.type = 'button'; hReset.title = `Back to the height fitted to the lidar map when the run was processed (${camFit.toFixed(2)} m)`;
+const hInfo = mk('div', 'tl-lab tl-camh');
+const hGap = mk('span'); hGap.style.flex = '1';
+hRow.append(hIn, hUnit, hGap, hReset); dm.append(hRow, hInfo);
+function setCamHeight(h, save = true) {
+  h = Math.round(clamp(+h, 0.2, 3) * 100) / 100; if (!Number.isFinite(h)) h = camFit;
+  const dz = Math.abs(h - camFit) < 0.005 ? 0 : +(h - camFit).toFixed(3);
+  camH.height = dz ? h : camFit; V.camDz = dz;
+  if (document.activeElement !== hIn) hIn.value = camH.height.toFixed(2);
+  hReset.disabled = !dz;
+  hInfo.textContent = dz ? `Set by hand: ${dz > 0 ? '+' : '−'}${Math.round(Math.abs(dz) * 100)} cm from the fitted ${camFit.toFixed(2)} m` : 'Fitted to the lidar map when the run was processed';
+  hInfo.classList.toggle('set', !!dz);
+  pathCache.frame = -1; st.dirty = true; if (C && C.redraw) C.redraw();
+  if (save) saveCamHeight();
+}
+let camSaveT = 0;
+function saveCamHeight() {
+  const body = { version: 1, height_m: V.camDz ? camH.height : null, fitted_m: camFit, set: new Date().toISOString() };
+  try { if (V.camDz) localStorage.setItem(LS_CAMH, String(camH.height)); else localStorage.removeItem(LS_CAMH); } catch { }
+  clearTimeout(camSaveT);
+  if (camH.storage === 'file') camSaveT = setTimeout(() => fetch('api/camera', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); }).catch(e => { console.warn('camera height not saved to the run', e); toast('Camera height kept in this browser only (the run could not be saved)'); }), 250);
+}
+hIn.oninput = () => { const v = parseFloat(hIn.value); if (Number.isFinite(v) && v >= 0.2 && v <= 3) setCamHeight(v, false); };
+hIn.onchange = () => { setCamHeight(parseFloat(hIn.value)); hIn.value = camH.height.toFixed(2); };
+hIn.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter' || ev.key === 'Escape') { hIn.blur(); } };   // typing a number is not a viewer shortcut
+hReset.onclick = ev => { ev.stopPropagation(); setCamHeight(camFit); toast(`Camera height back to the fitted ${camFit.toFixed(2)} m`); };
+setCamHeight(camFit, false);
+// the menu is taller with this setting: on a tablet the side rail's menu would run off the bottom, so lift it to fit
+const dmOpen = dm.onopen;
+dm.onopen = () => {
+  dmOpen(); dm.style.top = '';
+  const r = dm.getBoundingClientRect(), over = Math.min(r.bottom - (innerHeight - 8), r.top - 8);
+  if (over > 0) dm.style.top = `${parseFloat(getComputedStyle(dm).top) - over}px`;
+};
+(async () => {   // the run's saved height (data/camera.json), else this browser's
+  let saved = null;
+  try {
+    const r = await fetch('api/camera', { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json(); camH.storage = 'file'; if (j && Number.isFinite(j.height_m)) saved = j.height_m;
+  } catch { camH.storage = 'browser'; const v = parseFloat(localStorage.getItem(LS_CAMH) || ''); if (Number.isFinite(v)) saved = v; }
+  if (saved !== null) setCamHeight(saved, false);
+})();
+
 // ---------------- 9. full screen ----------------
 const fsEl = document.documentElement, fsOk = !!(fsEl.requestFullscreen || fsEl.webkitRequestFullscreen);
 const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -462,7 +526,7 @@ helpRow('double-click', 'go to that spot (floor or a thing in the view): the nea
 helpRow('S', 'save a picture of the view (Share menu: link to this view, full 360 frame, one-page PDF)');
 helpRow('plan', 'wheel or pinch zooms, drag pans, ⤢ enlarges; hover the path for a picture of that spot');
 helpRow('W', 'show / hide the robot\'s path on the floor (walked part blue, the part ahead lighter)');
-helpRow('Display / Full', 'brightness, robot cover, path on the floor, panels on/off / full screen');
+helpRow('Display / Full', 'brightness, robot cover, path on the floor, panels on/off, camera height (if the X5 mast was moved) / full screen');
 if (touch) { helpRow('tablet', 'one finger turns, two fingers zoom, tap plays / pauses, double-tap goes there'); }
 
 window.__tools = { toast, logoCanvas, copyLink, viewHash, viewLink, applyHash, savePicture, save360, printView, printSheet, viewCanvas, planCrop, applyBright, autoBright, meanLuma, setCover, setPath, get pathOn() { return pathOn; }, pathPoints, toggleFs, floorPoint, nearestFrame, goTo, hooksPreview: () => hooks.pathPreview, renderPreview, get bright() { return bright; }, get ring() { return ring; } };
