@@ -55,8 +55,8 @@ camera's mode can be set but not read back.
   different orders; the new clip only showed under "video". `listAll()` pages through both and merges by name.
   Listed sizes of big .insv files are rounded (5000000000), so check downloads against Content-Length instead.
 - The pipeline and the wizard's collect step look for `VID_*_00_*.insv` on the card. A Wi-Fi-started clip is
-  `.mp4`. Whether Studio or MediaSDK stitch that .mp4 like an .insv is **not tested yet**. Do that before relying on
-  Wi-Fi start for a real run.
+  `.mp4`. MediaSDK 3.2.0 stitches that .mp4 like an .insv (8 Dec, [SDK_STITCHING.md](SDK_STITCHING.md)); Studio
+  is still untested with it.
 - X5 Wi-Fi range is short and it drains the battery faster. Fine when the camera and the controller are close.
 - For walking runs the controller has to ride on the robot. Neither gos (.104) nor nos (.106) has Wi-Fi. gos (RK3588,
   Ubuntu 20.04, kernel 5.10.198) has the driver for USB dongles with the **Realtek RTL8821CU** chip (USB IDs

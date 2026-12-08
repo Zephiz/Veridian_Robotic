@@ -34,6 +34,11 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
 
 ## Log
 
+- 2026-12-08 (laptop): Phase C checked. MediaSDK 3.2.0 `MediaSDKTest.exe` stitches the X5 .insv and the Wi-Fi .mp4 at 8K on
+  the laptop (8.5 min for the 160 s office route, 1.8 GB). The pipeline gives the same sync, start frame and camera fit as
+  with Studio's export, and 4K at 30 Mbps (0.56 GB) does too. Results: [docs/SDK_STITCHING.md](docs/SDK_STITCHING.md).
+  Not wired into `process` yet.
+
 - 2026-12-05 (cloud): Docs brought up to date with PRs 1-17: CLAUDE.md, READMEs (repo, Robot360, pipeline, viewer,
   site viewer), CHECKLIST.txt, PROGRESS.txt, the brief (new section 0: status of every phase item), the inspection
   plan (status column), BACKLOG (items 1-10 marked done), POSE_LOGGER (merged-branch note removed), PROJECT_SETUP

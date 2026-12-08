@@ -31,7 +31,7 @@ its checks on the run 003 fixtures, a stand-in robot or synthetic runs, and wait
 | B4. Point cloud: LAS export, cloud view in the viewer | **Done** (`viewer\data\cloud_full.las`, `robot360 las`; P in the viewer) |
 | B5. `robot360` command | **Done**: `log`, `new`, `process`, `view`, `las`, `site`, `bim` (`log --check` is the check; no `export`) |
 | B5. `docs/WORKFLOW.md` (demo script), `CHECKLIST.txt` rewrite | Not done. `CHECKLIST.txt` has a route-run section; the capture days are in [MONDAY_RUNBOOK.md](MONDAY_RUNBOOK.md) |
-| C. SDK stitching | Not started; checklist for the gaming PC at the end of [MONDAY_RUNBOOK.md](MONDAY_RUNBOOK.md) |
+| C. SDK stitching | Viable (8 Dec): `MediaSDKTest.exe` matches Studio through the pipeline; results in [SDK_STITCHING.md](SDK_STITCHING.md); not yet wired into `process` |
 | Inspection layer I1-I5 | **Built** (site viewer, compare at stops, issues across runs, run reports, measuring); [INSPECTION_VIEWER_PLAN.md](INSPECTION_VIEWER_PLAN.md) section 5 |
 | D. Rehearse | Not started |
 
