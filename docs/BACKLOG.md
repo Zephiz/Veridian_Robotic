@@ -36,6 +36,10 @@ the user confirmed 5 Dec).
 
 Towards the north star
 - Scheduled missions on the robot (DroneDeploy runs a daily 06:00 mission from a schedule screen).
+- Robot-side auto-stop: a script on the robot stops the path and camera recording when the route ends or the robot
+  is back at its start, because the laptop often isn't reconnected when the robot returns. The X5 is stopped on
+  reconnect. Backlog (Hafiz, 8 Dec): for now everything keeps starting and stopping together from the laptop, so it
+  all stays in sync. Installing it changes the robot setup and needs his yes.
 - Automatic hand-over and processing after each run.
 - Notification with the run report link when processing finishes.
 - Live remote view: robot cameras (RTSP, read-only) and live position on the plan, to check an issue remotely.
