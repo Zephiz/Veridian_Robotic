@@ -136,3 +136,7 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   "recording since"), not a live link, since each check takes the laptop off the robot Wi-Fi; click it to check now.
   Tested: not-checked and not-reached states live (X5 SSID visible but the join failed today), connected/recording
   states rendered with test values. Check X5 on step 2 was pushed earlier (917d708).
+- 2026-12-08 10:50 Wizard: steps 2-5 of a route run (Robot ready, Start all, Run the route, Stop all) are one step,
+  "Record the run": check robot + X5, Start/Stop all, route paused, start over (delete / set aside), one part at a time.
+  The 10 s and 5 s stand-stills are gone (mapping run keeps its end turn). A saved place in the old step list is
+  moved to the new one. Tested on the page only (layout, old-place move, waiting note); no robot buttons pressed.

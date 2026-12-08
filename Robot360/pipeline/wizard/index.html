@@ -104,23 +104,18 @@ const STEPS = [
     what: 'Before the run, at or near stops. Write each one in <code>staged_changes.txt</code> and take a phone photo.',
     checks: ['Moved a box (about 0.5 m or more)', 'Added a tagged "defect" (e.g. taped sign "DEFECT 1")', 'Opened a door that was closed last time (or the other way round)'],
     expect: 'Three changes staged and written down.' },
-  { id: 'ready', where: 'laptop', title: 'Robot ready', kind: 'ready', only: ROUTE,
-    what: () => `Robot on and standing at the start of the route (the office door), laptop on the robot Wi-Fi (CA9B_NO…). Press <b>Check robot</b>: it reads the robot's position and which map it uses (read-only, about 15 s).` +
+  { id: 'run', where: 'laptop', title: 'Record the run', kind: 'run', only: ROUTE,
+    what: () => 'Robot on and standing at the start of the route (the office door), laptop on the robot Wi-Fi (CA9B_NO…). Everything for the run is on this step: check, start, run the route, stop, and start over if something goes wrong.' +
       (S.preset !== 'l3b' ? ` The route (<code>${esc(P().route)}</code>) is set on the controller with stops where the robot holds still.` : ''),
-    checks: () => S.preset === 'l3b' ? ['Same saved route as last time is loaded on the controller'] : ['Route set with stops and saved on the controller', 'One stop sees a tape-measure distance'],
-    expect: () => `<b>PASS</b>, localised, and map <b>${esc(P().map)}</b>.` },
-  { id: 'record', where: 'laptop', title: 'Start all recording', kind: 'record', only: ROUTE, timer: 10,
-    what: 'Robot still at the door, laptop on the robot Wi-Fi. Press <b>Start all recording</b>. One press starts all three: the robot\'s path recording, ' +
-      'the robot\'s front and rear cameras (both record on the robot and keep going out of Wi-Fi range) and the X5 (the laptop hops to the X5 Wi-Fi and back, about 15 s). ' +
-      'Nothing to start on the controller or the camera. Check the X5 shows its red recording light, then press <b>Start 10 s</b> while the robot stands still.',
-    checks: ['All four parts say started (path, front, rear, X5)', 'X5 red recording light on'],
-    expect: '<b>All recording</b>, then 10 s still.' },
-  { id: 'mapstart', where: 'robot', title: 'Start recording and mapping', only: ['l2map'], timer: 10,
-    what: 'Robot on level 2. Front camera on, X5 recording, 10 s still, then start mapping in your own SSH window.',
+    checks: () => [...(S.preset === 'l3b' ? ['Same saved route as last time is loaded on the controller'] : ['Route set with stops and saved on the controller', 'One stop sees a tape-measure distance']),
+      'Robot check PASS and X5 check OK', 'All four parts started (path, front, rear, X5), X5 red light on', 'Route finished, robot back at the door', 'All four parts stopped, X5 red light off'],
+    expect: () => `Check: <b>PASS</b>, localised, map <b>${esc(P().map)}</b>. Stop: <b>STOPPED</b>, with <code>/ODOM</code> about 10 per second of the run.` },
+  { id: 'mapstart', where: 'robot', title: 'Start recording and mapping', only: ['l2map'],
+    what: 'Robot on level 2. Front camera on, X5 recording, then start mapping in your own SSH window.',
     checks: ['Front camera recording', 'X5 recording', 'Mapping started (prints Building map)'],
     cmds: [{ label: '1. connect', cmd: () => 'ssh user@10.21.31.106' }, { label: '2. start mapping', cmd: () => 'sudo drmap mapping -n office-L2' }],
     expect: 'Both cameras recording, <b>Building map</b>.' },
-  { id: 'walk', where: 'controller', title: () => S.preset === 'l2map' ? 'Walk the mapping route' : 'Run the route', kind: 'live', timer: 5,
+  { id: 'walk', where: 'controller', title: () => S.preset === 'l2map' ? 'Walk the mapping route' : 'Run the route', kind: 'live', only: ['l2map'], timer: 5,
     what: () => (S.preset === 'l2map'
       ? 'Walk the mapping route with the controller: smooth, no sharp turns, loops back through places already seen, doors open.'
       : `Start the saved route (<code>${esc(P().route)}</code>) on the controller. The robot walks it by itself; keep people out of the X5's view at the stops. ` +
@@ -131,7 +126,7 @@ const STEPS = [
       (S.preset === 'l2map' ? ' At the end: turn <b>on the spot about 90° left and back</b>, then press <b>Start 5 s</b> and stand still.' : ' When the robot is back and stops, press <b>Start 5 s</b> and let it stand still.'),
     checks: () => S.preset === 'l2map' ? ['Mapping route walked', 'End turn done'] : ['Route finished', 'Robot back and standing still'],
     expect: () => S.preset === 'l2map' ? 'Route done, turn done, 5 s still.' : 'Route done, 5 s still.' },
-  { id: 'stop', where: 'laptop', title: () => P().onboard ? 'Stop all recording' : 'Stop recording', kind: 'stop',
+  { id: 'stop', where: 'laptop', title: () => P().onboard ? 'Stop all recording' : 'Stop recording', kind: 'stop', only: ['l2map'],
     what: () => P().onboard ? 'With the laptop near the dog on the robot Wi-Fi, press <b>Stop all recording</b>: it stops the X5 first (Wi-Fi hop, about 15 s), then the robot cameras and the path recording.'
       : 'Stop the X5, then the front camera. Then stop mapping in your SSH window (run it again if it stutters).',
     checks: () => P().onboard ? ['All four parts say stopped', 'X5 red light off'] : ['X5 stopped', 'Front camera stopped'],
@@ -160,6 +155,12 @@ const STEPS = [
 ];
 const val = v => typeof v === 'function' ? v() : v;
 const steps = () => STEPS.filter(s => !s.only || s.only.includes(S.preset));
+// 8 Dec: "Robot ready", "Start all recording", "Run the route" and "Stop all recording" became one step, "Record the run".
+if (S.v !== 3) {
+  const four = ['ready', 'record', 'walk', 'stop'], was = steps().flatMap(s => s.id === 'run' ? four : [s.id])[S.step];
+  if (was) S.step = Math.max(0, steps().findIndex(s => s.id === (four.includes(was) && steps().some(x => x.id === 'run') ? 'run' : was)));
+  S.v = 3; save();
+}
 const cur = () => steps()[S.step];
 
 // ---------- api ----------
@@ -209,10 +210,10 @@ function header() {
     const [t, cls] = !X.at ? ['X5 not checked yet', 'pill'] : X.ok === false ? [`X5 not reached ${ago(X.at)}`, 'pill bad']
       : X.recording ? [`X5 recording since ${hm(X.recording)}${bat}`, 'pill on'] : [`X5 connected ${ago(X.at)}${bat}`, 'pill on'];
     xp.textContent = t; xp.className = cls;
-    xp.title = `Click to check the X5 now. The laptop reaches the X5 only by leaving the robot Wi-Fi for about 10 s, so this shows the last X5 contact, not a live link.${X.err ? '\nLast error: ' + X.err : ''}`;
+    xp.title = `Click to check the X5 now. The laptop reaches the X5 only by leaving the robot Wi-Fi (up to a minute), so this shows the last X5 contact, not a live link.${X.err ? '\nLast error: ' + X.err : ''}`;
   }
   const cw = document.getElementById('connWait');
-  if (cw) { const up = !!(C && C.robot); cw.style.display = up ? 'none' : ''; }
+  if (cw) { const up = !!(C && C.robot); cw.style.display = up || !S.rec ? 'none' : ''; }
 }
 function setBox(box, head, text) {
   if (!box.querySelector(':scope > .lhead')) box.innerHTML = '<div class="lhead"></div><pre class="out"></pre>';
@@ -307,8 +308,19 @@ function body(s) {
         <div class="label">Something didn't start, or start over?</div><div>Stops everything that is recording, then deletes or sets aside only what this start recorded (you see the list first).</div>
         <div class="row"><button class="b stop" onclick="discardRun(this, true)">Stop all and delete what was recorded</button><button class="b" onclick="discardRun(this, false)">Stop all and set it aside</button></div>${outBox('discard')}
         ${partsHtml('')}`;
+    case 'run': return `${noSess}<div class="label">1. Check</div><div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button><button class="b primary" onclick="doX5(this,'status')">Check X5</button></div>${outBox('ready')}${outBox('x5ready')}
+        <div class="note">Check robot reads its position and map (read-only, about 15 s). Check X5 leaves the robot Wi-Fi for up to a minute (battery, card, free space) and comes back by itself. If it can't find the X5, switch its Wi-Fi on (swipe down, Settings, Wi-Fi).</div>
+        <div class="label">2. Record</div><div>Press <b>Start all recording</b>: one press starts the robot's path recording, its front and rear cameras and the X5. Check the X5's red light, then start the saved route on the controller. The robot walks it by itself; keep people out of the X5's view at the stops. When it is back at the door, press <b>Stop all recording</b>.</div>
+        <div class="row"><button class="b primary" onclick="doRun(this,'runStart','run')">Start all recording</button><button class="b stop" onclick="doRun(this,'runStop','run')">Stop all recording</button><button class="b" onclick="doRun(this,'runStatus','run')">Is it recording?</button></div>
+        <div class="warnbox" id="connWait" style="display:none"><b>Robot out of range.</b> Normal while it walks the route: everything keeps recording on the robot and the X5. Stop once the top bar shows <b>robot connected</b> again. (If it stays out of range with the robot next to you, join the robot Wi-Fi by hand.)</div>${outBox('run')}
+        <div class="label">3. Something went wrong</div>
+        <div>Short stop: keep everything recording, note the time, then restart the route. The viewer will show the detour.</div>
+        <div class="row"><button class="b" onclick="redoWalk(this)">Route paused – carry on</button></div>${(S.interruptions || []).length ? `<div class="note">Paused at: ${esc(S.interruptions.join(', '))}</div>` : ''}
+        <div style="margin-top:8px">Start over: stops everything, then deletes or sets aside only what this start recorded (you see the list first). Delete also deletes this attempt's X5 clip (only that clip); set aside leaves it on the card. Then bring the robot back to the door and start again here.</div>
+        <div class="row"><button class="b stop" onclick="discardRun(this, true)">Stop all and delete what was recorded</button><button class="b" onclick="discardRun(this, false)">Stop all and set it aside</button></div>${outBox('discard')}
+        ${partsHtml('')}`;
     case 'live': return `<div class="warnbox"><b>Had to stop the robot?</b> Two ways on:
-        <div class="label">Short stop: carry on</div><div>Keep the X5${P().onboard ? ' and the on-board recording' : ''} running. This notes the time and takes you back to the 10 s stand-still to restart the route. The viewer will show the detour.</div>
+        <div class="label">Short stop: carry on</div><div>Keep the X5${P().onboard ? ' and the on-board recording' : ''} running. This notes the time; then restart the route. The viewer will show the detour.</div>
         <div class="row"><button class="b stop" onclick="redoWalk(this)">Route interrupted – restart</button></div>
         ${(S.interruptions || []).length ? `<div class="note">Interrupted at: ${esc(S.interruptions.join(', '))}</div>` : ''}
         ${P().onboard ? `<div class="label">Start the whole run again</div><div>Bring the robot back to the door. This stops all recording and either deletes this attempt's robot files or sets them aside on the robot, your choice. Then you start again from <b>Start all recording</b>. Delete also deletes this attempt's X5 clip from the card (only that clip); set aside leaves it on the card.</div>
@@ -435,7 +447,7 @@ async function doCams(b, action, box) {
   });
 }
 async function doX5(b, op) {
-  const k = (cur() || {}).kind, box = 'x5' + (k === 'stop' ? 'stop' : k === 'ready' ? 'ready' : 'start');
+  const k = (cur() || {}).kind, box = 'x5' + (k === 'stop' ? 'stop' : k === 'ready' || (k === 'run' && op === 'status') ? 'ready' : 'start');
   await busy(b, 'Talking to the X5… (about 20 s)', async () => {
     const r = await api('x5', { op, session: S.session });
     setOut(box, r.ok ? (r.out || '').split('\n')[0] : r.error, r.ok ? 'ok' : 'bad', r.out || r.error);
@@ -444,9 +456,9 @@ async function doX5(b, op) {
 function clearFromHere() {
   const list = steps(), later = list.slice(S.step).map(s => s.id);
   if (!confirm(`Untick step ${S.step + 1} and every later step (for a retake)? Files are not touched.`)) return;
-  const boxes = { ready: ['ready', 'x5ready'], record: ['run', 'bag', 'cams', 'x5start', 'discard'], stop: ['runstop', 'bagstop', 'camsstop', 'x5stop'], stitch: ['export'] };
+  const boxes = { run: ['ready', 'x5ready', 'run', 'bag', 'cams', 'x5start', 'discard'], ready: ['ready', 'x5ready'], record: ['run', 'bag', 'cams', 'x5start', 'discard'], stop: ['runstop', 'bagstop', 'camsstop', 'x5stop'], stitch: ['export'] };
   for (const id of later) { delete S.checks[id]; for (const k of boxes[id] || [id]) delete S.outputs[k]; }
-  if (later.includes('walk')) S.interruptions = [];
+  if (later.includes('walk') || later.includes('run')) S.interruptions = [];
   save(); render();
 }
 async function redoWalk(b) {
@@ -454,9 +466,8 @@ async function redoWalk(b) {
   if (why === null) return;
   const t = new Date().toLocaleTimeString('en-GB');
   (S.interruptions ||= []).push(t);
-  if (S.session) await api('saveNotes', { session: S.session, fields: { 'Route interrupted at': t, 'Reason': why, 'Then': 'stood still 10 s and restarted the route (X5 and on-board recording kept running)' } });
-  delete S.checks.walk;
-  const i = steps().findIndex(s => s.timer === 10); go(i >= 0 ? i : S.step);
+  if (S.session) await api('saveNotes', { session: S.session, fields: { 'Route interrupted at': t, 'Reason': why, 'Then': 'restarted the route (X5 and on-board recording kept running)' } });
+  delete S.checks.walk; save(); render();
 }
 // Redo the whole run: the operator chooses delete or keep (set aside on the robot) each time; asked twice for delete.
 async function discardRun(b, del) {
@@ -476,7 +487,7 @@ async function discardRun(b, del) {
     const t = new Date().toLocaleTimeString('en-GB');
     await api('saveNotes', { session: S.session, fields: { 'Run redone at': t, 'Reason': why, 'Interrupted attempt': del ? 'deleted' : 'set aside on the robot' } });
     S.rec = null; S.interruptions = [];
-    const list = steps(), i = list.findIndex(s => s.id === 'record');
+    const list = steps(), i = Math.max(0, list.findIndex(s => s.id === 'run' || s.id === 'record'));
     for (const s of list.slice(i)) { delete S.checks[s.id]; for (const k of ['run', 'bag', 'cams', 'x5start', 'runstop', 'bagstop', 'camsstop', 'x5stop']) delete S.outputs[k]; }
     save(); alert(`${del ? 'Deleted' : 'Set aside'}. Robot back at the door, then press Start all recording.`); go(i);
   });

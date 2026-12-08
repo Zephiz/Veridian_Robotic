@@ -114,11 +114,12 @@ QA check "Timing is unambiguous" says so if a route is too straight. The level-2
       button for real runs.)
       (New, not yet tried with the robot: the wizard's **Start all recording** starts the on-board pose recording,
       the robot's own front and rear cameras and the X5 in one press, and **Stop all recording** stops them. Copy
-      then pulls the robot camera files in and deletes the robot copies once each is checked. Same .mp4 caveat.)
-- [ ] Robot stands still **10 s**.
+      then pulls the robot camera files in and deletes the robot copies once each is checked. Same .mp4 caveat.
+      In the wizard all of this is one step, **Record the run**: check, start, stop and start over in one place.)
 - [ ] Start the saved route on the controller. The robot walks it by itself. Keep people out of the X5's view at
       the stops where you can.
-- [ ] Route done: stand **5 s**.
+- [ ] Route done, robot back at the door. (No stand-still at the start or end any more: the X5 is timed against
+      the route's own turns.)
 - [ ] Stop the X5, then stop the front-camera recording.
 - [ ] **Ctrl+C** in the logger window. Note the pose count it prints: `________`
       (Closed it by mistake? A copy is in `%TEMP%\robot360_poselog\`.)
