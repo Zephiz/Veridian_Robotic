@@ -213,7 +213,7 @@ async function main() {
           mkdirSync(PART_DIR, { recursive: true }); clearOldParts();
           const need = 2 * statSync(inp.insv).size + 1e9, free = freeBytes(PART_DIR);
           if (!done('stitch', key, [out]) && free != null && free < need)
-            throw new Error(`Not enough free space to stitch: ${gb(free)} free on this laptop's disk (${PART_DIR.slice(0, 2)}), it needs about ${gb(need)} (twice the X5 file plus 1 GB). Nothing was written.`);
+            throw new Error(`Not enough free space to stitch: ${gb(free)} free on this computer's disk (${PART_DIR.slice(0, 2)}), it needs about ${gb(need)} (twice the X5 file plus 1 GB). Nothing was written.`);
           await videoStep('stitch', key, [out], async () => {
             log(`  stitching ${basename(inp.insv)} at ${stitchWant.toUpperCase()} with ${exe}`);
             const r = await stitch(exe, inp.insv, part(out), stitchWant, { onProgress: f => progress('stitching', f) })
@@ -235,7 +235,7 @@ async function main() {
     if (!inp.insv) throw new Error(`No X5 video in this session: there is no VID_…_00_….insv (or .mp4) in ${join(sess, 'x5')}. Collect the X5 clip first.`);
     log(`  X5 original:  ${inp.insv} (${gb(statSync(inp.insv).size)})`);
     const had = inp.export, by = await sdkStitch(inp);
-    if (!inp.export) throw new Error(`The Insta360 SDK (${EXE}) was not found on this laptop, so it cannot stitch here. Looked in:\n${sdkSearched().map(l => '  - ' + l).join('\n')}`);
+    if (!inp.export) throw new Error(`The Insta360 SDK (${EXE}) was not found on this computer, so it cannot stitch here. Looked in:\n${sdkSearched().map(l => '  - ' + l).join('\n')}`);
     if (!(sdkExportSize(inp.export) && steps.info('stitch').decoded)) {
       log(`  checking every frame of ${basename(inp.export)} decodes…`);
       const c = await decodeCheck(inp.export);

@@ -104,7 +104,7 @@ export function sdkSearched() {
   const out = [], ls = d => { try { return readdirSync(d); } catch { return []; } };
   if (process.env.INSTA360_MEDIASDK) out.push(`${process.env.INSTA360_MEDIASDK} (INSTA360_MEDIASDK): no ${EXE} there`);
   const drive = driveSdkRoots();
-  if (!drive.length) out.push(`Tools\\Insta360_SDK next to this laptop's data folder (${DATA_ROOT}), and ${DRIVE_SDK}: no such folder (also looked under every drive letter's My Drive, shared-folder shortcuts and Shared drives)`);
+  if (!drive.length) out.push(`Tools\\Insta360_SDK next to this computer's data folder (${DATA_ROOT}), and ${DRIVE_SDK}: no such folder (also looked under every drive letter's My Drive, shared-folder shortcuts and Shared drives)`);
   for (const r of drive) { const n = ls(r); out.push(`${r}: ${n.length ? `holds ${n.slice(0, 5).join(', ')}${n.length > 5 ? ', …' : ''}, but no ${EXE} and no MediaSDK-…-win64.zip` : 'empty (Google Drive may still be downloading it)'}`); }
   for (const d of [join(os.homedir(), 'Desktop', 'Insta360_SDK'), join(os.homedir(), 'OneDrive', 'Desktop', 'Insta360_SDK')]) out.push(`${d}: ${existsSync(d) ? `no ${EXE} in it` : 'no such folder'}`);
   out.push(`${LOCAL_SDK}: ${existsSync(LOCAL_SDK) ? `no ${EXE} in it` : 'nothing unzipped here yet'}`);
