@@ -300,7 +300,7 @@ function body(s) {
         `<label class="sess ${S.preset === k ? 'sel' : ''}"><input type="radio" name="pr" ${S.preset === k ? 'checked' : ''} onchange="S.preset='${k}';save();render()"> ${esc(p.label)}</label>`).join('')}</div>
         <div class="grid2" style="margin-top:10px"><span>Session name</span><input type="text" id="sName" value="${esc(P().name)}"></div>
         <div class="row"><button class="b primary" onclick="doNew(this)">Start this run</button></div>${outBox('session')}
-        <div class="label">Or continue a session made earlier</div><div id="sessList"></div>`;
+        <div class="label">Or continue a session made earlier today</div><div id="sessList"></div>`;
     case 'staged': return `${noSess}<div class="row"><button class="b" onclick="openF('staged')">Open staged_changes.txt</button></div>`;
     case 'ready': return `<div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button><button class="b primary" onclick="doX5(this,'status')">Check X5</button></div>${outBox('ready')}${outBox('x5ready')}
         <div class="note">Check X5 joins the X5 Wi-Fi for about 10 s (battery, card, free space) and comes back to the robot Wi-Fi by itself. If it can't find the X5, switch its Wi-Fi on (swipe down, Settings, Wi-Fi).</div>`;
@@ -352,12 +352,14 @@ function body(s) {
 }
 function renderSessions() {
   const el = document.getElementById('sessList'); if (!el) return;
-  const list = ST.sessions || [];
-  el.dataset.n = JSON.stringify(list.map(s => s.name));
+  // step 1 lists only today's sessions (laptop date); the processing steps list them all
+  const all = ST.sessions || [], today = (cur() || {}).kind === 'start', day = t => new Date(t).toLocaleDateString('en-CA');
+  const list = today ? all.filter(x => day(x.created) === day(Date.now())) : all;
+  el.dataset.n = JSON.stringify(all.map(s => s.name));
   el.innerHTML = list.length ? list.map(x => `<div class="sess ${x.name === S.session ? 'sel' : ''}" onclick="pickSession('${esc(x.name)}')">
       <input type="radio" ${x.name === S.session ? 'checked' : ''}> <b>${esc(x.name)}</b>
       <span class="note">${esc([x.site, x.floor, x.route].filter(Boolean).join(' / '))}${x.maps.length ? ` · ${esc(x.maps.join(', '))}` : ''}</span></div>`).join('')
-    : '<div class="note">No sessions yet.</div>';
+    : `<div class="note">${today ? 'No session made today yet.' : 'No sessions yet.'}</div>`;
 }
 function pickSession(n) { S.session = n; save(); render(); }
 
