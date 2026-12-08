@@ -416,7 +416,7 @@ if (C && C.canvas) {
 function cloudMatrix(W, H) {
   const cam = C.cam, cp = Math.cos(cam.pitch * D2R), sp = Math.sin(cam.pitch * D2R), cy = Math.cos(cam.yaw * D2R), sy = Math.sin(cam.yaw * D2R);
   const eye = [cam.tx + cam.dist * cp * cy, cam.ty + cam.dist * cp * sy, cam.tz + cam.dist * sp];
-  const f = [-cp * cy, -cp * sy, -sp], r = [sy, -cy, 0], up = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const f = [-cp * cy, -cp * sy, -sp], r = [-sy, cy, 0], up = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
   const near = 0.05, far = 400, t = 1 / Math.tan(cam.fov * D2R / 2), a = W / H, dot = (v, e) => v[0] * e[0] + v[1] * e[1] + v[2] * e[2];
   const Vw = [r[0], up[0], -f[0], 0, r[1], up[1], -f[1], 0, r[2], up[2], -f[2], 0, -dot(r, eye), -dot(up, eye), dot(f, eye), 1];
   const Pm = [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
