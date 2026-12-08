@@ -153,6 +153,6 @@ Both use Google Drive for desktop in **Mirror files** mode, signed in as the sam
   flagged. Step 2: ticks beside their buttons, parts table (Start / Stop / Is it recording? for path, cameras, X5),
   errors fold their details; removed Route paused, Clear ticks, Look again, the second QA button; notes are one box;
   Process and viewer are one step. Guards: Start all asks first if the session is not today, the robot check is
-  missing / not passing / over 30 min old, or the X5 was not reached or is under 25%%; says so if the X5 alone did not
+  missing / not passing / over 30 min old, or the X5 was not reached or is under 25%; says so if the X5 alone did not
   start. Processing laptop check (Drive files, ffmpeg, space, code, SDK); one laptop per session (processing.json);
   Drive found on G: etc. too. Tested on the page with robot calls stubbed; nothing sent to the robot.
