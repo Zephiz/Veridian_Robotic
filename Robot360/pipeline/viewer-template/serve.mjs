@@ -10,6 +10,7 @@
 //   sessions folder, or the one given with --session <name or folder> (env PREVIEW_SESSION).
 // - /api/rooms stores named rooms drawn on the floor plan in data/rooms.json; /thumb?s=<second> is a small 360 frame
 //   for the floor-plan hover preview when the pipeline has not written data/thumbs
+// - /site opens this run's site in the site viewer ("All runs" in the rail; /api/site-link says whether it can)
 // - data/bim/* is the design model for BIM compare (bim.js): this session's own (data/bim/model.json, from
 //   "robot360 bim import --session") or else its floor's, shared by every run on it
 //   (<data>/sites/<site>/bim/<floor>/, from session.json "site" and "floor"); /api/bim/align and
@@ -146,6 +147,43 @@ function bimDir() {
   } catch { }
   return own;
 }
+// ---------- "All runs": this run's site in the site viewer (Hafiz 8 Dec) ----------
+// The session's site and floor come from its session.json (the folder above the viewer). The site viewer is the
+// pipeline's site-viewer/serve.mjs: found next to the template, at the path the pipeline wrote into viewer.json, or in
+// the usual Veridian_Robotic folders. If one already runs for this site it is reused, else it is started (minimised
+// window on Windows, like Open Site.cmd) with this session's data folder, and the browser is sent there.
+function siteOf() {
+  try { const s = JSON.parse(readFileSync(join(DATA, '..', 'session.json'), 'utf8')); return s.site ? { site: String(s.site), floor: s.floor ? String(s.floor) : '' } : null; } catch { return null; }
+}
+function siteServer() {
+  const home = os.homedir(), rel = ['Robot360', 'pipeline', 'site-viewer', 'serve.mjs'];
+  const c = [join(ROOT, '..', 'site-viewer', 'serve.mjs'), VIEW.pipeline && join(VIEW.pipeline, 'site-viewer', 'serve.mjs'),
+    process.env.ROBOT360_PIPELINE && join(process.env.ROBOT360_PIPELINE, 'site-viewer', 'serve.mjs'),
+    ...['Desktop', join('OneDrive', 'Desktop'), 'Documents', ''].map(d => join(home, d, 'Veridian_Robotic', ...rel))];
+  return c.find(f => f && existsSync(f)) || null;
+}
+async function runningSite(site) {      // the port of a site viewer already showing this site (8370-8379), or 0
+  for (let p = 8370; p < 8380; p++) {
+    try { const r = await fetch(`http://127.0.0.1:${p}/api/site`, { signal: AbortSignal.timeout(800) }); if (r.ok && (await r.json()).id === site) return p; } catch { }
+  }
+  return 0;
+}
+async function openSite(req, res) {
+  const S = siteOf(), page = (code, msg) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><meta charset="utf-8"><title>All runs</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:560px;margin:60px auto">${msg}<p><a href="/">Back to the 360 view</a></p>`); };
+  if (!S) return page(404, '<h3>This run is not part of a site.</h3><p>Add "site" and "floor" to its session.json, then process it again.</p>');
+  const host = String(req.headers.host || '127.0.0.1').replace(/:\d+$/, ''), go = p => { res.writeHead(302, { Location: `http://${host}:${p}/${S.floor ? '?floor=' + encodeURIComponent(S.floor) : ''}` }); res.end(); };
+  let p = await runningSite(S.site); if (p) return go(p);
+  const srv = siteServer();
+  if (!srv) return page(404, `<h3>The site viewer is not on this computer.</h3><p>Open <b>Open Site.cmd</b> in the Veridian_Robotic folder (site <b>${S.site.replace(/[<&]/g, '')}</b>).</p>`);
+  const dataRoot = join(DATA, '..', '..', '..'), env = { ...process.env };
+  if (existsSync(join(dataRoot, 'sessions'))) env.ROBOT360_DATA = dataRoot;     // the data folder this run was opened from
+  const args = [srv, '--site', S.site, '--no-build', ...(HOST !== '127.0.0.1' || !/^(127\.0\.0\.1|localhost)$/.test(host) ? ['--lan'] : [])];
+  if (process.platform === 'win32') spawn('cmd', ['/c', 'start', 'Robot360 - site viewer', '/min', process.execPath, ...args], { env, detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  else spawn(process.execPath, args, { env, detached: true, stdio: 'ignore' }).unref();
+  for (let i = 0; i < 40 && !p; i++) { await new Promise(r => setTimeout(r, 750)); p = await runningSite(S.site); }
+  return p ? go(p) : page(504, '<h3>The site viewer did not start.</h3><p>Open <b>Open Site.cmd</b> in the Veridian_Robotic folder instead.</p>');
+}
+
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
 async function notesApi(req, res, url) {
   try {
@@ -184,6 +222,9 @@ async function notesApi(req, res, url) {
         return json(res, 200, { ok: true });
       }
     }
+    if (url.pathname === '/api/site-link' && req.method === 'GET') {   // the "All runs" button shows only when this can open
+      const S = siteOf(); return json(res, 200, S && (siteServer() || await runningSite(S.site)) ? S : {});
+    }
     const m = /^\/api\/snapshot\/([A-Za-z0-9_-]{1,64})\.jpg$/.exec(url.pathname);
     if (m && req.method === 'PUT') { const body = await readBody(req, 8e6); writeFileSync(join(SNAPS, m[1] + '.jpg'), body); return json(res, 200, { ok: true }); }
     if (m && req.method === 'DELETE') { try { unlinkSync(join(SNAPS, m[1] + '.jpg')); } catch { } return json(res, 200, { ok: true }); }
@@ -204,6 +245,7 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ root: ROOT, title: TITLE }));
   }
+  if (url.pathname === '/site') return openSite(req, res);
   if (url.pathname === '/thumb') return thumb(req, res, Math.max(0, Math.floor(Number(url.searchParams.get('s')) || 0)));
   if (url.pathname === '/still') {
     const f = Math.max(0, Math.floor(Number(url.searchParams.get('f')) || 0));

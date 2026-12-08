@@ -48,3 +48,4 @@ body.touch.ly .ly-btn { min-height: 52px; width: 50px !important; }
 body.touch.ly .ly-rail { width: 58px; }
 body.touch.ly .ly-strip button { min-height: 46px; width: 46px !important; }
 @media (max-height: 700px) { .ly-lab { display: none; } .ly-btn { min-height: 38px; } }
+a.ly-btn { text-decoration: none; cursor: pointer; box-sizing: border-box; }
