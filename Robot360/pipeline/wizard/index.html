@@ -54,6 +54,7 @@
   .tick { display:block; margin:6px 0 }
   table.parts { border-collapse:collapse; margin:6px 0 } table.parts td { padding:3px 8px 3px 0 } table.parts td:first-child { font-weight:600; padding-right:18px }
   details.err > summary { color:var(--muted); font-size:13px; cursor:pointer }
+  details.how { margin:4px 0 10px } details.how > summary { cursor:pointer } details.how > div { margin-top:6px; line-height:1.5 }
   .verdict { font-weight:700; font-size:18px; margin:8px 0 }
   .spin::before { content:''; display:inline-block; width:12px; height:12px; margin-right:7px; vertical-align:-1px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite }
   @keyframes spin { to { transform:rotate(360deg) } }
@@ -163,11 +164,7 @@ const STEPS = [
       `The SDK comes from the shared Drive copy in <code>Sync_Workspace\\Tools\\Insta360_SDK</code> and is unpacked once per laptop by itself.`,
     expect: 'A green <b>Stitched and checked</b> with the file, 3840 x 1920, its length and size, and a sensible 360 picture below. Then Process.' },
   { id: 'process', where: 'gaming', title: 'Process and view', kind: 'process',
-    what: '<b>What Process does:</b> it lines the stitched 360 video up with the robot\'s path (from the robot\'s turns, so the clocks don\'t matter), ' +
-      'then lines up the front and rear camera videos, works out where the camera sits on the robot by matching the video to the lidar map, ' +
-      'makes the stills and previews, packs the point cloud (and the LAS file), and builds the 360 viewer and the QA report in the session folder. ' +
-      'It stitches the 360 video first if the Stitch step was skipped. Each stage and how the video lined up show below while it runs.<br><br>' +
-      'On the processing computer (any laptop or PC with this code, ffmpeg and Google Drive): open this wizard (<code>Capture Wizard.cmd</code> in the Veridian_Robotic folder; <b>Update &amp; restart</b> at the top gets the latest code), pick the session, press <b>Check files</b> and <b>Check this computer</b>, then <b>Process</b> (15-25 min; it can run unattended). When it is done, open the viewer from here.',
+    what: '',
     expect: 'A verdict: <b>ok</b> (green), <b>warn</b> (yellow: read the yellow rows) or <b>fail</b> (red: redo what it names). Then the walkthrough with floor plan, stops, cameras, point cloud and measuring. To share: <b>Viewer folder</b> (the other person double-clicks <code>Open 360 Viewer.cmd</code>).' },
 ];
 const val = v => typeof v === 'function' ? v() : v;
@@ -352,7 +349,7 @@ function renderNav() {
   }).join('');
 }
 const goStep = id => { const i = steps().findIndex(s => s.id === id); if (i >= 0) go(i); };
-function go(i) { S.step = Math.max(0, Math.min(steps().length - 1, i)); PRE = null; save(); render(); window.scrollTo(0, 0); if ((cur() || {}).kind === 'collect' && COL_ON === S.session) collectPass(); }
+function go(i) { S.step = Math.max(0, Math.min(steps().length - 1, i)); save(); render(); window.scrollTo(0, 0); if ((cur() || {}).kind === 'collect' && COL_ON === S.session) collectPass(); }
 function startCollect() { COL_ON = S.session; COL_DONE = null; sessionStorage.setItem('colOn', COL_ON); COL = null; drawCollect(); collectPass(); }
 function copyText(t, btn) {
   const done = () => { const o = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => btn.textContent = o, 1200); };
@@ -383,6 +380,7 @@ function render() {
         ${S.step < list.length - 1 ? `<button class="b primary" onclick="go(${S.step + 1})">Next: ${esc(val(list[S.step + 1].title))} →</button>` : ''}</div>`;
   document.getElementById('card').innerHTML = h;
   liveUpdate(); drawCollect();
+  if (s.kind === 'process' && S.session) { const c = checksState(); if (!c.busy && !c.done) runChecks(); }
 }
 function tickHtml(s, k) { const ch = val(s.checks) || [], c = S.checks[s.id] || {}; return `<label class="tick"><input type="checkbox" ${c[k] ? 'checked' : ''} onchange="tick('${s.id}',${k},this.checked)"> ${esc(ch[k])}</label>`; }
 function tick(id, k, v) { (S.checks[id] ||= {})[k] = v; save(); renderNav(); }
@@ -429,12 +427,15 @@ function body(s) {
         ${outBox('export')}${EXPORT_FRAME ? `<img class="frame" src="data:image/jpeg;base64,${EXPORT_FRAME}" alt="frame at 10 s">` : ''}`; }
     case 'process': {
       const Pr = ST.processing, mine = Pr && Pr.session === S.session && !Pr.only, run = Pr && Pr.running;
-      return `<div class="label">Session</div><div id="sessList"></div>
-          <div class="label">Session files</div><div class="row"><button class="b" onclick="doCheckFiles(this)">Check files</button></div>${filesHtml()}
-          <div class="label">This computer</div><div class="row"><button class="b" onclick="preflightPass()">Check this computer</button></div><div id="preBox">${!S.session ? '' : PRE && PRE.session === S.session && PRE.rows ? statusTable(PRE) : PRE && PRE.session === S.session ? '<div class="waiting spin">Checking this computer… (ffmpeg, free space, Google Drive, code: about 10 s)</div>' : '<div class="note">Checks ffmpeg, free space, the stitcher, and that the code is up to date.</div>'}</div>
-          <div class="row"><button class="b primary" onclick="doProcess(this,false)" ${run ? 'disabled' : ''}>Process</button>
-          <button class="b" onclick="doProcess(this,true)" ${run ? 'disabled' : ''} title="Process ignores what it saved from earlier runs of this session: it stitches the 360 video again and redoes every stage (about 20-30 min). For a result that looks wrong or after an update that changes results. Notes and measurements are kept; the X5 and robot recordings are only read.">Process from scratch</button>
-          ${mine && Pr.running ? '<button class="b stop" onclick="api(\'processStop\')">Stop</button>' : ''}</div>${S.folderHtml || ''}<div id="procBox"></div>
+      const chk = checksState(), gate = !run && chk.pass;
+      return `<div id="sessList"></div>
+          <details class="how" ${S.howOpen ? 'open' : ''} ontoggle="S.howOpen = this.open; save()"><summary class="note">How it works</summary><div class="note">${HOW_PROCESS}</div></details>
+          ${S.session ? `<div class="label">Checks</div>${checksHtml(chk)}<div class="row"><button class="b" onclick="runChecks(true)" ${chk.busy ? 'disabled' : ''}>Re-check</button></div>` : ''}
+          <div class="row"><button class="b primary" onclick="doProcess(this,false)" ${gate ? '' : 'disabled'} title="${gate ? '' : run ? 'Processing is running' : 'Waits for the checks to pass'}">Process</button>
+          <button class="b" onclick="doProcess(this,true)" ${gate ? '' : 'disabled'} title="Process ignores what it saved from earlier runs of this session: it stitches the 360 video again and redoes every stage (about 20-30 min). For a result that looks wrong or after an update that changes results. Notes and measurements are kept; the X5 and robot recordings are only read.">Process from scratch</button>
+          ${mine && Pr.running ? '<button class="b stop" onclick="api(\'processStop\')">Stop</button>' : ''}</div>
+          ${S.session && !run && !chk.pass && !chk.busy && chk.done ? `<details class="err"><summary>Process anyway (not recommended)</summary><div class="note">Only if a check is wrong about a file you know is fine.</div><div class="row"><button class="b" onclick="doProcess(this,false,true)">Process anyway</button></div></details>` : ''}
+          ${S.folderHtml || ''}<div id="procBox"></div>
           <div class="label">Results</div><div class="row"><button class="b primary" onclick="openRes('viewer')">Open 360 viewer</button><button class="b" onclick="openRes('site')">Open site</button>
           <button class="b" onclick="openRes('viewerFolder')">Viewer folder (to share)</button><button class="b" onclick="openRes('report')">QA report</button></div>
           <div class="row"><button class="b" onclick="nextRun()">Start another run</button></div>`;
@@ -456,7 +457,7 @@ function renderSessions() {
 function pickSession(n) {
   const x = (ST.sessions || []).find(v => v.name === n);
   if (x && x.site) S.run = { ...(S.run || {}), site: x.site, floor: x.floor || '', ...(isMap() || /-mapping$/.test(x.route || '') ? {} : { route: x.route || '' }) };
-  S.session = n; PRE = null; save(); render();
+  S.session = n; save(); render();
 }
 // Where the sessions go on this computer. Not found or found more than once: a one-time setup (saved for this computer).
 const needsSetup = () => ST.dataSource === 'none' || ST.dataSource === 'choose';
@@ -536,14 +537,14 @@ async function autoCheckExport() {     // after a good stitch: the same check as
   const r = await api('checkExport', { session: S.session }); EXPORT_FRAME = r.frame || null;
   setOut('export', r.error || (r.ok ? 'Export OK' : 'Export not found or not OK yet'), r.ok ? 'ok' : 'bad', r.out || r.error);
 }
-async function doProcess(b, redo) {
+async function doProcess(b, redo, anyway) {
   if (!S.session) return alert('Pick the session first.');
   const f = await api('checkFolders', { session: S.session });
   S.folderHtml = f.ok ? '' : `<div class="warnbox"><b>Not everything is in the session yet:</b>${statusTable(f)}</div>`; save();
   const path = f.rows.find(r => r.name.startsWith('robot\\ path'));
   if (!isMap() && path && !path.ok && !confirm('There is no on-board recording in this session, so the robot path would be wrong. Process anyway?')) return render();
   const miss = PRE && PRE.session === S.session && PRE.rows ? PRE.rows.filter(x => x.need && !x.ok && !/^Session files/.test(x.name)) : [];
-  if (miss.length && !confirm('This computer is not ready:\n• ' + miss.map(x => `${x.name}: ${x.detail}`).join('\n• ') + '\n\nProcess anyway?')) return render();
+  if (miss.length && !anyway && !confirm('This computer is not ready:\n• ' + miss.map(x => `${x.name}: ${x.detail}`).join('\n• ') + '\n\nProcess anyway?')) return render();
   let r = await api('processStart', { session: S.session, redo });
   if (r.otherHost && confirm(r.error + '\n\nProcess on this computer anyway?')) r = await api('processStart', { session: S.session, redo, force: true });
   if (!r.ok && !r.otherHost) alert(r.error + fixText(r.error, 'alert')); await refresh(); render();
@@ -597,22 +598,50 @@ async function doRun(b, action, box) {
   });
 }
 // Check files (step 5): every file processing needs, opened and checked; a "Try this" under each problem
-let FILES = null;
-function filesHtml() {
-  if (FILES && FILES.session === S.session && FILES.busy) return '<div class="waiting spin">Checking every file… opening each video and decoding its end (about a minute for a long run)</div>';
-  if (!FILES || FILES.session !== S.session) return '<div class="note">Opens every file the processing needs (map, path recording, X5 video, cameras) and checks it is whole. About a minute for a long run.</div>';
-  if (FILES.error) return `<div class="verdict bad">${esc(FILES.error)}</div>${fixHtml(FILES.error, 'files')}`;
-  const head = FILES.ok ? '<div class="verdict ok">All files there and whole</div>' : '<div class="verdict bad">Some files are missing or damaged</div>';
-  return head + '<table class="st">' + FILES.rows.map(x => `<tr><td class="mk ${x.ok ? 'yes' : x.need ? 'no' : 'opt'}">${x.ok ? '✓' : x.need ? '✗' : '–'}</td><td><b>${esc(x.name)}</b>${x.need ? '' : ' <span class="note">(optional)</span>'}</td><td class="note">${esc(x.detail)}</td></tr>`
-    + (x.ok || !x.need ? '' : `<tr><td></td><td colspan="2">${fixHtml(x.name + ': ' + x.detail, 'files')}</td></tr>`)).join('') + '</table>';
+const HOW_PROCESS = 'Process lines the stitched 360 video up with the robot\'s path (from the robot\'s turns, so the clocks don\'t matter), ' +
+  'then lines up the front and rear camera videos, works out where the camera sits on the robot by matching the video to the lidar map, ' +
+  'makes the stills and previews, packs the point cloud (and the LAS file), and builds the 360 viewer and the QA report in the session folder. ' +
+  'It stitches the 360 video first if the Stitch step was skipped. Each stage and how the video lined up show below while it runs.<br><br>' +
+  'Any laptop or PC with this code, ffmpeg and Google Drive can process: open this wizard there (<code>Capture Wizard.cmd</code> in the Veridian_Robotic folder; ' +
+  '<b>Update &amp; restart</b> at the top gets the latest code) and pick the session. Its files and this computer are checked by themselves; ' +
+  'when the checks pass, press <b>Process</b> (15-25 min; it can run unattended). When it is done, open the viewer from here.';
+// Checks on the Process step (Hafiz 8 Dec): picking a session runs both by themselves (every file of the session opened
+// and checked, and this computer: ffmpeg, space, stitcher, code), shown as one list; Process waits until they pass.
+let FILES = null, PRE = null;
+function checksState() {
+  const f = FILES && FILES.session === S.session ? FILES : null, p = PRE && PRE.session === S.session ? PRE : null;
+  const fDone = !!(f && !f.busy), pDone = !!(p && p.rows);
+  // one list: the file check covers the session files, this computer's check says whether the 360 video can be stitched here
+  const fRows = fDone && !f.error ? f.rows.filter(r => r.name !== 'Stitched 360 video') : [];
+  const pRows = pDone ? p.rows.filter(r => !/^Session files/.test(r.name)) : [];
+  const fOk = fDone && !f.error && fRows.every(r => r.ok || !r.need), pOk = pDone && pRows.every(r => r.ok || !r.need);
+  return { f, p, fRows, pRows, busy: !!(f && f.busy) || !!(p && !p.rows), done: fDone && pDone, pass: fOk && pOk };
 }
-async function doCheckFiles(b) {
-  if (!S.session) return alert('Pick the session first.');
-  await busy(b, 'Checking every file… (up to a few minutes)', async () => {
-    const sess = S.session; FILES = { session: sess, busy: true }; render();
-    const r = await api('checkFiles', { session: sess });
-    FILES = r.error ? { session: sess, error: r.error } : { ...r, session: sess }; render();
-  });
+function checksHtml(c) {
+  if (!c.f && !c.p) return '<div class="note">Checks start by themselves…</div>';
+  const row = (x, group) => `<tr><td class="mk ${x.ok ? 'yes' : x.need ? 'no' : 'opt'}">${x.ok ? '✓' : x.need ? '✗' : '–'}</td><td><b>${esc(x.name)}</b>${x.need ? '' : ' <span class="note">(optional)</span>'}</td><td class="note">${esc(x.detail)}</td></tr>`
+    + (x.ok || !x.need || group !== 'files' ? '' : `<tr><td></td><td colspan="2">${fixHtml(x.name + ': ' + x.detail, group)}</td></tr>`);
+  let rows = '', head;
+  if (c.f && c.f.busy) rows += '<tr><td class="mk opt">…</td><td colspan="2" class="note">Checking every file of the session… (opens each video and decodes its end; about a minute for a long run)</td></tr>';
+  else if (c.f && c.f.error) rows += `<tr><td class="mk no">✗</td><td colspan="2">${esc(c.f.error)}${fixHtml(c.f.error, 'files')}</td></tr>`;
+  else if (c.f) rows += c.fRows.map(x => row(x, 'files')).join('');
+  if (c.p && !c.p.rows) rows += '<tr><td class="mk opt">…</td><td colspan="2" class="note">Checking this computer… (ffmpeg, free space, Google Drive, stitcher, code: about 10 s)</td></tr>';
+  else if (c.p) rows += c.pRows.map(x => row(x, 'computer')).join('');
+  head = c.busy ? '<div class="waiting spin">Checking…</div>' : c.pass ? '<div class="verdict ok">Ready to process: the session\'s files are whole and this computer is ready</div>'
+    : '<div class="verdict bad">Not ready yet: fix what is marked ✗, then Re-check</div>';
+  return head + '<table class="st">' + rows + '</table>';
+}
+async function runChecks(again) {
+  const sess = S.session; if (!sess) return;
+  const c = checksState(); if (c.busy || (c.done && !again)) return;
+  FILES = { session: sess, busy: true }; PRE = { session: sess }; render();
+  const files = api('checkFiles', { session: sess }).then(r => { FILES = r.error ? { session: sess, error: r.error } : { ...r, session: sess }; })
+    .catch(e => { FILES = { session: sess, error: e.message }; });
+  const pre = api('preflight', { session: sess }).then(r => { PRE = { ...r, session: sess }; })
+    .catch(e => { PRE = { session: sess, rows: [{ name: 'This computer', ok: false, need: true, detail: e.message }] }; });
+  files.then(() => { if (S.session === sess && (cur() || {}).kind === 'process') render(); });
+  pre.then(() => { if (S.session === sess && (cur() || {}).kind === 'process') render(); });
+  await Promise.all([files, pre]);
 }
 // Start today fresh: list everything of today's runs (Drive, robot, X5 card), tick, delete after one confirm
 let FRESH = null;
@@ -682,13 +711,6 @@ async function doX5(b, op, box = 'x5start') {
 // the result boxes each step shows (Clear the results on this page)
 const BOXES = { run: ['ready', 'x5ready', 'run', 'bag', 'cams', 'x5start', 'discard'], mapstart: ['x5start'], stop: ['x5start'], stitch: ['export'] };
 function clearResults() { const id = (cur() || {}).id; for (const k of BOXES[id] || [id]) delete S.outputs[k]; save(); render(); }
-// processing laptop check (ffmpeg, space, Drive, code, SDK): once per session when the Process step opens
-let PRE = null;
-async function preflightPass() {
-  const sess = S.session; if (!sess) return alert('Pick the session first.'); PRE = { session: sess }; render();
-  try { const r = await api('preflight', { session: sess }); if (S.session === sess) PRE = { ...r, session: sess }; } catch (e) { PRE = { session: sess, rows: [{ name: 'This computer', ok: false, need: false, detail: e.message }] }; }
-  if ((cur() || {}).kind === 'process') render();
-}
 // Redo the whole run: the operator chooses delete or keep (set aside on the robot) each time; asked twice for delete.
 async function discardRun(b, del) {
   if (!S.session) return alert('Pick the session first.');
