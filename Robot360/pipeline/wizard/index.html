@@ -54,6 +54,7 @@
   .tick { display:block; margin:6px 0 }
   table.parts { border-collapse:collapse; margin:6px 0 } table.parts td { padding:3px 8px 3px 0 } table.parts td:first-child { font-weight:600; padding-right:18px }
   details.err > summary { color:var(--muted); font-size:13px; cursor:pointer }
+  .verdict a.recheck { font-size:13px; font-weight:400; margin-left:10px; color:var(--muted) }
   details.how { margin:4px 0 10px } details.how > summary { cursor:pointer } details.how > div { margin-top:6px; line-height:1.5 }
   .verdict { font-weight:700; font-size:18px; margin:8px 0 }
   .spin::before { content:''; display:inline-block; width:12px; height:12px; margin-right:7px; vertical-align:-1px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite }
@@ -431,7 +432,7 @@ function body(s) {
       const chk = checksState(), gate = !run && chk.pass;
       return `<div id="sessList"></div>
           <details class="how" ${S.howOpen ? 'open' : ''} ontoggle="S.howOpen = this.open; save()"><summary class="note">How it works</summary><div class="note">${HOW_PROCESS}</div></details>
-          ${S.session ? `<div class="label">Checks</div>${checksHtml(chk)}<div class="row"><button class="b" onclick="runChecks(true)" ${chk.busy ? 'disabled' : ''}>Re-check</button></div>` : ''}
+          ${S.session ? `<div class="label">Checks</div>${checksHtml(chk)}` : ''}
           <div class="row"><button class="b primary" onclick="doProcess(this,false)" ${gate ? '' : 'disabled'} title="${gate ? '' : run ? 'Processing is running' : 'Waits for the checks to pass'}">Process</button>
           <button class="b" onclick="doProcess(this,true)" ${gate ? '' : 'disabled'} title="Process ignores what it saved from earlier runs of this session: it stitches the 360 video again and redoes every stage (about 20-30 min). For a result that looks wrong or after an update that changes results. Notes and measurements are kept; the X5 and robot recordings are only read.">Process from scratch</button>
           ${mine && Pr.running ? '<button class="b stop" onclick="api(\'processStop\')">Stop</button>' : ''}</div>
@@ -628,8 +629,10 @@ function checksHtml(c) {
   else if (c.f) rows += c.fRows.map(x => row(x, 'files')).join('');
   if (c.p && !c.p.rows) rows += '<tr><td class="mk opt">…</td><td colspan="2" class="note">Checking this computer… (ffmpeg, free space, Google Drive, stitcher, code: about 10 s)</td></tr>';
   else if (c.p) rows += c.pRows.map(x => row(x, 'computer')).join('');
-  head = c.busy ? '<div class="waiting spin">Checking…</div>' : c.pass ? '<div class="verdict ok">Ready to process: the session\'s files are whole and this computer is ready</div>'
-    : '<div class="verdict bad">Not ready yet: fix what is marked ✗, then Re-check</div>';
+  // Re-check is a small link beside the verdict (Hafiz 8 Dec): Process and Process from scratch are the only buttons
+  const again = ' <a href="#" class="recheck" onclick="runChecks(true);return false" title="Run the checks again, e.g. after freeing space or once Google Drive has synced">Re-check</a>';
+  head = c.busy ? '<div class="waiting spin">Checking…</div>' : c.pass ? `<div class="verdict ok">Ready to process: the session's files are whole and this computer is ready${again}</div>`
+    : `<div class="verdict bad">Not ready yet: fix what is marked ✗, then Re-check${again}</div>`;
   return head + '<table class="st">' + rows + '</table>';
 }
 async function runChecks(again) {
