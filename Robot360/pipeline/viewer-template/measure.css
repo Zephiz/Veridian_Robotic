@@ -10,7 +10,7 @@
 #cloudBar .cb-las:hover { background: rgba(79,179,255,.14); }
 #cloudBar .cb-hint { color: var(--dim); font-size: 11px; margin-top: 6px; }
 body.cloud-on #badge, body.cloud-on #helpBox ~ #msg { display: none; }
-#cloudBtn.on, #measureBtn.on { background: var(--acc); color: #001522; border-color: var(--acc); }
+#cloudBtn.on, #measureBtn.on, #cloudBar .cb-btns button.on { background: var(--acc); color: #001522; border-color: var(--acc); }
 body.measuring #pano, body.measuring #cloudCv { cursor: crosshair; }
 .ms-banner { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); background: #ffe14d; color: #1d1a00; font-weight: 600; padding: 5px 14px; border-radius: 20px; font-size: 13px; pointer-events: none; z-index: 7; box-shadow: 0 2px 10px #0008; }
 body.cloud-on .ms-banner { top: 128px; }

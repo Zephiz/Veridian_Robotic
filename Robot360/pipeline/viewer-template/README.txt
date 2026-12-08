@@ -7,6 +7,8 @@ data\ and media\ are written for that run).
 
   notes.js       notes pinned to the building (data\annotations.json)
   cloudview.js   P: the point cloud in 3D (data\cloud.bin, 3 cm grid), linked to the path and the 360 view;
+                 opens in robot view (V): from the 360 camera, looking where the 360 view looks, moving with the
+                 robot as the video plays; Top view (T) / Go to robot (G) / right-drag switch to the free view;
                  K cycles ceiling hidden / everything / a 1.0-1.5 m slice; "Download LAS" = data\cloud_full.las
   measure.js     D: point-to-point measuring in the 360 view or the cloud, with the precision next to the number
                  (data\measurements.json); on the floor plan either end can be dragged flat (height kept, "reset" undoes)

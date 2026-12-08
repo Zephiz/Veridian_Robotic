@@ -22,7 +22,7 @@ let fails = 0; const check = (name, ok, detail) => { console.log(`${ok ? 'ok  ' 
   const ms = await p.evaluate(() => __measure.doc.items.map(m => ({ a: m.a, b: m.b, ...__measure.parts(m.a, m.b), pm: Math.hypot(m.ea, m.eb) })));
   check('360 measurements made', ms.length === 2, `${ms.length} of 2`);
   // reference from the web cloud: wall points along each ray at camera height, floor and ceiling under the camera
-  await p.click('#cloudBtn'); await p.waitForFunction(() => __cloud.points, null, { timeout: 20000 });
+  await p.evaluate(() => __cloud.show()); await p.waitForFunction(() => __cloud.points, null, { timeout: 20000 });
   const gt = await p.evaluate(ms => {
     const P = __cloud.points, near = (q, r) => { const out = []; for (let i = 0; i < P.length; i += 3) if (Math.hypot(P[i] - q[0], P[i + 1] - q[1], P[i + 2] - q[2]) < r) out.push([P[i], P[i + 1], P[i + 2]]); return out; };
     return ms.map(m => [near(m.a, 0.05).length, near(m.b, 0.05).length]);
@@ -49,7 +49,7 @@ let fails = 0; const check = (name, ok, detail) => { console.log(`${ok ? 'ok  ' 
   check('measurements saved by the server', saved === 3, `${saved} in data/measurements.json`);
   const head = await p.evaluate(() => fetch(__viewer.T.cloudInfo.las, { method: 'HEAD' }).then(r => r.status + ' ' + r.headers.get('content-length')));
   check('LAS download served', head.startsWith('200'), head);
-  await p.click('#cloudBtn'); await p.evaluate(() => __measure.jump(__measure.doc.items[0])); await p.waitForTimeout(1200);
+  await p.evaluate(() => __cloud.show()); await p.evaluate(() => __measure.jump(__measure.doc.items[0])); await p.waitForTimeout(1200);
   await p.screenshot({ path: path.join(SHOTS, 'measure_360.png') });
   check('no page errors', !errors.length, errors.join(' | ') || 'none');
   console.log(`screenshots in ${SHOTS}`); await b.close(); process.exit(fails ? 1 : 0);
