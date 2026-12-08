@@ -51,6 +51,11 @@
   .checks label { display:flex; gap:10px; align-items:flex-start; padding:7px 0; font-size:16px; cursor:pointer }
   .checks input { width:20px; height:20px; margin-top:2px; flex:none }
   pre.out { background:#f4f5f4; border:1px solid var(--line); border-radius:6px; padding:10px; font:12.5px/1.4 Consolas, monospace; white-space:pre-wrap; max-height:340px; overflow:auto; margin:8px 0 }
+  table.st td.mk.warn { color:var(--warn) } .warn { color:var(--warn) }
+  .wtip { position:relative; display:inline-block; margin:2px 6px 0 0; padding:0 7px; border-radius:999px; background:#fff3d6; color:var(--warn); font-size:12.5px; cursor:help; white-space:nowrap }
+  .wtip .wbox { display:none; position:absolute; right:0; top:1.6em; z-index:20; width:380px; padding:9px 11px; border:1px solid #f0d49b; border-radius:8px;
+    background:#fffaf0; color:var(--ink); font-size:13px; line-height:1.45; white-space:normal; box-shadow:0 4px 14px rgba(0,0,0,.12) }
+  .wtip:hover .wbox, .wtip:focus .wbox { display:block }
   .lhead + pre.out { margin-top:18px }   /* room between the stage list and the live log (Hafiz 8 Dec) */
   .tick { display:block; margin:6px 0 }
   table.parts { border-collapse:collapse; margin:6px 0 } table.parts td { padding:3px 8px 3px 0 } table.parts td:first-child { font-weight:600; padding-right:18px }
@@ -258,7 +263,7 @@ function header() {
 function setBox(box, head, text) {
   if (!box.querySelector(':scope > .lhead')) box.innerHTML = '<div class="lhead"></div><pre class="out"></pre>';
   const h = box.querySelector(':scope > .lhead'), pre = box.querySelector(':scope > pre');
-  if (h.innerHTML !== head) h.innerHTML = head;
+  if (h._raw !== head) { h.innerHTML = head; h._raw = head; }   // compare what was written, not innerHTML (browsers rewrite it), so a hover or tap stays open
   pre.style.display = text ? '' : 'none';
   if (pre.textContent !== text) {
     const atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8 || !pre.dataset.seen;
@@ -276,7 +281,7 @@ function liveUpdate() {
   else if (pb) {
     const mine = Pr && Pr.session === S.session, R = mine ? Pr.result : null;
     setBox(pb, !mine ? '<div class="note">Not processed in this window yet.</div>'
-      : `<div class="live${Pr.running ? ' spin' : ''}">${Pr.running ? `Processing… ${Math.floor(Pr.secs / 60)} min ${Pr.secs % 60} s` : R ? `Finished: verdict <span class="${R.verdict === 'ok' ? 'yes' : R.verdict === 'warn' ? '' : 'no'}">${esc(R.verdict)}</span>` : `Stopped (exit ${Pr.exit})`}</div>${stagesHtml(Pr.tail, Pr.running)}${!Pr.running && R && R.sync ? syncHtml(R) : ''}${!Pr.running && (R ? !['ok', 'warn'].includes(R.verdict) : Pr.exit) ? fixHtml(Pr.tail, 'process') : ''}`,
+      : `<div class="live${Pr.running ? ' spin' : ''}">${Pr.running ? `Processing… ${Math.floor(Pr.secs / 60)} min ${Pr.secs % 60} s` : R ? `Finished: verdict <span class="${R.verdict === 'ok' ? 'yes' : R.verdict === 'warn' ? 'warn' : 'no'}">${esc(R.verdict)}</span>${warnCount(Pr.tail) ? ` <span class="note">· ${warnCount(Pr.tail)} warning${warnCount(Pr.tail) > 1 ? 's' : ''}, marked ⚠ below: point at one (or tap it) to read what it means</span>` : ''}` : `Stopped (exit ${Pr.exit})`}</div>${stagesHtml(Pr.tail, Pr.running)}${!Pr.running && R && R.sync ? syncHtml(R) : ''}${!Pr.running && (R ? !['ok', 'warn'].includes(R.verdict) : Pr.exit) ? fixHtml(Pr.tail, 'process') : ''}`,
       mine ? Pr.tail : '');
     if (pb.dataset.running === 'true' && !Pr?.running) render();
     pb.dataset.running = String(!!(Pr && Pr.running));
@@ -293,11 +298,15 @@ function liveUpdate() {
 }
 // Process, stage by stage, from its log ([3/11] Syncing the X5 to the robot …): done, running (with %), and the line that
 // says what came out of each stage. The whole log stays below it.
-const STAGE_RESULT = { 1: /X5 original/, 11: /^Done in/, 3: /robot_t = x5_t/, 4: /x \d+, [\d.]+ fps/, 6: /sound|picture motion/, 7: /gyro clock/, 8: /front_t =|cam_t =|front-camera video/, 10: /camera|height|fit/i };
+const STAGE_RESULT = { 9: /gyro drift corrected/, 1: /X5 original/, 11: /^Done in/, 3: /robot_t = x5_t/, 4: /x \d+, [\d.]+ fps/, 6: /sound|picture motion/, 7: /gyro clock/, 8: /front_t =|cam_t =|front-camera video/, 10: /camera|height|fit/i };
 // the stages still to come, named as process-session.mjs names them
 const STAGE_NAMES = ['Finding the recordings', 'Reading the robot map', 'Syncing the X5 to the robot (gyro vs. robot turns)', 'Getting the stitched 360 export',
   'Making the 4K playback copy', 'Checking the export starts at the first recorded frame', 'Tracking which way the robot faces in every frame', 'Syncing the front camera',
   'Building the robot track', 'Fitting the camera position to the lidar map', 'Writing the viewer and the QA report'];
+function warnCount(tail) {      // "! " lines of the last run only (the log can hold earlier runs)
+  const t = String(tail || ''), i = t.lastIndexOf('Robot360 pipeline');
+  return (i >= 0 ? t.slice(i) : t).split('\n').filter(l => l.trim().startsWith('! ')).length;
+}
 function stagesHtml(tail, running) {
   const lines = String(tail || '').split('\n'), st = [];
   lines.forEach((l, i) => { const m = /^\[(\d+)\/(\d+)\] (.+)$/.exec(l.trim()); if (m) st.push({ n: +m[1], of: +m[2], title: m[3], from: i }); });
@@ -306,14 +315,47 @@ function stagesHtml(tail, running) {
   for (let n = 1; n <= of; n++) {
     const s = st.find(x => x.n === n), next = st.find(x => x.n === n + 1);
     if (!s) { rows.push(`<tr><td class="mk opt">○</td><td class="note" colspan="2">${esc(STAGE_NAMES[n - 1] || 'step ' + n)}</td></tr>`); continue; }
-    const body = lines.slice(s.from + 1, next ? next.from : lines.length).map(l => l.trim()).filter(Boolean);
-    const cur = !next && running, failed = !next && !running && body.some(l => /^ERROR:/.test(l));
+    const all = lines.slice(s.from + 1, next ? next.from : lines.length).map(l => l.trim()).filter(Boolean);
+    const warns = all.filter(l => l.startsWith('! ')).map(l => l.slice(2)), body = all.filter(l => !l.startsWith('! '));
+    const cur = !next && running, failed = !next && !running && body.some(l => /^ERROR:/.test(l)), warned = !failed && !cur && warns.length;
     const pct = cur ? (/^(.+?) (\d+)%$/.exec(body.at(-1) || '') || null) : null;
     const res = (STAGE_RESULT[n] && [...body].reverse().find(l => STAGE_RESULT[n].test(l) && !/%$/.test(l))) || [...body].reverse().find(l => !/\d+%$/.test(l) && !/^ERROR:/.test(l)) || '';
-    rows.push(`<tr><td class="mk ${failed ? 'no' : cur ? '' : 'yes'}">${failed ? '✗' : cur ? '<span class="spin"></span>' : '✓'}</td><td><b>${esc(s.title)}</b></td>` +
-      `<td class="note">${cur && pct ? esc(pct[1]) + ' ' + pct[2] + '%' : esc(res.replace(/[A-Z]:\\.*\\/, '').slice(0, 160))}</td></tr>`);
+    rows.push(`<tr><td class="mk ${failed ? 'no' : cur ? '' : warned ? 'warn' : 'yes'}">${failed ? '✗' : cur ? '<span class="spin"></span>' : warned ? '!' : '✓'}</td><td><b>${esc(s.title)}</b></td>` +
+      `<td class="note">${cur && pct ? esc(pct[1]) + ' ' + pct[2] + '%' : esc(res.replace(/[A-Z]:\\.*\\/, '').slice(0, 160))}${warns.map(warnTip).join('')}</td></tr>`);
   }
   return '<table class="st">' + rows.join('') + '</table>';
+}
+// A process warning ("Gyro drift: 3.68 deg rms, max 9.2 deg - Difference between…") as a ⚠ badge that explains it in plain
+// words on hover or tap (Hafiz 8 Dec): what it means and whether to do anything. Unknown ones show the pipeline's own note.
+const WARN_HELP = [
+  [/^Robot body tracking/, 'In some frames the robot body at the bottom of the 360 picture was not clear enough to read which way the robot faced. Those frames take the direction from the frames around them.',
+    'Nothing, if the view in the viewer turns with the robot. Just over 5% poor frames is normal; far more means something covered the bottom of the lens.'],
+  [/^(Front|Rear) camera timing/, 'The camera is lined up by the robot\'s own clock. A second check, comparing movement in the pictures, disagreed by a little more than 0.2 s. That check is weak when the robot stands still or moves slowly.',
+    'Nothing, unless the front or rear picture in the viewer is clearly out of step with the 360 view.'],
+  [/^Front camera keeps time/, 'The front camera\'s timing drifts between the start and end of the run, which usually means the recording dropped frames.', 'Look at the front camera at the end of the run in the viewer. If it is out of step, record that run again.'],
+  [/^Gyro drift/, 'Between the robot\'s position fixes, the X5\'s own turn sensor drifted from the robot\'s heading by up to the amount shown. It is corrected at every fix and again against the lidar map.',
+    'Nothing, unless the 360 view points the wrong way in the viewer.'],
+  [/^Export start/, 'The stitched video starts a frame or so after the recording did. This was measured and corrected.', 'Nothing.'],
+  [/^Heading matches the map/, 'Fewer of the picture-vs-lidar heading checks were clear than usual (plain walls and glass give weak checks). Clicks and notes may land a few degrees off.', 'Nothing, unless notes land in the wrong place in the viewer.'],
+  [/^Sync turns found/, 'The robot did not turn on the spot at both the start and the end, so the timing match had less to go on.', 'Next run: turn on the spot once at the start and once at the end.'],
+  [/^X5 covered the whole (route|mapping run)/, 'The X5 started late or stopped early, so part of the robot\'s movement has no 360 video.', 'Next run: start the X5 before the robot sets off and stop it after it has stopped.'],
+  [/^Timing is unambiguous/, 'Another time offset fits the turns almost as well as the chosen one, so the 360 video may be lined up to the wrong moment.', 'Check that the floor-plan dot moves with the video. Next run: make the sync turns clearer.'],
+  [/^X5 <-> robot timing/, 'The X5 and robot turns only roughly agree, so the 360 video may be slightly out of step with the floor plan.', 'Check that the floor-plan dot moves with the video in the viewer.'],
+  [/^Robot localised/, 'The robot lost track of where it was on its map for part of the run.', 'Check that the path on the floor plan looks right.'],
+  [/^(On-board recording|Pose log)/, 'The robot\'s path was recorded with gaps or fewer positions per second than usual.', 'Check that the path on the floor plan looks right.'],
+  [/^Camera height/, 'The X5 height found from the lidar map is not what the mount should give.', 'Check that the X5 sits in its usual mount.'],
+  [/^Camera direction fit/, 'The direction the X5 faces on the robot was not clearly found from the lidar map.', 'Check the point cloud lines up with the 360 view in the viewer.'],
+  [/^Export format/, 'The stitched video is smaller than 4K.', 'Stitch again at 4K or 8K for sharper paused frames.'],
+  [/^Map and path line up/, 'Part of the robot path runs through walls on its own map.', 'Check that the right map was copied for this run.'],
+  [/^Map sessions/, 'The map holds more than one mapping session; only the first is used.', 'Nothing, unless the floor plan looks wrong.'],
+  [/^Gyro scale/, 'The X5 turn sensor reads an unusual scale, which can mean the timing match latched onto the wrong turns.', 'Check that the floor-plan dot moves with the video.'],
+  [/^X5 gyro clock vs\. video/, 'The delay between the X5 turn sensor and its video could not be measured, so a typical value was used.', 'Nothing, unless the view lags the robot\'s turns in the viewer.'],
+];
+function warnTip(w) {
+  const m = /^(.+?): (.+?)(?: - (.+))?$/.exec(w) || [w, w, '', ''], help = WARN_HELP.find(([re]) => re.test(w));
+  const body = `<b>${esc(m[1])}</b>${m[2] ? ': ' + esc(m[2]) : ''}<br>${esc(help ? help[1] : m[3] || 'The pipeline flagged this for a look.')}`
+    + (help ? `<br><b>Do I need to do anything?</b> ${esc(help[2])}` : '');
+  return ` <span class="wtip" tabindex="0">⚠ ${esc(m[1])}<span class="wbox">${body}</span></span>`;
 }
 // after a finished Process: how everything lines up, which stitched video it used, where the viewer is
 function syncHtml(R) {
