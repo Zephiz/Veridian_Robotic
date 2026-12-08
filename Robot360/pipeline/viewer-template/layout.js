@@ -104,9 +104,17 @@ const prevMap = V.hooks.afterMap; V.hooks.afterMap = ctx => { if (prevMap) prevM
 setInterval(paintPill, 1000); paintPill();
 
 // ---------------- the plan and the info panel ----------------
-// the info panel (frame, keyframe, position) is for us, not JKR: off until the ☀ menu turns it on (remembered)
-const hudOn = localStorage.getItem('robot360.hud') === '1';
-$('hud').classList.toggle('hidden', !hudOn);
+// One info box (Hafiz 8 Dec: the run name was shown twice): the pill bottom left says the run and the moment; its
+// details (video time and frame, route time and keyframe, robot position and heading, view, room) open inside the
+// same pill, under the name. They are for us, not JKR: closed until a click on the pill or the ☀ menu opens them
+// (remembered).
+const hud = $('hud'), hudOn = localStorage.getItem('robot360.hud') === '1';
+hud.classList.remove('compact', 'panel'); hud.classList.add('ly-hud'); pt.append(hud);
+hud.classList.toggle('hidden', !hudOn);
+const paintDetails = () => { const on = !hud.classList.contains('hidden'); pill.classList.toggle('open', on); pt.title = on ? 'Hide the details' : 'Show the details: video frame, route time, robot position, view'; };
+pt.onclick = ev => { if (ev.target.closest('button, a')) return; hud.classList.toggle('hidden'); if (V.hooks.resize) V.hooks.resize(); };
+new MutationObserver(paintDetails).observe(hud, { attributes: true, attributeFilter: ['class'] }); paintDetails();
+new ResizeObserver(() => document.documentElement.style.setProperty('--pillH', pill.offsetHeight + 'px')).observe(pill);
 new MutationObserver(() => { try { localStorage.setItem('robot360.hud', $('hud').classList.contains('hidden') ? '0' : '1'); } catch { } }).observe($('hud'), { attributes: true, attributeFilter: ['class'] });
 $('mapHint').textContent = '';
 document.body.classList.add('ly');

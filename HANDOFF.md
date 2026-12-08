@@ -180,3 +180,9 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   Timeline 12 px taller with bigger note dots under the keyframe ticks. Run 003 fixtures: `test:quick` all passed,
   `viewer-browser.mjs` 38/38, measure checks passed, `viewer-shot.mjs` 8/8, plus a 20-check scratch script for the
   card drag and point editing (also 20/20 on the synthetic Holo360D room).
+- 2026-12-08 (cloud): One info box and camera titles. The top-left info panel is gone as a separate box: its rows
+  (video/frame, route/keyframe, robot, view, room) open inside the run box bottom left (click it, or ☀ "Info details";
+  remembered). The robot camera inset always says which camera ("Front camera" / "Rear camera" / "Front + rear
+  cameras") and sits on the run box. Run 003: `viewer-browser.mjs` 38/38, `viewer-shot.mjs` 8/8, measure drag passed,
+  scratch check 11/11 (camera titles on a stand-in session). `site-browser.mjs`: "level 3: imported issues listed"
+  fails on main too (not this change).

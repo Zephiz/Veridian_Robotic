@@ -31,9 +31,14 @@ body.ly #barTop button { height: 32px; }
 body.ly #time { min-width: 110px; font-size: 12.5px; }
 body.ly #timeline { height: 46px; }   /* room under the track for the note marks */
 /* panels move clear of the rail */
-body.ly #hud { left: calc(var(--railW) + 16px); }
+body.ly #hud.ly-hud { position: static; min-width: 0; padding: 5px 0 1px; margin-top: 4px; border-top: 1px solid var(--line); font-size: 11.5px; line-height: 1.45; cursor: pointer; }
+body.ly #hud.ly-hud .title { display: none; }   /* the pill's first line already says it */
+body.ly #hud.ly-hud .row { white-space: nowrap; }
+.ly-pt { cursor: pointer; }
+.ly-pill.open { border-radius: 14px; align-items: flex-end; }
+.ly-pill.open .ly-arrow { margin-bottom: 4px; }
 body.ly #notesPanel { left: calc(var(--railW) + 16px) !important; }
-body.ly #camPanel { left: calc(var(--railW) + 16px); bottom: calc(var(--barH, 76px) + 50px); width: 260px; }
+body.ly #camPanel { left: calc(var(--railW) + 16px); bottom: calc(var(--barH, 76px) + var(--pillH, 42px) + 8px); width: 260px; }   /* sits on the run box, open or not */
 body.ly #msPanel { right: 62px; bottom: var(--barH, 76px); }
 body.ly #rpPanel { right: 62px; }
 /* hide the controls: only a thin timeline (Tab) */
