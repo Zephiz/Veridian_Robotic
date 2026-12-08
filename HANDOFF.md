@@ -146,3 +146,10 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   so "reset" in the list puts them back; Esc cancels a drag, a plain click on an end shows it, panning a zoomed plan still works,
   works with a finger on tablets. New check `test/measure-drag-check.mjs` (any session) 18/18 and `viewer-check.mjs` 17/17
   on the public-dataset synthetic session (run 003 fixtures were not reachable from the cloud; run it there next).
+- 8 Dec 2026 (cloud): measurement dragging, part 2. Measurements on the floor plan can be picked and moved while measuring
+  (D) too; grabbing the middle of a line on the plan moves both ends (heights kept); in the 360 view an end, or the middle,
+  is dragged up and down (its spot on the plan kept), so plan + 360 place an end anywhere (ends marked `height` /
+  `plan+height`). A click on a measurement in the 360 view selects it (while measuring it still places a point); a finger
+  drags only the selected one. Also: the robot camera panel's title bar is one slim row (with both cameras only the
+  Front/Rear/Both buttons), and a zoomed floor plan stays where it is panned to (it snapped back to the robot) until ⟲, a
+  click on the path or the timeline. Checks on the run 003 fixtures: `measure-drag-check.mjs` 37/37, `viewer-browser.mjs` 38/38.

@@ -33,7 +33,7 @@
   #camPanel { left: 12px; bottom: var(--barH, 76px); width: 300px; overflow: hidden; }
   #ctrl, #rearVid { display: block; width: 100%; aspect-ratio: 4 / 3; background: #000; }
   .camNote { position: absolute; left: 0; right: 0; top: 50%; text-align: center; color: var(--dim); font-size: 12px; }
-  #camPanel .hdr { display: flex; align-items: center; gap: 6px; }
+  #camPanel .hdr { display: flex; align-items: center; gap: 6px; padding: 4px 6px; min-height: 30px; box-sizing: border-box; }   /* one slim row: with both cameras the buttons say what it is */
   #camBtns { margin-left: auto; }
   #bar { left: 12px; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; transition: opacity .25s; }
   #barTop { display: flex; align-items: center; gap: 8px; }
@@ -102,7 +102,7 @@
 <div id="mapTip"></div>
 
 <div id="camPanel" class="panel">
-  <div class="hdr"><span id="camTitle">Robot front camera</span> <span class="hint">synced · C hides</span>
+  <div class="hdr" title="Robot cameras, in step with the 360 video · C hides them"><span id="camTitle">Robot front camera</span>
     <span class="mapBtns" id="camBtns" style="display:none"><button data-cam="front" title="Front camera">Front</button><button data-cam="rear" title="Rear camera">Rear</button><button data-cam="both" title="Both, one above the other">Both</button></span></div>
   <div id="ctrlBox" style="position:relative"><video id="ctrl" muted playsinline preload="auto"></video><div id="camNote" class="camNote"></div></div>
   <div id="rearBox" style="position:relative;display:none"><video id="rearVid" class="camVid" muted playsinline preload="auto"></video><div id="rearNote" class="camNote"></div></div>
@@ -160,7 +160,7 @@
     <tr><td>M / C</td><td>show / hide floor plan, front camera (also in the Display menu)</td></tr>
     <tr><td>N</td><td>new note: click around the thing, double-click or Enter to finish (one click + Enter = pin); Ctrl+Enter saves the card</td></tr>
     <tr><td>L</td><td>show / hide the notes list (click a note's time to jump to it)</td></tr>
-    <tr><td>D</td><td>measure: click two points (360 view or point cloud); Backspace redoes the first, Esc stops. On the floor plan, drag either end of a measurement to move it (height kept; "reset" in the list puts it back)</td></tr>
+    <tr><td>D</td><td>measure: click two points (360 view or point cloud); Backspace redoes the first, Esc stops. On the floor plan, drag an end of a measurement, or its middle to move both ends (heights kept); in the 360 view, drag the same up or down to change the height. "reset" in the list puts it back</td></tr>
     <tr><td>P</td><td>switch between the 360 view and the point cloud (in the cloud: K ceiling, G go to robot, T top view)</td></tr>
     <tr><td>Rooms</td><td>on the plan's header: click the corners, double-click or Enter, type the name (Backspace removes a corner)</td></tr>
     <tr><td>Esc</td><td>close this help, a menu, or stop drawing / measuring</td></tr>
@@ -289,7 +289,7 @@ function showCams() {
 }
 if (!CAMS.length) { st.camOn = false; $('camPanel').classList.add('hidden'); }   // no robot-camera video in this session
 else {
-  if (CAMS.length === 2) $('camBtns').style.display = '';
+  if (CAMS.length === 2) { $('camBtns').style.display = ''; $('camTitle').style.display = 'none'; }
   for (const b of document.querySelectorAll('#camBtns button')) b.onclick = () => { st.camShow = b.dataset.cam; showCams(); syncCtrl(); };
   showCams();
 }
@@ -410,7 +410,7 @@ const gx = x => (x - MP.origin[0]) / MP.res, gy = y => MP.h - (y - MP.origin[1])
   };
 }
 // zoom and pan: mv.z (1 = whole route) and an offset in CSS px; "big" enlarges the panel
-const mv = { z: 1, ox: 0, oy: 0, big: false, follow: true };
+const mv = { z: 1, ox: 0, oy: 0, big: false, follow: true };   // follow: keep the robot in view while zoomed in (off after a pan by hand)
 function mapBox() {   // room for the plan: normal (top right) or enlarged
   const small = innerWidth < 900;
   return mv.big ? { w: Math.min(innerWidth * (small ? 0.92 : 0.5), 760), h: innerHeight * (small ? 0.6 : 0.72) } : { w: small ? Math.min(220, innerWidth * 0.34) : 260, h: innerHeight * (small ? 0.38 : 0.5) };
@@ -436,10 +436,14 @@ function zoomMap(k, px, py) {   // zoom by k around a point of the panel (CSS px
   const z = Math.max(1, Math.min(16, mv.z * k)); if (z === mv.z) return;
   mv.ox = px - (px - mv.ox) * z / mv.z; mv.oy = py - (py - mv.oy) * z / mv.z; mv.z = z; clampPan(); drawMap(); updateMapBtns();
 }
-function resetMap() { mv.z = 1; clampPan(); drawMap(); updateMapBtns(); }
+function resetMap() { mv.z = 1; mv.follow = true; clampPan(); drawMap(); updateMapBtns(); }
 function enlargeMap(on = !mv.big) { const r = mv.z; mv.big = on; sizeMap(); mv.z = 1; mv.ox = mv.oy = 0; if (r > 1) zoomMap(r); drawMap(); updateMapBtns(); if (hooks.resize) hooks.resize(); }
 function updateMapBtns() { const b = $('mapBig'); if (b) { b.classList.toggle('on', mv.big); b.title = mv.big ? 'Make the plan small again' : 'Enlarge the plan'; } const r = $('mapReset'); if (r) r.disabled = mv.z <= 1; }
-function keepRobotInView() {   // while zoomed in, follow the robot when it walks off the visible part
+// While zoomed in, follow the robot when it walks off the visible part. A pan by hand stops that (8 Dec: the plan
+// snapped back to the robot as soon as it was let go), until the plan is reset (⟲), zoomed all the way out, or the
+// robot is sent somewhere else (a click on the path, the timeline).
+function keepRobotInView() {
+  if (mv.z <= 1) mv.follow = true;
   if (mv.z <= 1 || !mv.follow || mapPtrs.size || mapDrag) return;
   const X = msx(fx(st.frame)), Y = msy(fy(st.frame)), W = mapCv.clientWidth, H = mapCv.clientHeight, m = 24;
   if (X < m || Y < m || X > W - m || Y > H - m) { mv.ox += W / 2 - X; mv.oy += H / 2 - Y; clampPan(); }
@@ -507,7 +511,7 @@ function showMapTip(ev, tip) {
   mapTip.style.left = x + 'px'; mapTip.style.top = Math.max(8, y) + 'px';
 }
 function mapHoverAt(ev) {
-  const grabTip = hooks.mapGrab ? hooks.mapGrab(ev, true) : null;   // something on the plan that can be dragged (measure.js: a measurement's end)
+  const grabTip = hooks.mapGrab ? hooks.mapGrab(ev, true) : null;   // something on the plan that can be dragged (measure.js: a measurement's end or middle)
   if (grabTip) { mapHover = -1; mapCv.style.cursor = 'move'; showMapTip(ev, grabTip); drawMap(); return; }
   const noteTip = hooks.mapTip ? hooks.mapTip(ev) : null;
   const f = noteTip ? -1 : pickPath(ev); mapHover = f;
@@ -518,7 +522,7 @@ function mapHoverAt(ev) {
   drawMap();
 }
 // pointers on the plan: click jumps, drag pans (when zoomed in), wheel / pinch zooms;
-// hooks.mapGrab(ev) can take a press instead (it returns { move(ev), end(ev, done) }: measure.js drags a measurement's end)
+// hooks.mapGrab(ev) can take a press instead (it returns { move(ev), end(ev, done) }: measure.js drags a measurement's end or middle)
 const mapPtrs = new Map(); let mapGesture = null, mapDrag = null;
 mapCv.addEventListener('pointerdown', ev => {
   if (mapDrag) return;
@@ -541,7 +545,7 @@ mapCv.addEventListener('pointermove', ev => {
   }
   if (!mapGesture) return;
   mapGesture.moved += Math.abs(dx) + Math.abs(dy);
-  if (mapGesture.moved > 5 && mv.z > 1) { mv.ox += dx; mv.oy += dy; clampPan(); mapCv.style.cursor = 'grabbing'; showMapTip(ev, null); drawMap(); }
+  if (mapGesture.moved > 5 && mv.z > 1) { mv.follow = false; mv.ox += dx; mv.oy += dy; clampPan(); mapCv.style.cursor = 'grabbing'; showMapTip(ev, null); drawMap(); }
 });
 const mapUp = ev => {
   if (mapDrag && ev.pointerId === mapDrag.id) { const d = mapDrag; mapDrag = null; mapCv.style.cursor = ''; d.end(ev, ev.type === 'pointerup'); return; }
@@ -549,7 +553,7 @@ const mapUp = ev => {
   if (!mapPtrs.size) mapGesture = null;
   if (ev.type !== 'pointerup' || !g || g.moved > 5 || mapPtrs.size) return;
   if (hooks.mapClick && hooks.mapClick(ev)) return;
-  const f = pickPath(ev); if (f >= 0) { pv.pause(); seekFrame(f); if (ev.pointerType !== 'mouse') showMapTip(ev, null); }
+  const f = pickPath(ev); if (f >= 0) { pv.pause(); mv.follow = true; seekFrame(f); if (ev.pointerType !== 'mouse') showMapTip(ev, null); }
 };
 mapCv.addEventListener('pointerup', mapUp); mapCv.addEventListener('pointercancel', mapUp);
 mapCv.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse' && !mapPtrs.size && !mapDrag) { mapHover = -1; showMapTip(ev, null); drawMap(); } });
@@ -575,7 +579,7 @@ function drawTimeline() {
   const X = tlX(st.frame / FPS); tctx.fillStyle = '#fff'; tctx.beginPath(); tctx.arc(X, y, 6, 0, 7); tctx.fill();
 }
 let tlDrag = false, wasPlaying = false;
-tl.addEventListener('pointerdown', ev => { if (hooks.timelineDown && hooks.timelineDown(ev)) return; tlDrag = true; wasPlaying = !pv.paused; pv.pause(); tl.setPointerCapture(ev.pointerId); seekTime(tlT(ev.offsetX)); });
+tl.addEventListener('pointerdown', ev => { if (hooks.timelineDown && hooks.timelineDown(ev)) return; mv.follow = true; tlDrag = true; wasPlaying = !pv.paused; pv.pause(); tl.setPointerCapture(ev.pointerId); seekTime(tlT(ev.offsetX)); });
 // hover: a preview picture of that moment above the cursor (like a video site's seek preview), with the time, the
 // event or note there; the floor plan marks where the robot was then
 const tlTip = $('tlTip');
@@ -607,15 +611,22 @@ tl.addEventListener('pointerleave', () => { if (tlDrag) return; showTlTip(0, nul
 
 // ---------------- look around ----------------
 // one finger / the mouse turns the view, two fingers pinch to zoom; a tap plays / pauses; a double tap goes to that
-// spot on the floor (hooks.panoDoubleTap, tools.js)
-let drag = null, lastTap = null;
+// spot on the floor (hooks.panoDoubleTap, tools.js); hooks.panoGrab(ev) can take a press instead (it returns
+// { move(ev), end(ev, done) }: measure.js drags a measurement's end or middle up and down)
+let drag = null, lastTap = null, panoGrab = null;
 const panoPtrs = new Map();
 cv.addEventListener('pointerdown', ev => {
+  if (panoGrab) return;
+  if (!panoPtrs.size && hooks.panoGrab) {
+    const g = hooks.panoGrab(ev);
+    if (g) { panoGrab = { id: ev.pointerId, ...g }; try { cv.setPointerCapture(ev.pointerId); } catch { } return; }
+  }
   panoPtrs.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); try { cv.setPointerCapture(ev.pointerId); } catch { }
   if (panoPtrs.size === 1) { drag = { x: ev.clientX, y: ev.clientY, moved: 0 }; cv.classList.add('drag'); }
   else { const [a, b] = [...panoPtrs.values()]; drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y), fov: st.fov, moved: 99 }; }
 });
 cv.addEventListener('pointermove', ev => {
+  if (panoGrab) { if (ev.pointerId === panoGrab.id) panoGrab.move(ev); return; }
   const p = panoPtrs.get(ev.pointerId); if (!p || !drag) return;
   const dx = ev.clientX - p.x, dy = ev.clientY - p.y; p.x = ev.clientX; p.y = ev.clientY;
   if (drag.pinch) {
@@ -629,6 +640,7 @@ cv.addEventListener('pointermove', ev => {
   st.dirty = true; updateHud();
 });
 const panoUp = ev => {
+  if (panoGrab && ev.pointerId === panoGrab.id) { const g = panoGrab; panoGrab = null; g.end(ev, ev.type === 'pointerup'); return; }
   if (!panoPtrs.delete(ev.pointerId)) return;
   const d = drag;
   if (panoPtrs.size) { if (d && d.pinch) drag = { pinch: 0, moved: 99 }; return; }   // one finger of a pinch lifted: no tap, no turn
