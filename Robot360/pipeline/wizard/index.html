@@ -390,7 +390,15 @@ function pickSession(n) {
 }
 // Where the sessions go on this laptop. Not found or found more than once: a one-time setup (saved for this laptop).
 const needsSetup = () => ST.dataSource === 'none' || ST.dataSource === 'choose';
-function dataHtml() {
+function dataHtml() { return bleSetupHtml() + dataFolderHtml(); }
+// one-time setup for X5 over Bluetooth (Hafiz 8 Dec: every recording laptop has it); runs work without it, over the X5 Wi-Fi
+function bleSetupHtml() {
+  if (!ST.ble || ST.ble.ok) return '';
+  return `<div class="warnbox"><b>One-time setup: X5 over Bluetooth.</b> Python with bleak is not on this laptop, so the X5 can only be reached over its Wi-Fi (slower, and the laptop leaves the robot Wi-Fi).
+    <ol><li>Open PowerShell and run <code>winget install Python.Python.3.12</code></li><li>Open a new PowerShell and run <code>python -m pip install bleak</code></li>
+    <li>Close this black window and open <code>Capture Wizard.cmd</code> again.</li></ol></div>`;
+}
+function dataFolderHtml() {
   if (!ST.dataRoot) return '';
   const C = ST.dataCandidates || [];
   if (ST.dataSource === 'none') return `<div class="warnbox"><b>One-time setup: where are the sessions saved?</b> The Robot360_Data folder of Google Drive was not found on this laptop.

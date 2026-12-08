@@ -103,6 +103,9 @@ async function bleX5(op) {
   }
   return r;
 }
+// is Bluetooth control set up on this laptop (Python + bleak)? Checked once at start; step 1 shows the setup if not
+const BLE_SETUP = ble.available();
+if (!BLE_SETUP.ok) console.log(`\nX5 over Bluetooth is not set up on this laptop: ${BLE_SETUP.why}\n`);
 const bleNote = r => r.unavailable ? `(Bluetooth not set up on this laptop: ${r.error})` : `Bluetooth: ${r.error}. Trying the X5 Wi-Fi instead.`;
 async function withX5s(fn, opts = {}) {
   // the X5 hotspot switches itself off ~2 min after the last Bluetooth session: switch it on first and hold the link for
@@ -402,7 +405,7 @@ async function afterHop(maxMs = 150000) { const t = Date.now(); while (existsSyn
 
 // ---------- actions ----------
 const actions = {
-  async status() { return { dataRoot: DATA_ROOT, dataSource: DATA_SOURCE, dataCandidates: DATA_CANDIDATES, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() }, x5: { ...X5S, now: Date.now() }, sites: siteNames() }; },
+  async status() { return { ble: BLE_SETUP, dataRoot: DATA_ROOT, dataSource: DATA_SOURCE, dataCandidates: DATA_CANDIDATES, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() }, x5: { ...X5S, now: Date.now() }, sites: siteNames() }; },
 
   // robot check: answers on its app port (position, battery, localisation), read-only
   async check() {
