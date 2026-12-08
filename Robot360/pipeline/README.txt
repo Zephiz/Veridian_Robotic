@@ -5,7 +5,7 @@ How it fits together: docs\HOW_IT_WORKS.md. Robot and camera side: docs\HARDWARE
   wizard\               the Capture Wizard (server.mjs = local page + jobs: robot check, session, Start/Stop all
                          recording, Collect, Stitch, Process, Update & restart; index.html the page; fixes.js the
                          "Try this" list of known problems; x5.local.json the X5 Wi-Fi name and password)
-  robot360.mjs           one entry point: robot360 check | new | process | view | las | site | bim  (..\robot360.cmd)
+  robot360.mjs           one entry point: robot360 check | new | process | view | las | site | maps | bim  (..\robot360.cmd)
   robot-check.mjs        robot360 check: does the robot answer pose requests (1007/2, UDP and TCP)? read-only
   new-session.mjs        makes sessions\<date>_<name>\ from sessions\_template in the data folder
                          (--site <s> --floor <f> --route <r> puts the run in a site straight away)
@@ -13,6 +13,7 @@ How it fits together: docs\HOW_IT_WORKS.md. Robot and camera side: docs\HARDWARE
                          stitches first when export\ is empty; --only stitch = just that (the wizard's Stitch step);
                          rebuilds the run's site at the end when session.json names one
   site.mjs               robot360 site build|list [site]: (re)builds Robot360_Data\sites\<site>\ from its sessions
+  maps.mjs               robot360 maps list|save|import|use|align|accept: the map library (Robot360_Data\maps)
   pcd-to-las.mjs         robot360 las <pcd | map folder | session> [out.las]: every map point as LAS 1.2
   bim.mjs                robot360 bim import <model.ifc> --site <s> --floor <f> (or --session): the design model for
                          BIM compare (needs "npm install" once, for web-ifc); bim info: how it is placed
@@ -37,6 +38,8 @@ How it fits together: docs\HOW_IT_WORKS.md. Robot and camera side: docs\HARDWARE
   lib\calib.mjs          camera mount fit to the lidar, PCD reading, the viewer's web cloud
   lib\las.mjs            LAS 1.2 export of every map point (data\cloud_full.las), with a read-back check
   lib\site.mjs           sites: runs by start time, floors, stops, issues across runs, run reports
+  lib\maplib.mjs         map library: save a map folder (checked, never written over), floor.json (map in use),
+                         map-to-map alignment (FFT correlation over turns, then ICP on the walls) and its overlay
   lib\bim.mjs            IFC -> web model (data\bim or sites\<site>\bim\<floor>), point-pair alignment fit
   lib\qa.mjs             the QA report
   viewer-template\       the viewer copied into each session (see its README.txt)
@@ -50,6 +53,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                                            and test\poselog-run003.mjs (pose-log path, stand-in log)
   npm test also runs test\smoke-route2.mjs   (a route run: on-board .db3 path, robot-clock cameras, gyro lag;
                                            fixtures ROBOT360_FIXTURES_ROUTE2, else <data folder>\fixtures\route2)
+  npm run test:maps (also in npm test; no fixtures needed, about 10 s)
+                             test\maps-synthetic.mjs: map library + alignment on SYNTHETIC maps (13 checks)
   test\fake-robot.mjs        a stand-in robot for trying robot360 check without the robot (--host 127.0.0.1)
   test\viewer-run003.mjs     builds a scratch viewer from the fixtures (then: viewer-template\serve.mjs --session <scratch>)
   Browser checks (Playwright + Chromium; each file's first lines say how to start it):

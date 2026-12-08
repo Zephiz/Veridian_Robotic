@@ -69,8 +69,6 @@
   .fix { margin:6px 0 10px; padding:8px 12px; border-left:4px solid var(--warn); background:#fff6e0; border-radius:6px; font-size:15px }
   .fix > div { margin-top:4px } .fix button.b { margin:4px 0 0 6px; padding:4px 12px; font-size:14px }
   .verdict .clr { float:right; font:13px system-ui; font-weight:400; border:1px solid var(--line); background:var(--card); color:var(--muted); border-radius:6px; padding:2px 10px; cursor:pointer } .verdict.ok { color:var(--ok) } .verdict.warn { color:var(--warn) } .verdict.bad { color:var(--bad) }
-  .timer { font:700 64px/1 system-ui; font-variant-numeric:tabular-nums; margin:10px 0 }
-  .timer.go { color:var(--ok) }
   .live { font:600 20px/1.3 system-ui; font-variant-numeric:tabular-nums }
   .big { font:700 40px/1 system-ui; font-variant-numeric:tabular-nums }
   input[type=text], select, textarea { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:#fff }
@@ -112,12 +110,15 @@ let ST = { sessions: [] };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const isMap = () => S.tab === 'map';
 const slug = v => String(v || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// The map library (Robot360_Data\maps, in Drive, so every laptop sees it): per floor the map in use and its maps.
+const libFloor = (site, floor) => ((ST.library || {}).floors || []).find(f => f.site === site && f.floor === floor) || null;
 // The run: site, floor and route are typed or picked (S.run). The map each floor uses is remembered from the robot
 // check when a run starts (S.floorMaps), so a different active map is flagged next time.
 const P = () => {
   const r = S.run || {}, site = (r.site || '').trim(), floor = (r.floor || '').trim(), staged = !isMap() && !!r.staged;
   const route = isMap() ? `${slug(floor) || 'floor'}-mapping` : (r.route || '').trim() || `${slug(floor) || 'floor'}-route`;
-  return { site, floor, route, staged, onboard: !isMap(), map: S.floorMaps[`${site}/${floor}`] || null, mapName: `${slug(site) || 'site'}-${slug(floor) || 'floor'}`,
+  const lib = libFloor(site, floor);
+  return { site, floor, route, staged, onboard: !isMap(), lib, map: (lib && lib.inUse) || S.floorMaps[`${site}/${floor}`] || null, mapName: `${slug(site) || 'site'}-${slug(floor) || 'floor'}`,
     label: `${site || 'site?'} ${floor || 'floor?'} · ${isMap() ? 'new map' : route}${staged ? ' · staged changes' : ''}`,
     name: `${site} ${floor} ${isMap() ? 'mapping' : 'route'}${staged ? ' changes' : ''}`.replace(/\s+/g, ' ').trim() };
 };
@@ -145,28 +146,21 @@ const STEPS = [
   { id: 'run', where: 'laptop', title: 'Record the run', kind: 'run', when: () => !isMap(), inline: true,
     what: 'Robot on and standing at the start of the route, laptop on the robot Wi-Fi. Everything for the run is on this step: check, start, run the route, stop, and start over if something goes wrong.',
     checks: () => [P().staged ? 'Same saved route as last time is loaded on the controller' : `Route ${P().route} set with stops and saved on the controller`, 'X5 red recording light on', 'Route finished, robot back at the start'] },
-  { id: 'mapstart', where: 'robot', title: 'Start recording and mapping', kind: 'x5', when: isMap,
-    what: () => `Robot on ${esc(P().floor || 'the floor')}. Front camera on, X5 recording (Start below, or its own button), then start mapping in your own SSH window.`,
-    checks: ['Front camera recording', 'X5 recording', 'Mapping started (prints Building map)'],
-    cmds: [{ label: '1. connect', cmd: () => 'ssh user@10.21.31.106' }, { label: '2. start mapping', cmd: () => `sudo drmap mapping -n ${P().mapName}` }],
-    expect: 'Both cameras recording, <b>Building map</b>.' },
-  { id: 'walk', where: 'controller', title: 'Walk the mapping route', when: isMap, timer: 5,
-    // A mapping walk is smooth with no sharp turns, so it keeps its end turn for timing the X5 (route runs are timed by their own turns).
-    what: 'Walk the mapping route with the controller: smooth, no sharp turns, loops back through places already seen, doors open. At the end: turn <b>on the spot about 90° left and back</b>, then press <b>Start 5 s</b> and stand still.',
-    checks: ['Mapping route walked', 'End turn done'],
-    expect: 'Route done, turn done, 5 s still.' },
-  { id: 'stop', where: 'laptop', title: 'Stop recording', kind: 'x5', when: isMap,
-    what: 'Stop the X5, then the front camera. Then stop mapping in your SSH window (run it again if it stutters).',
-    checks: ['X5 stopped', 'Front camera stopped'],
-    cmds: [{ label: 'stop mapping', cmd: () => 'sudo drmap stop_mapping' }],
-    expect: 'The end message; the new map is now active.' },
+  // Map a floor (8 Dec, after route capture): one recording step like a route run, the drmap commands in your own SSH
+  // window, the map saved by itself, then Save the map (map library, use it for the floor, line it up with the older map).
+  { id: 'maprun', where: 'robot', title: 'Record the mapping run', kind: 'maprun', when: isMap, inline: true,
+    what: () => `Robot standing where the mapping should start on ${esc(P().floor || 'the floor')}, laptop on the robot Wi-Fi, an SSH window to the robot open. Everything for the run is on this step: check, start recording, map, stop, and start over if something goes wrong. You drive the robot with the controller; the wizard never moves it.`,
+    checks: () => ['Mapping started: the SSH window shows Building map', 'Mapping route walked: smooth, loops back through places already seen, doors open; at the end a turn on the spot about 90° left and back', 'Mapping stopped: the end message in the SSH window'] },
   { id: 'collect', where: 'laptop', title: 'Collect the files', kind: 'collect',
     what: 'Press <b>Collect the files</b>: the wizard then fills the session by itself while this page is open (it looks every 5 s, also while another step is open, until everything is in). It only copies; originals stay where they are.<ul>' +
-      '<li><b>Map and on-board recording</b>: copied from the robot while the laptop is still on the robot Wi-Fi.</li>' +
+      (isMap() ? '<li><b>The new map</b>: copied from the robot once mapping has stopped, then saved in the map library by itself (a dated copy, never written over).</li>' : '<li><b>Map and on-board recording</b>: copied from the robot while the laptop is still on the robot Wi-Fi.</li>') +
       '<li><b>Robot front and rear cameras</b>: copied from the robot at the same time, checked, then deleted on the robot.</li>' +
       '<li><b>X5</b>: downloaded over the X5 Wi-Fi after the robot files (about 30 s per GB; the laptop switches the X5 Wi-Fi on over Bluetooth, then leaves the robot Wi-Fi meanwhile). Or put the X5 card in a card reader and it is copied from there. The card is never wiped.</li></ul>' +
       'Then put the laptop on a Wi-Fi with internet so Google Drive uploads the session.',
-    expect: 'Map, on-board recording, X5, front and rear camera all ✓.' },
+    expect: () => isMap() ? 'Map, X5, front and rear camera all ✓, and the map saved in the library.' : 'Map, on-board recording, X5, front and rear camera all ✓.' },
+  { id: 'mapsave', where: 'laptop', title: 'Save the map', kind: 'mapsave', when: isMap,
+    what: () => `The new map is kept in the map library (<code>Robot360_Data\\maps\\${esc(P().site || 'site')}\\${esc(P().floor || 'floor')}</code>) as its own dated copy, next to any older map of this floor; nothing is ever written over. Here you decide whether route runs on ${esc(P().floor || 'this floor')} use it, and, if the floor had a map before, line the two up so older runs can be carried over.`,
+    expect: 'The map saved and checked, the floor plan looks right, and (after a re-map) the older map lined up and accepted.' },
   { id: 'stitch', where: 'gaming', title: 'Stitch the 360 video', kind: 'stitch',
     what: () => 'Press <b>Stitch the 360 video</b>: the Insta360 MediaSDK stitches the X5 video at 4K into <code>export\\</code> (about as long as the run), then every frame is checked. The page shows how far it is and the result. ' +
       `The SDK comes from the shared Drive copy in <code>Sync_Workspace\\Tools\\Insta360_SDK</code> and is unpacked once per laptop by itself.`,
@@ -414,13 +408,12 @@ const where = { laptop: 'Laptop – this page', controller: 'Controller', x5: 'X
 
 function render() {
   renderNav(); header();
-  const list = steps(), s = list[S.step], ch = val(s.checks) || [], c = S.checks[s.id] || {};
+  const list = steps(); if (!list[S.step]) S.step = 0;
+  const s = list[S.step], ch = val(s.checks) || [], c = S.checks[s.id] || {};
   let h = `<span class="where ${s.where}">${where[s.where]}</span><h2>${S.step + 1}. ${esc(val(s.title))}</h2><div>${val(s.what)}</div>`;
   h += body(s);
   if (ch.length && !s.inline) h += `<div class="label">Tick when done</div><div class="checks">${ch.map((t, k) => `<label><input type="checkbox" ${c[k] ? 'checked' : ''} onchange="tick('${s.id}',${k},this.checked)"> ${esc(t)}</label>`).join('')}</div>`;
-  if (s.timer) h += `<div class="label">Stand still</div><div class="timer" id="timer">${s.timer}</div><div class="row"><button class="b primary" onclick="startTimer(${s.timer}, this)">Start ${s.timer} s</button></div>`;
   if (val(s.expect)) h += `<div class="label">Expected</div><div class="expect">${val(s.expect)}</div>`;
-  for (const cm of (val(s.cmds) || [])) h += `<div class="label">${esc(cm.label)}</div><div class="cmd"><code>${esc(cm.cmd())}</code><button class="copy" onclick="copyText(this.previousElementSibling.textContent, this)">Copy</button></div>`;
   h += `<div class="foot"><span class="row" style="margin:0"><button class="b" onclick="go(${S.step - 1})" ${S.step ? '' : 'disabled'}>← Back</button></span>
         ${S.step < list.length - 1 ? `<button class="b primary" onclick="go(${S.step + 1})">Next: ${esc(val(list[S.step + 1].title))} →</button>` : ''}</div>`;
   document.getElementById('card').innerHTML = h;
@@ -438,12 +431,11 @@ function body(s) {
       const sites = uniq([...(ST.sites || []), ...all.map(x => x.site)]), floors = uniq(all.filter(x => x.site === r.site).map(x => x.floor));
       const routes = uniq(all.filter(x => x.site === r.site && x.floor === r.floor && !/-mapping$/.test(x.route || '')).map(x => x.route));
       const dl = (id, a) => `<datalist id="${id}">${a.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
-      return `${isMap() ? '<div class="note">New-map runs. Saving maps to a library and loading a map for route inspection come once the mapping plan is agreed.</div>' : ''}
-        <div class="grid2"><span>Site</span><input type="text" list="dlSite" value="${esc(r.site || '')}" placeholder="e.g. office, or the client's site" onchange="setRun('site', this.value)">
+      return `<div class="grid2"><span>Site</span><input type="text" list="dlSite" value="${esc(r.site || '')}" placeholder="e.g. office, or the client's site" onchange="setRun('site', this.value)">
         <span>Floor</span><input type="text" list="dlFloor" value="${esc(r.floor || '')}" placeholder="e.g. L3" onchange="setRun('floor', this.value)">
         ${isMap() ? '' : `<span>Route</span><input type="text" list="dlRoute" value="${esc(r.route || '')}" placeholder="${esc(P().route)}" onchange="setRun('route', this.value)">`}</div>
         ${dl('dlSite', sites)}${dl('dlFloor', floors)}${dl('dlRoute', routes)}
-        ${isMap() ? '' : `<label class="tick"><input type="checkbox" ${r.staged ? 'checked' : ''} onchange="setRun('staged', this.checked)"> Change-detection run: stage changes before recording (adds a step)</label>`}
+        ${isMap() ? floorMapsHtml() : `<label class="tick"><input type="checkbox" ${r.staged ? 'checked' : ''} onchange="setRun('staged', this.checked)"> Change-detection run: stage changes before recording (adds a step)</label>${routeMapHtml()}`}
         <div class="grid2" style="margin-top:10px"><span>Session name</span><input type="text" id="sName" value="${esc(P().name)}"></div>
         ${needsSetup() ? dataHtml() : ''}<div class="row"><button class="b primary" onclick="doNew(this)" ${needsSetup() ? 'disabled title="Set the data folder first"' : ''}>Start this run</button></div>${outBox('session')}
         <div class="label">Or continue a session made earlier today</div><div id="sessList"></div>${needsSetup() ? '' : dataHtml()}${freshHtml()}`;
@@ -461,7 +453,26 @@ function body(s) {
         <div class="row"><button class="b danger" onclick="discardRun(this, true)">Stop all and delete what was recorded</button><button class="b" onclick="discardRun(this, false)">Stop all and set it aside</button></div>${outBox('discard')}
         ${partsHtml()}
         <div class="row"><button class="b" onclick="clearResults()" title="Only empties the result boxes on this page. Nothing on the robot, the X5 or in the session is touched.">Clear the results on this page</button></div>`;
-    case 'x5': return partsHtml(['x5']);
+    case 'maprun': return `${noSess}<div class="label">1. Check</div><div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button><button class="b primary" onclick="doX5(this,'check','x5ready')">Check X5</button></div>${outBox('ready')}${outBox('x5ready')}
+        <div class="note">Check robot reads its position and the map it has now (read-only). Check X5 as on a route run: Bluetooth first, then a short hop to the X5 Wi-Fi for battery and card.</div>
+        <div class="label">2. Start recording</div>
+        <div>Press <b>Start all recording</b>: the robot's front and rear cameras and the X5 start (no path recording: the new map holds the mapping path).</div>
+        <div class="row"><button class="b primary" onclick="doRun(this,'runStart','run')">Start all recording</button><button class="b" onclick="doRun(this,'runStatus','run')">Is it recording?</button></div>
+        <div class="warnbox" id="connWait" style="display:none"><b>Robot out of range.</b> Everything keeps recording on the robot and the X5. Stop once the top bar shows <b>robot connected</b> again.</div>${outBox('run')}
+        <div class="label">3. Map</div>
+        <div>In your SSH window, start mapping (it names the map <code>${esc(P().mapName)}-&lt;date&gt;-&lt;time&gt;</code>; the old maps stay on the robot):</div>
+        ${cmdHtml('connect', 'ssh user@10.21.31.106')}${cmdHtml('start mapping', `sudo drmap mapping -n ${P().mapName}`)}${tickHtml(s, 0)}
+        <div>Walk the mapping route with the controller (about 50 × 50 m at most per map). ${tickHtml(s, 1)}</div>
+        <div>Then stop mapping and wait for its end message (run it again if it stutters). The new map then becomes the robot's active map.</div>
+        ${cmdHtml('stop mapping', 'sudo drmap stop_mapping')}${tickHtml(s, 2)}
+        <div class="label">4. Stop recording</div>
+        <div class="row"><button class="b stop" onclick="doRun(this,'runStop','run')">Stop all recording</button></div>
+        <div class="label">Something went wrong</div>
+        <div>Start over: stops the cameras and the X5, then deletes or sets aside only what this start recorded. A half-made map stays on the robot (nothing deletes maps); the next mapping gets a new date and time.</div>
+        <div class="row"><button class="b danger" onclick="discardRun(this, true)">Stop all and delete what was recorded</button><button class="b" onclick="discardRun(this, false)">Stop all and set it aside</button></div>${outBox('discard')}
+        ${partsHtml(null, true)}
+        <div class="row"><button class="b" onclick="clearResults()" title="Only empties the result boxes on this page. Nothing on the robot, the X5 or in the session is touched.">Clear the results on this page</button></div>`;
+    case 'mapsave': return `${noSess}${mapSaveHtml()}`;
     case 'collect': return `${noSess}${dataHtml()}<div id="collectBox"></div>
         <div class="row"><button class="b" onclick="openF('folder')">Open session folder</button></div>
         <div class="label">Notes for this run (optional)</div>
@@ -533,6 +544,69 @@ async function setDataRoot() {
 }
 function setRun(k, v) { (S.run ||= {})[k] = typeof v === 'string' ? v.trim() : v; save(); render(); }
 
+// ---------- maps (Map a floor) ----------
+const cmdHtml = (label, cmd) => `<div class="label">${esc(label)}</div><div class="cmd"><code>${esc(cmd)}</code><button class="copy" onclick="copyText(this.previousElementSibling.textContent, this)">Copy</button></div>`;
+const dayStr = t => t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '?';
+const mapLine = m => `<b>${esc(m.name)}</b> <span class="note">mapped ${dayStr(m.robotDate || m.savedAt)}${m.grid ? `, ${m.grid.widthM} × ${m.grid.heightM} m` : ''}${m.points ? `, ${m.points >= 1e5 ? (m.points / 1e6).toFixed(1) + ' M' : Math.round(m.points / 1e3) + 'k'} points` : ''}${m.session ? `, session ${esc(m.session)}` : ''}</span>`;
+// step 1 of Map a floor: what the library already has for this floor, and what mapping it again means
+function floorMapsHtml() {
+  const p = P(); if (!p.site || !p.floor) return '';
+  const L = p.lib, maps = L ? L.maps : [];
+  return `<div class="label">Maps of ${esc(p.site)} ${esc(p.floor)} in the library</div>` + (maps.length
+    ? `<table class="st">${maps.map(m => `<tr><td class="mk ${m.name === L.inUse ? 'yes' : 'opt'}">${m.name === L.inUse ? '✓' : '–'}</td><td>${mapLine(m)}${m.name === L.inUse ? ' <span class="note">(route runs use this one)</span>' : ''}</td></tr>`).join('')}</table>
+      <div class="warnbox"><b>This floor has a map already.</b> Mapping it again makes a new map next to it (on the robot and in the library; nothing is written over). Each map has its own coordinates, so afterwards: set and save the routes again on the controller on the new map, and line the old map up with the new one (step <b>Save the map</b>) so the runs on the old map carry over.</div>`
+    : '<div class="note">No map of this floor in the library yet: this mapping run makes its first one, and route runs on this floor will use it.</div>') +
+    `<div class="row"><button class="b" onclick="doRobotMaps(this)">Maps on the robot</button></div>${outBox('robotmaps')}`;
+}
+// Route capture step 1: which map this floor's route runs use
+function routeMapHtml() {
+  const p = P(); if (!p.site || !p.floor || !p.map) return '';
+  return `<div class="note" style="margin-top:6px">Map for ${esc(p.site)} ${esc(p.floor)}: <b>${esc(p.map)}</b> ${p.lib && p.lib.inUse ? '(map library)' : '(remembered on this laptop; not in the map library yet)'}. Check robot says if the robot has another map loaded.</div>`;
+}
+const PICS = {}; let MAPSAVE = null;
+async function loadPic(key, body) { if (PICS[key] !== undefined) return; PICS[key] = null; const r = await api('mapPicture', body).catch(() => ({})); PICS[key] = r.png || ''; render(); }
+const picHtml = (key, alt) => PICS[key] ? `<img class="frame" src="data:image/png;base64,${PICS[key]}" alt="${esc(alt)}">` : PICS[key] === null ? '<div class="waiting spin">Loading the picture…</div>' : '';
+function mapSaveHtml() {
+  const p = P(), L = p.lib, sess = S.session;
+  if (!MAPSAVE || MAPSAVE.session !== sess) { MAPSAVE = { session: sess, busy: true }; api('mapSave', { session: sess }).then(r => { MAPSAVE = { session: sess, r }; ST.library = r.library || ST.library; render(); }); }
+  if (MAPSAVE.busy) return '<div class="waiting spin">Checking the map in this session against the library… (a few seconds)</div>';
+  const r = MAPSAVE.r || {}, name = r.name, lib = p.lib, m = lib && name ? lib.maps.find(x => x.name === name) : null;
+  let h = `<div class="verdict ${r.ok ? 'ok' : r.status === 'none' ? 'warn' : 'bad'}">${r.status === 'saved' ? 'Saved in the map library' : r.status === 'same' ? 'In the map library' : r.status === 'none' ? 'No map yet' : 'Not saved'}</div><div>${esc(r.out || r.error || '')}</div>`;
+  if (!r.ok) return h + fixHtml(r.out || r.error || '', 'mapsave') + `<div class="row"><button class="b" onclick="MAPSAVE = null; render()">Look again</button></div>`;
+  if (m) { h += `<div style="margin-top:8px">${mapLine(m)}${m.pathM ? ` <span class="note">· mapping path ${m.pathM} m</span>` : ''}</div>`; loadPic('plan:' + name, { site: p.site, floor: p.floor, map: name }); h += picHtml('plan:' + name, 'floor plan of the new map'); }
+  // use it for route runs
+  h += '<div class="label">Route runs on this floor</div>';
+  if (lib && lib.inUse === name) h += `<div class="verdict ok">Route runs on ${esc(p.floor)} use this map</div><div class="note">Right after mapping it is also the robot's active map. Set and save the routes on the controller on this map.</div>`;
+  else h += `<div>Route runs on ${esc(p.floor)} use <b>${esc(lib && lib.inUse || 'no map yet')}</b>.</div><div class="row"><button class="b primary" onclick="doMapUse(this, '${esc(name)}')">Use this map for ${esc(p.floor)}</button></div><div class="note">Only if this map is better: the old map stays in the library and on the robot. After switching, set and save the routes on the controller on this map.</div>`;
+  h += outBox('mapuse');
+  // line up the older map (a re-map)
+  const older = lib ? lib.maps.filter(x => x.name !== name).sort((a, b) => String(b.robotDate).localeCompare(String(a.robotDate)))[0] : null;
+  if (older) {
+    const a = lib.aligns.filter(x => x.from === older.name && x.to === name).at(-1);
+    h += `<div class="label">Line up the older map</div><div>${esc(older.name)} (mapped ${dayStr(older.robotDate)}) and this map start from different places. Lining them up finds how the old one sits in the new one (from the walls on the two floor plans, about a minute), so runs on the old map can be shown on the new one.</div>
+      <div class="row"><button class="b ${a ? '' : 'primary'}" onclick="doMapAlign(this, '${esc(older.name)}', '${esc(name)}')">${a ? 'Line them up again' : 'Line them up'}</button></div>${outBox('align')}`;
+    if (a) {
+      h += `<div class="verdict ${a.accepted ? 'ok' : a.verdict === 'good' ? 'ok' : a.verdict === 'check' ? 'warn' : 'bad'}">${a.accepted ? 'Accepted' : a.verdict === 'good' ? 'Lines up: check the picture' : a.verdict === 'check' ? 'Check the picture carefully' : 'Poor match'}</div>
+        <div class="note">Turned ${a.theta.toFixed(1)}°, moved ${a.tx.toFixed(2)} m / ${a.ty.toFixed(2)} m; ${Math.round(a.inliers * 100)}% of the old map's walls within 10 cm of the new map's walls${a.ambiguous ? `; another placement fits almost as well (turned ${a.rival.theta}°)` : ''}. Picture: this map in grey and black, the old map's walls in pink on top. Walls that are only pink or only black are what changed.</div>`;
+      loadPic('align:' + a.picture + a.at, { site: p.site, floor: p.floor, file: a.picture }); h += picHtml('align:' + a.picture + a.at, 'old map walls over the new map');
+      if (!a.accepted) h += `<div class="row"><button class="b primary" onclick="doMapAccept(this, '${esc(a.from)}', '${esc(a.to)}')">The walls line up: accept</button></div>`;
+      h += outBox('accept');
+    }
+  }
+  return h;
+}
+async function doRobotMaps(b) { await busy(b, 'Asking the robot… (read-only)', async () => {
+  const r = await api('robotMaps'), lib = P().lib, inLib = new Set(((ST.library || {}).floors || []).flatMap(f => f.maps.map(m => m.name)));
+  setOut('robotmaps', r.ok ? `${r.names.length} maps on the robot · active: ${r.active || '?'}` : 'Robot not reachable: is the laptop on the robot Wi-Fi?', r.ok ? 'ok' : 'bad',
+    r.ok ? r.names.map(n => `${n === r.active ? '* ' : '  '}${n}${inLib.has(n) ? '   (in the library)' : ''}`).join('\n') + '\n\n* = active (used for localisation and navigation now)' : r.out); }); }
+async function doMapUse(b, name) { const p = P(); if (!confirm(`Route runs on ${p.site} ${p.floor} use ${name} from now on (on every laptop)?\n\nThe old map stays in the library and on the robot. Set and save the routes on the controller on this map.`)) return;
+  await busy(b, 'Saving…', async () => { const r = await api('mapUse', { site: p.site, floor: p.floor, name }); if (r.library) ST.library = r.library; setOut('mapuse', r.ok ? r.out : r.error, r.ok ? 'ok' : 'bad', ''); }); }
+async function doMapAlign(b, from, to) { const p = P(); await busy(b, 'Lining up the two floor plans… (about a minute)', async () => {
+  const r = await api('mapAlign', { site: p.site, floor: p.floor, from, to }); if (r.library) ST.library = r.library;
+  setOut('align', r.ok ? 'Done: see the result and the picture below' : (r.error || 'Could not line them up'), r.ok ? 'ok' : 'bad', r.ok ? '' : r.out || r.error); }); }
+async function doMapAccept(b, from, to) { const p = P(); if (!confirm(`Accept this alignment of ${from} to ${to}? Do this only if the pink walls sit on the black ones.`)) return;
+  await busy(b, 'Saving…', async () => { const r = await api('mapAccept', { site: p.site, floor: p.floor, from, to }); if (r.library) ST.library = r.library; setOut('accept', r.ok ? r.out : r.error, r.ok ? 'ok' : 'bad', ''); }); }
+
 // ---------- actions ----------
 async function doNew(b) { await busy(b, 'Creating…', async () => {
   const p = P(); if (!p.site || !p.floor) return alert('Type or pick the site and the floor first.');
@@ -542,11 +616,11 @@ async function doNew(b) { await busy(b, 'Creating…', async () => {
   if (r.session) go(S.step + 1); }); }
 async function doReady(b) { await busy(b, 'Checking… (about 15 s)', async () => {
   const [c, m] = await Promise.all([api('check'), api('activeMap')]); if (m.name) S.mapName = m.name;
-  const exp = P().map, match = !exp || m.name === exp;
+  const exp = isMap() ? null : P().map, match = !exp || m.name === exp;
   const ok = c.result === 'PASS' && m.ok && match;
   setOut('ready', `Robot ${c.result || 'FAIL'}${c.error ? ': ' + c.error : ''} · map ${m.name || '?'}${m.ok && !match ? ` – not the map this floor used before (${exp})` : ''}`,
     ok ? 'ok' : m.ok && (c.result === 'PASS' || c.result === 'WARN') ? 'warn' : 'bad',
-    `${c.out || c.error || ''}\n---\n${m.out || m.error || ''}${m.ok && !match ? `\n---\nThis floor (${P().site} ${P().floor}) was recorded on ${exp} before. If the floor was mapped again, carry on: the new map is remembered when the run starts.` : ''}`); }); }
+    `${c.out || c.error || ''}\n---\n${m.out || m.error || ''}${m.ok && !match ? `\n---\n${P().lib && P().lib.inUse ? `Route runs on ${P().site} ${P().floor} use ${exp} (map library). Load it on the robot first (sudo drmap apply /var/opt/robot/data/maps/${exp}, then restart the robot), or, if this floor was mapped again on purpose, make the new map the floor's map in use (Map a floor, Save the map).` : `This floor (${P().site} ${P().floor}) was recorded on ${exp} before. If the floor was mapped again, carry on: the new map is remembered when the run starts.`}` : ''}`); }); }
 async function doNotes(b) { if (!S.session) return alert('Pick the session first.'); await busy(b, 'Saving…', async () => {
   const r = await api('saveNotes', { session: S.session, fields: { 'Run': P().label, 'Map': S.mapName, 'Notes': nNotes.value } });
   setOut('notes', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad', r.file || r.error); }); }
@@ -631,14 +705,14 @@ async function doRun(b, action, box) {
     else if (r.lowSpace) head = 'Not enough space on the robot: nothing started (details below)';
     else if (r.unreachable) head = action === 'runStop' ? 'Robot not reachable yet: nothing stopped, everything is still recording' : 'Robot not reachable: nothing started. Join the robot Wi-Fi first';
     else if (action === 'runStatus' && r.reachable === false) head = 'Robot not reachable: is the laptop on the robot Wi-Fi?';
-    else if (action === 'runStatus') { const g = r.running || {}; head = `path ${g.bag ? 'recording' : 'off'} · front ${g.front ? 'recording' : 'off'} · rear ${g.rear ? 'recording' : 'off'} · X5 ${g.x5 ? 'recording' : g.x5 === false ? 'off' : 'not reached'}${r.space?.freeMB != null ? ` · robot ${r.space.text}` : ''}`; }
+    else if (action === 'runStatus') { const g = r.running || {}; head = `${isMap() ? '' : `path ${g.bag ? 'recording' : 'off'} · `}front ${g.front ? 'recording' : 'off'} · rear ${g.rear ? 'recording' : 'off'} · X5 ${g.x5 ? 'recording' : g.x5 === false ? 'off' : 'not reached'}${r.space?.freeMB != null ? ` · robot ${r.space.text}` : ''}`; }
     else { const p = r.parts || {}, n = { bag: 'path', cams: 'robot cameras', x5: 'X5' }, bad = Object.keys(p).filter(k => !p[k]).map(k => n[k]);
       head = r.ok ? (action === 'runStart' ? 'All recording' : 'All stopped')
-        : action === 'runStart' && p.bag && p.cams && p.x5 === false ? 'The robot is recording, but the X5 did NOT start: press its record button, or Start on the X5 row below'
+        : action === 'runStart' && (p.bag || isMap()) && p.cams && p.x5 === false ? 'The robot is recording, but the X5 did NOT start: press its record button, or Start on the X5 row below'
         : `Failed: ${bad.join(', ')} (details below; use "One part at a time")`; }
-    if (action === 'runStart' && r.parts?.bag) { S.rec = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); if (S.mapName && P().site && P().floor) S.floorMaps[`${P().site}/${P().floor}`] = S.mapName; }
-    if (action === 'runStop' && r.parts?.bag) S.rec = null;
-    const good = action === 'runStatus' ? !!(r.running && r.running.bag && r.running.front && r.running.rear && r.running.x5 !== false) : r.ok;
+    if (action === 'runStart' && (r.parts?.bag || (isMap() && r.parts?.cams))) { S.rec = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); if (!isMap() && S.mapName && P().site && P().floor) S.floorMaps[`${P().site}/${P().floor}`] = S.mapName; }
+    if (action === 'runStop' && (r.parts?.bag || (isMap() && r.parts?.cams))) S.rec = null;
+    const good = action === 'runStatus' ? !!(r.running && (r.running.bag || isMap()) && r.running.front && r.running.rear && r.running.x5 !== false) : r.ok;
     setOut(box, head, good ? 'ok' : 'bad', r.out || r.error);
   });
 }
@@ -727,12 +801,12 @@ async function freshDelete(b) {
   });
 }
 // One part at a time: Start / Stop / Is it recording? for each part. only = some parts, shown open (the mapping steps use the X5 row).
-function partsHtml(only) {
+function partsHtml(only, noPath) {
   const rows = [
     ['bag', 'Robot path recording', "doBag(this,'bagStart','bag')", "doBag(this,'bagStop','bag')", "doBag(this,'bagStatus','bag')"],
     ['cams', 'Robot front and rear cameras', "doCams(this,'camsStart','cams')", "doCams(this,'camsStop','cams')", "doCams(this,'camsStatus','cams')"],
     ['x5start', 'X5 (Bluetooth; its Wi-Fi if that fails)', "doX5(this,'start')", "doX5(this,'stop')", "doX5(this,'status')"],
-  ].filter(r => !only || only.some(k => r[0].startsWith(k)));
+  ].filter(r => (!only || only.some(k => r[0].startsWith(k))) && !(noPath && r[0] === 'bag'));
   const table = `<table class="parts">${rows.map(([, name, a, b, c]) => `<tr><td>${name}</td><td><button class="b" onclick="${a}">Start</button></td><td><button class="b stop" onclick="${b}">Stop</button></td><td><button class="b" onclick="${c}">Is it recording?</button></td></tr>`).join('')}</table>${rows.map(r => outBox(r[0])).join('')}`;
   return only ? table : `<details ${S.partsOpen ? 'open' : ''} ontoggle="S.partsOpen = this.open; save()"><summary class="note">One part at a time (if a part failed)</summary>${table}</details>`;
 }
@@ -756,7 +830,7 @@ async function doX5(b, op, box = 'x5start') {
   });
 }
 // the result boxes each step shows (Clear the results on this page)
-const BOXES = { run: ['ready', 'x5ready', 'run', 'bag', 'cams', 'x5start', 'discard'], mapstart: ['x5start'], stop: ['x5start'], stitch: ['export'] };
+const BOXES = { run: ['ready', 'x5ready', 'run', 'bag', 'cams', 'x5start', 'discard'], maprun: ['ready', 'x5ready', 'run', 'cams', 'x5start', 'discard'], mapsave: ['mapsave', 'align'], stitch: ['export'] };
 function clearResults() { const id = (cur() || {}).id; for (const k of BOXES[id] || [id]) delete S.outputs[k]; save(); render(); }
 // Redo the whole run: the operator chooses delete or keep (set aside on the robot) each time; asked twice for delete.
 async function discardRun(b, del) {
@@ -776,21 +850,14 @@ async function discardRun(b, del) {
     const t = new Date().toLocaleTimeString('en-GB');
     await api('saveNotes', { session: S.session, fields: { 'Run redone at': t, 'Reason': why, 'Interrupted attempt': del ? 'deleted' : 'set aside on the robot' } });
     S.rec = null;
-    const list = steps(), i = Math.max(0, list.findIndex(s => s.id === 'run' || s.id === 'record'));
+    const list = steps(), i = Math.max(0, list.findIndex(s => s.id === 'run' || s.id === 'maprun'));
     for (const s of list.slice(i)) { delete S.checks[s.id]; for (const k of ['run', 'bag', 'cams', 'x5start']) delete S.outputs[k]; }
-    save(); alert(`${del ? 'Deleted' : 'Set aside'}. Robot back at the start of the route, then press Start all recording.`); go(i);
+    save(); alert(`${del ? 'Deleted' : 'Set aside'}. ${isMap() ? 'Stop mapping if it still runs, bring the robot back to where mapping starts' : 'Robot back at the start of the route'}, then press Start all recording.`); go(i);
   });
 }
 async function openF(what) { if (!S.session) return alert('Pick the session first.'); const r = await api('open', { session: S.session, what }); if (!r.ok) alert(r.error); }
 function nextRun() { if (!confirm('Start another run? Ticks on this page are cleared (files stay).')) return; Object.assign(S, { step: 0, session: null, checks: {}, mapName: '', outputs: {}, folderHtml: '', rec: null, run: { site: (S.run || {}).site, floor: (S.run || {}).floor } }); EXPORT_FRAME = null; COL = null; PRE = null; save(); render(); }
 
-let timerIv = null, actx = null;
-function beep(f = 880, ms = 250) { try { actx ||= new AudioContext(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + ms / 1000); } catch { } }
-function startTimer(sec) {
-  clearInterval(timerIv); const end = Date.now() + sec * 1000, el = document.getElementById('timer'); el.classList.remove('go'); beep(660, 120);
-  timerIv = setInterval(() => { const left = Math.max(0, (end - Date.now()) / 1000); el.textContent = left.toFixed(left < 10 ? 1 : 0);
-    if (!left) { clearInterval(timerIv); el.textContent = 'Done'; el.classList.add('go'); beep(); setTimeout(() => beep(1100), 300); } }, 100);
-}
 refresh().then(() => render());
 // Update & restart: git pull on the server, the server starts again, this page reloads and says what changed
 async function restartWizard(el) {

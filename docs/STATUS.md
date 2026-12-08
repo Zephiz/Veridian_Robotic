@@ -12,7 +12,7 @@ Update this page when something lands; the dated detail goes in [HANDOFF.md](../
 | Part | State |
 | :- | :- |
 | Capture Wizard: Route capture tab | Robot check, session with site / floor / route, Start / Stop all recording (on-board path recording, robot front and rear cameras, X5), start over (delete or set aside an attempt), connection watch, Collect, Stitch, Process, viewer. Used on the 7 and 8 Dec office route runs. |
-| Capture Wizard: Map a floor tab | Steps and copyable `drmap` commands for a mapping run with the X5; the operator runs the commands. No map library yet (plan: PR 19). |
+| Capture Wizard: Map a floor tab | Same recording as a route run (cameras + X5, no path recording), copyable `drmap` commands the operator runs, the new map copied and saved in the map library (`Robot360_Data\maps`, dated copies, never written over), "use this map for the floor", and after a re-map a map-to-map alignment with an overlay to accept. Tested on synthetic maps and the page; not yet on the robot (level 2 mapping). |
 | X5 control | Bluetooth first (status, start, stop, Wi-Fi on), Wi-Fi hop as fallback and for downloads. |
 | Stitching | Insta360 MediaSDK from the shared Drive copy, 4K at 30 Mbps by default, decode-checked. Studio is a fallback only. |
 | Processing | Any laptop with Drive, ffmpeg and this code. Per-run gyro offset (8 Dec): the floor path follows turns. |
@@ -28,7 +28,9 @@ Update this page when something lands; the dated detail goes in [HANDOFF.md](../
 3. **PCD check in the QA report** (`tools/pcd-check/pcd_check.py` on the map's `full_cloud.pcd`).
 4. **Code freeze on 15 Dec**, then the rehearsal capture the day before the demo, processed.
 
-Waiting on others: a JKR BIM model (BIM compare), Hafiz's decision on the mapping wizard plan (PR 19).
+Waiting on others: a JKR BIM model (BIM compare); the level 2 mapping with Hafiz, which answers the open mapping
+questions (docs/design/MAPPING_WIZARD_PLAN.md, section 6). Not built yet: the site build using accepted map
+alignments (runs on an older map of a floor are still left out of the site).
 
 ## Demo script (draft, to agree with Hafiz)
 

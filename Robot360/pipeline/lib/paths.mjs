@@ -31,6 +31,7 @@ export const DATA_ROOT = DATA_SOURCE === 'env' ? resolve(dataFolderOf(process.en
   : DATA_CANDIDATES[0] || CODE_ROOT;
 export const SESSIONS = join(DATA_ROOT, 'sessions');
 export const SITES = join(DATA_ROOT, 'sites');               // repeat-inspection sites built from the sessions (lib/site.mjs)
+export const MAPS = join(DATA_ROOT, 'maps');                 // map library: every robot map as a dated copy, never overwritten (lib/maplib.mjs)
 export const TEMPLATE_SESSION = join(SESSIONS, '_template');   // copied by New Session; skipped in the session list
 export const MOUNT_FILE = join(DATA_ROOT, 'camera_mount.json');        // updated after each good camera fit
 export const MOUNT_SEED = join(CODE_ROOT, 'pipeline', 'camera_mount.json'); // starting value kept in git
