@@ -52,7 +52,7 @@ const STATE_LBL = { new: 'new', present: 'still there', gone: 'gone', 'not visib
 let toastT = 0; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2800); };
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; });
 
-let S = null, floor = localStorage.getItem('robot360.site.floor') || null, issues = { items: [], categories: [] }, ifilter = 'open';
+let S = null, floor = new URLSearchParams(location.search).get('floor') || localStorage.getItem('robot360.site.floor') || null, issues = { items: [], categories: [] }, ifilter = 'open';
 const runById = id => S.runs.find(r => r.id === id);
 const floorOf = id => S.floors.find(f => f.id === id);
 

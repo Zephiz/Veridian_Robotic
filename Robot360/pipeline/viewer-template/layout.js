@@ -28,6 +28,7 @@ const ICON = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
   ruler: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+  runs: '<rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/>',
 };
 const dress = (b, icon, label, tip) => { b.innerHTML = `${svg(ICON[icon])}<span class="ly-lab">${label}</span>`; if (tip) b.title = tip; b.classList.add('ly-btn'); return b; };
 
@@ -58,6 +59,14 @@ const gOut = group();
 for (const [id, icon, label] of [['shareBtn', 'share', 'Share'], ['dispBtn', 'sun', 'Display']]) { const b = $(id); if (b) { dress(b, icon, label); gOut.append(b.parentElement); } }
 if ($('fsBtn')) gOut.append(dress($('fsBtn'), 'full', 'Full'));
 gOut.append(dress($('helpBtn'), 'help', 'Help', 'Help (H)'));
+// "All runs" (Hafiz 8 Dec): this run's site in the site viewer, when the run belongs to one and it can be opened here.
+// Not inside the site viewer itself (/run/<id>/), whose run bar already has "‹ Site".
+if (!/^\/run\//.test(location.pathname)) fetch('api/site-link').then(r => r.ok ? r.json() : {}).then(S => {
+  if (!S || !S.site) return;
+  const a = dress(mk('a'), 'runs', 'All runs', `Every run of ${S.site}${S.floor ? ' · ' + S.floor : ''}: compare at the stops, issues across runs, run reports (site viewer)`);
+  a.id = 'lyRuns'; a.href = 'site'; a.addEventListener('click', () => { a.classList.add('on'); a.querySelector('.ly-lab').textContent = 'Opening…'; });
+  const g = mk('div', 'ly-grp'); g.append(a); rail.prepend(g);
+}).catch(() => { });
 
 // ---------------- right edge: zoom and measure ----------------
 const strip = mk('div', 'panel ly-strip'); strip.id = 'lyStrip'; document.body.append(strip);
