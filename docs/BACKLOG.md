@@ -26,7 +26,8 @@ git history (this file before 8 Dec).
 
 ## Parked (Hafiz 9 Dec)
 
-- Explore edge detection (e.g. for measuring: snap the ruler to edges and corners in the 360 view and the cloud).
+- ~~Explore edge detection (e.g. for measuring: snap the ruler to edges and corners in the 360 view and the cloud).~~
+  Explored 9 Dec: prototype behind `?edges=1`, numbers and next steps in `docs/design/EDGE_SNAPPING.md`.
 - Measurement calibration: Claude measures chosen lengths with the ruler in the 360 view and the point cloud, the
   team measures the same lengths on site (tape or laser), and the difference calibrates the measuring. The tool is
   built (Tape check, 9 Dec, see Measuring below); still to do: the measuring and taping itself.
@@ -82,7 +83,9 @@ Measuring and as-built
   overall, scale and camera-height fit, printed tape sheet and report). Still open: the office measurements themselves
   (6-10 items on the office L3 run, taped on site), and a site-wide calibration if the runs agree.
 - Edge detection (Hafiz 9 Dec): snap ruler clicks to edges in the 360 picture and the cloud (door frames, corners,
-  table edges), so a click near an edge takes the edge.
+  table edges), so a click near an edge takes the edge. Prototype 9 Dec (`?edges=1`: corners, wall-floor / ceiling
+  lines, wall ends, top edges from the lidar map; `docs/design/EDGE_SNAPPING.md`). After the demo: on by default with
+  edges computed in the pipeline (1-2 days), better door / opening sides (1 day).
 - ~~Measurements to CSV.~~ Done (CSV button in the measurements panel, PR 5).
 - Area, slope and height profile.
 - Drawing or BIM overlay and as-built deviation (plan 4.7). BIM overlay, element info, design measuring and 2-3 point
