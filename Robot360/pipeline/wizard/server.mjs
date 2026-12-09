@@ -918,10 +918,13 @@ const actions = {
     if (what === 'report') { const f = join(dir, 'qa', 'report.html'); if (!existsSync(f)) throw new Error('No QA report yet: process first.'); start(f); }
     else if (what === 'viewer') {
       const v = join(dir, 'viewer'), f = join(v, 'Open 360 Viewer.cmd'); if (!existsSync(f)) throw new Error('No viewer yet: process first.');
-      // a viewer processed before 9 Dec only opens on this PC and has no Feedback button or Share outside: bring its page and server up
-      // to date first (what Process would copy; the data and recordings are not touched)
-      let srv = ''; try { srv = readFileSync(join(v, 'serve.mjs'), 'utf8'); } catch { }
-      if (!srv.includes('outside.mjs')) for (const n of VIEWER_FILES) copyFileSync(join(PIPE, 'viewer-template', n), join(v, n));
+      // a processed session keeps its own copy of the viewer's code, from the day it was processed: bring the page,
+      // scripts and server up to this code's version first, so fixes reach old runs without processing them again
+      // (Hafiz 9 Dec: Feedback still closed menus on a run processed that morning). Only the code files Process
+      // copies (VIEWER_FILES); the data and recordings are not touched.
+      const stale = VIEWER_FILES.filter(n => { try { return !readFileSync(join(v, n)).equals(readFileSync(join(PIPE, 'viewer-template', n))); } catch { return true; } });
+      for (const n of stale) copyFileSync(join(PIPE, 'viewer-template', n), join(v, n));
+      if (stale.length) console.log(`viewer code brought up to date in ${v}: ${stale.join(', ')}`);
       start(f);
     }
     else if (what === 'site') { if (!meta.site) throw new Error('session.json has no "site".'); start(join(PIPE, '..', 'Open Site.cmd'), meta.site); }

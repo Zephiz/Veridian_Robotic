@@ -7,7 +7,10 @@
 //  4. Send: POST /api/feedback with the cropped picture (JPEG) and where you were: the page, run, video time, mode
 //     (360 / Cloud / BIM), view direction and a link back to it, browser, screen size (the server adds the code
 //     version and the computer). It lands in <data folder>/feedback/ (feedback-store.mjs).
-//  "Sent earlier" in the same box lists what was sent from this computer's server and the answers to it.
+//  "Sent earlier" in the same box (and at the right of the bar while marking) lists what was sent from this computer's
+//  server and the answers to it.
+//  More pictures with the note (Hafiz 9 Dec): "Attach image" adds pictures from this device, and Feedback still works
+//  while the note box is open: it adds a picture of the screen as it is then, the note box too. At most MAX_EXTRA.
 // The page picture is drawn here (no library): canvases, videos, pictures, inline icons, boxes, borders and text, in
 // roughly the order the browser stacks them. Shadows, blur and gradients are left out. WebGL views are redrawn and
 // copied in the same frame (window.feedbackDraw, or the viewer's own draw) so they are not blank.
@@ -21,6 +24,7 @@ const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const API = '/api/feedback';
 const MAX_SIDE = 1600;
+const MAX_EXTRA = 4;   // pictures added to one note (attached, or Feedback pressed again with the box open)
 const KINDS = [['problem', 'Something is wrong'], ['idea', 'Idea'], ['question', 'Question']];
 const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>';
 
@@ -275,9 +279,10 @@ addEventListener('keyup', ev => { if (ov) ev.stopPropagation(); }, true);
 
 // ---------------------------------------------------------------- 1-2: the picture, then the box
 let ov = null, shot = null, ctxAt = null;
+let extras = [];   // more pictures for this note: { src: JPEG data URL, from: 'screen' | 'file', name }
 async function start() {
   if (ov || away) return;
-  away = { el: document.activeElement };
+  away = { el: document.activeElement }; extras = [];
   btn.classList.add('on');
   try { shot = await shoot(); }
   catch (e) { console.warn('feedback picture failed', e); shot = null; }
@@ -291,7 +296,7 @@ async function start() {
   choose();
 }
 function close() {
-  if (ov) ov.remove(); ov = null; shot = null; removeEventListener('keydown', keys, true);
+  if (ov) ov.remove(); ov = null; shot = null; extras = []; removeEventListener('keydown', keys, true);
   const el = away && away.el;   // the focus back where it was, the page not told it ever left (not to the button)
   try { if (el && el !== document.body && el !== btn && el.isConnected && el.focus) el.focus({ preventScroll: true }); } catch { }
   away = null;
@@ -312,9 +317,10 @@ function choose() {
   const bar = mk('div', 'fb-bar');
   const tip = mk('span', 'fb-tip', 'Drag around what you mean');
   const whole = mk('button', 'fb-b fb-whole', 'Whole screen'), cancel = mk('button', 'fb-b', 'Cancel');
-  whole.type = cancel.type = 'button';
-  whole.onclick = () => form(null); cancel.onclick = close;
-  bar.append(tip, whole, cancel); ov.append(bar);
+  const earlier = mk('button', 'fb-b fb-link fb-earlier', 'Sent earlier');   // right-most (Hafiz 9 Dec)
+  whole.type = cancel.type = earlier.type = 'button';
+  whole.onclick = () => form(null); cancel.onclick = close; earlier.onclick = sentEarlier;
+  bar.append(tip, whole, cancel, earlier); ov.append(bar);
   let p0 = null;
   const pt = ev => ({ x: clamp(ev.clientX, 0, innerWidth), y: clamp(ev.clientY, 0, innerHeight) });
   const boxOf = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
@@ -328,6 +334,17 @@ function choose() {
   });
   stage.addEventListener('pointercancel', () => { p0 = null; bar.classList.remove('away'); });
   ov.focus();
+}
+// "Sent earlier" from the bar: the list on its own, Back returns to marking
+function sentEarlier() {
+  ov.replaceChildren(); ov.className = 'fb-ov fb-formwrap';
+  const card = mk('div', 'fb-card fb-earliercard'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Feedback sent earlier');
+  const head = mk('div', 'fb-head'); head.append(mk('b', '', 'Sent earlier'), mk('span', 'fb-where', 'from this computer, with the answers'));
+  const x = mk('button', 'fb-x', '×'); x.type = 'button'; x.title = 'Close (Esc)'; x.onclick = close; head.append(x);
+  const list = mk('div', 'fb-list');
+  const foot = mk('div', 'fb-foot'), back = mk('button', 'fb-b fb-back', '‹ Back to marking'); back.type = 'button';
+  back.onclick = () => (shot ? choose() : form(null)); foot.append(back);
+  card.append(head, list, foot); ov.append(card); loadList(list); back.focus();
 }
 function crop(b) {   // the box (CSS px) out of the screen picture, at most MAX_SIDE across
   const k = shot.width / innerWidth, s = b || { x: 0, y: 0, w: innerWidth, h: innerHeight };
@@ -420,7 +437,47 @@ function form(b) {
   const ta = mk('textarea', 'fb-note'); ta.rows = 4; ta.maxLength = 4000; ta.placeholder = PH[kind];
   const name = mk('input', 'fb-name'); name.type = 'text'; name.maxLength = 80; name.placeholder = 'Your name (optional)'; name.autocomplete = 'off';
   const msg = mk('div', 'fb-msg');
-  body.append(kinds, ta, name, msg);
+  // more pictures: from this device, or the screen as it is now (also the Feedback button, while this box is open)
+  const more = mk('div', 'fb-more'), thumbs = mk('div', 'fb-extras');
+  const file = mk('input'); file.type = 'file'; file.accept = 'image/*'; file.multiple = true; file.hidden = true; file.className = 'fb-file';
+  const attach = mk('button', 'fb-b fb-small fb-attach', 'Attach image'); attach.type = 'button'; attach.title = 'Add pictures from this device (at most ' + MAX_EXTRA + ')';
+  const snap = mk('button', 'fb-b fb-small fb-snap', 'Add screen picture'); snap.type = 'button'; snap.title = 'Add a picture of the screen as it is now, this box too (the Feedback button does the same)';
+  attach.onclick = () => file.click();
+  const say = (t, err) => { msg.className = 'fb-msg' + (err ? ' err' : ''); msg.textContent = t; };
+  file.onchange = async () => {
+    const fs = [...file.files]; file.value = '';
+    for (const f of fs) {
+      if (extras.length >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); break; }
+      try { extras.push({ src: await fileJpeg(f), from: 'file', name: f.name.slice(0, 120) }); say(''); }
+      catch { say(`${f.name} could not be read as a picture.`, true); }
+    }
+    paintExtras();
+  };
+  snap.onclick = () => addScreen();
+  function paintExtras() {
+    thumbs.replaceChildren(...extras.map((e, i) => {
+      const t = mk('div', 'fb-extra'), im = mk('img'); im.src = e.src; im.alt = e.name || 'Added picture'; im.title = e.name || (e.from === 'screen' ? 'Picture of the screen' : '');
+      const rm = mk('button', 'fb-extra-x', '×'); rm.type = 'button'; rm.title = 'Remove this picture'; rm.onclick = () => { extras.splice(i, 1); paintExtras(); };
+      t.append(im, rm); return t;
+    }));
+    thumbs.hidden = !extras.length;
+    attach.disabled = snap.disabled = extras.length >= MAX_EXTRA;
+  }
+  // Feedback pressed again with the box open: a picture of the whole screen with the box on it, added to this note
+  async function addScreen() {
+    if (extras.length >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); return; }
+    snap.disabled = true; if (twin) twin.classList.add('on');
+    ov.removeAttribute('data-feedback-ignore');   // this time the box is part of the picture
+    try {
+      const c = await shoot(), f = Math.min(1, MAX_SIDE / Math.max(c.width, c.height)), o = document.createElement('canvas');
+      o.width = Math.round(c.width * f); o.height = Math.round(c.height * f); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height);
+      extras.push({ src: o.toDataURL('image/jpeg', 0.85), from: 'screen', name: 'Screen with the note box' }); say('Added a picture of the screen.');
+    } catch (e) { say('The screen picture could not be taken: ' + (e.message || e), true); }
+    finally { if (ov) ov.setAttribute('data-feedback-ignore', ''); if (twin) twin.classList.remove('on'); paintExtras(); }
+  }
+  more.append(attach, snap, file);
+  body.append(kinds, ta, name, more, thumbs, msg);
+  paintExtras();
   card.append(body);
   const foot = mk('div', 'fb-foot');
   const earlier = mk('button', 'fb-b fb-link', 'Sent earlier'); earlier.type = 'button';
@@ -433,12 +490,22 @@ function form(b) {
   const list = mk('div', 'fb-list'); list.hidden = true; card.append(list);
   earlier.onclick = () => { list.hidden = !list.hidden; earlier.classList.toggle('on', !list.hidden); if (!list.hidden) loadList(list); };
   ov.append(card);
+  // the Feedback button stays usable above the box, where it was (unless the box covers that place, as on a phone)
+  let twin = null;
+  const br = btn.getBoundingClientRect(), cr = card.getBoundingClientRect();
+  if (br.width > 0 && br.height > 0 && (br.right < cr.left || br.left > cr.right || br.bottom < cr.top || br.top > cr.bottom)) {
+    twin = mk('button', 'fb-twin'); twin.type = 'button'; twin.title = 'Feedback: add a picture of the screen as it is now, this box too';
+    twin.innerHTML = `${ICON}<span>Feedback</span>`; twin.setAttribute('data-feedback-ignore', '');
+    Object.assign(twin.style, { left: br.left + 'px', top: br.top + 'px', minWidth: br.width + 'px', height: br.height + 'px' });
+    twin.onclick = () => addScreen(); ov.append(twin);
+  }
   setTimeout(() => ta.focus(), 30);
   send.onclick = async () => {
     const note = ta.value.trim();
     if (!note) { msg.className = 'fb-msg err'; msg.textContent = 'Write a few words first: what you see, and what you expected.'; ta.focus(); return; }
     send.disabled = true; send.textContent = 'Sending…'; msg.className = 'fb-msg'; msg.textContent = '';
-    const item = { note, kind, name: name.value.trim(), context: { ...ctxAt, region, highlights: ink ? ink.count() : 0 }, image: ink ? await ink.merged() : image };
+    const item = { note, kind, name: name.value.trim(), context: { ...ctxAt, region, highlights: ink ? ink.count() : 0, added: extras.map(e => ({ from: e.from, name: e.name })) }, image: ink ? await ink.merged() : image,
+      attachments: extras.map(e => e.src) };
     try {
       const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
       const j = await r.json().catch(() => ({}));
@@ -459,6 +526,17 @@ function done(id) {
   const foot = card.querySelector('.fb-foot'); foot.querySelector('.fb-send').remove(); const rt = foot.querySelector('.fb-b:not(.fb-link)'); if (rt) rt.remove();
   const ok = mk('button', 'fb-b fb-prim', 'Close'); ok.type = 'button'; ok.onclick = close; foot.append(ok); ok.focus();
 }
+// a picture from this device as a JPEG, at most MAX_SIDE across (PNG, WebP, GIF, JPEG: what the browser can open)
+async function fileJpeg(f) {
+  const url = URL.createObjectURL(f);
+  try {
+    const im = new Image(); im.src = url; await im.decode();
+    const k = Math.min(1, MAX_SIDE / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  } finally { URL.revokeObjectURL(url); }
+}
 const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
 async function loadList(list) {
   list.replaceChildren(mk('div', 'fb-dimtext', 'Loading…'));
@@ -476,6 +554,7 @@ async function loadList(list) {
       st.title = it.statusText || '';
       const top = mk('div', 'fb-itop'); top.append(st, mk('span', 'fb-dimtext', `${when(it.created)}${it.name ? ' · ' + it.name : ''}${it.page ? ' · ' + it.page : ''}`));
       tx.append(top, mk('div', 'fb-inote', it.note));
+      if (it.attachments) tx.append(mk('div', 'fb-dimtext', `+ ${it.attachments} more picture${it.attachments > 1 ? 's' : ''}`));
       if (it.answer && it.answer.reply) { const a = mk('div', 'fb-answer'); a.append(mk('b', '', 'Answer: '), document.createTextNode(it.answer.reply)); tx.append(a); }
       row.append(tx); list.append(row);
     }

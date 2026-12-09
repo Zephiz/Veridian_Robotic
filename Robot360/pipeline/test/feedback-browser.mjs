@@ -135,6 +135,39 @@ try {
   check('typing a note does not drive the viewer', f0 === f1 && (await page.inputValue('.fb-note')) === 'n. ,', `frame ${f0} -> ${f1}`);
   await page.keyboard.press('Escape');
 
+  // ---------------- "Sent earlier" at the right of the bar; more pictures with the note (Hafiz 9 Dec) ----------------
+  await page.click('#fbBtn'); await page.waitForSelector('.fb-choose');
+  const se = await page.evaluate(() => { const bar = document.querySelector('.fb-bar'), e = bar.querySelector('.fb-earlier'); if (!e) return null;
+    const r = e.getBoundingClientRect(); return { last: bar.lastElementChild === e, right: Math.max(...[...bar.querySelectorAll('button')].map(b => b.getBoundingClientRect().right)) === r.right }; });
+  check('bar: "Sent earlier" right-most', se && se.last && se.right);
+  await page.screenshot({ path: join(SHOTS, '13_bar_sent_earlier.png'), clip: { x: 500, y: 0, width: 600, height: 60 } });
+  await page.click('.fb-bar .fb-earlier'); await page.waitForSelector('.fb-earliercard .fb-item');
+  await page.screenshot({ path: join(SHOTS, '14_sent_earlier_from_bar.png') });
+  await page.click('.fb-back'); await page.waitForSelector('.fb-choose .fb-bar');
+  check('bar: "Sent earlier" list, Back to marking', true, '14_sent_earlier_from_bar.png');
+  await page.click('.fb-bar .fb-whole'); await page.waitForSelector('.fb-note');
+  await page.fill('.fb-note', 'Two more pictures: the screen with this box, and one from the device');
+  const tw = await page.evaluate(() => { const t = document.querySelector('.fb-twin'), b = document.getElementById('fbBtn'); if (!t) return null; const r = t.getBoundingClientRect(), q = b.getBoundingClientRect();
+    return { same: Math.abs(r.left - q.left) < 2 && Math.abs(r.top - q.top) < 2, top: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === t || t.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; });
+  check('Feedback usable with the note box open', tw && tw.same && tw.top, 'a twin of the button above the box, where the button is');
+  const realBox = await page.screenshot();
+  await page.click('.fb-twin'); await page.waitForFunction(() => document.querySelectorAll('.fb-extra').length === 1, null, { timeout: 15000 });
+  await page.setInputFiles('.fb-file', { name: 'reference.png', mimeType: 'image/png', buffer: readFileSync(join(SHOTS, '1_viewer_button.png')) });
+  await page.waitForFunction(() => document.querySelectorAll('.fb-extra').length === 2, null, { timeout: 15000 });
+  await page.screenshot({ path: join(SHOTS, '15_added_pictures.png') });
+  const box = await page.evaluate(() => { const r = document.querySelector('.fb-card .fb-head').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  const ia = await (async () => { const before = items().length; await page.click('.fb-send'); await page.waitForSelector('.fb-thanks', { timeout: 20000 }); const a = items(); return a.length > before ? JSON.parse(readFileSync(join(DIR, a.at(-1)), 'utf8')) : null; })();
+  check('sent with 2 added pictures', ia && ia.attachments.length === 2 && ia.attachments.every(f => existsSync(join(DIR, f))) && ia.context.added[0].from === 'screen' && ia.context.added[1].name === 'reference.png',
+    ia ? ia.attachments.map(f => `${f} ${(readFileSync(join(DIR, f)).length / 1024).toFixed(0)} KB`).join(', ') : 'nothing written');
+  // the screen picture shows the note box: its header compared with a real screenshot taken with the box open
+  const boxDiff = ia ? await page.evaluate(async ([src, b64, b]) => {
+    const A = new Image(); A.src = src; await A.decode(); const B = new Image(); B.src = 'data:image/png;base64,' + b64; await B.decode();
+    const px = im => { const k = im.naturalWidth / innerWidth, c = document.createElement('canvas'); c.width = 64; c.height = 16; const g = c.getContext('2d'); g.drawImage(im, b.x * k, b.y * k, b.w * k, b.h * k, 0, 0, 64, 16); return g.getImageData(0, 0, 64, 16).data; };
+    const p = px(A), q = px(B); let s = 0; for (let i = 0; i < p.length; i += 4) s += (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2])) / 3; return s / (64 * 16);
+  }, [`/api/feedback/${ia.attachments[0]}`, realBox.toString('base64'), box]) : 255;
+  check('screen picture has the note box on it', boxDiff < 25, `difference ${boxDiff.toFixed(1)} of 255 in the box's header`);
+  await page.click('.fb-card .fb-b.fb-prim');
+
   // ---------------- point cloud ----------------
   if (await page.evaluate(() => !!window.__cloud)) {
     await page.evaluate(async () => { await window.__cloud.show(true); }); await page.waitForTimeout(2500);

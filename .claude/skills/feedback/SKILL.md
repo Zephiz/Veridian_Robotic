@@ -6,7 +6,8 @@ argument-hint: "[list | <item id> | all]"
 Go through the Feedback items ($ARGUMENTS, default: every open one). They are in `Robot360_Data/feedback/` on Google
 Drive: `<id>.json` (the note, kind, optional typed name, and the context: page, run, video time, mode 360 / Cloud /
 BIM, view direction, a `#view=` link back to that view, browser, window size, the marked region, the code commit),
-`<id>.jpg` (the marked part of the screen), and `<id>.reply.json` once answered. Never change or delete the item or
+`<id>.jpg` (the marked part of the screen), `<id>.a1.jpg`... (pictures the person added: attached from their device,
+or the screen with the note box; listed in `attachments`, look at them too), and `<id>.reply.json` once answered. Never change or delete the item or
 its picture; never commit the pictures.
 
 1. **Read the open items.**

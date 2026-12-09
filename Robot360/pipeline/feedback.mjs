@@ -39,13 +39,14 @@ if (cmd === 'statuses') {
       console.log(`  where: ${whereOf(it)}`);
       console.log(`  note:  ${oneLine(it.note).slice(0, 300)}`);
       if (it.image) console.log(`  picture: ${join(DIR, it.image)}`);
+      for (const a of it.attachments || []) console.log(`  added:   ${join(DIR, a)}`);
       if (it.answer && it.status !== 'open') console.log(`  answer: ${oneLine(it.answer.reply).slice(0, 300)}${it.answer.by ? '  (' + it.answer.by + ')' : ''}`);
     }
     if (!items.length) console.log(status === 'open' ? 'Nothing open.' : 'None.');
   }
 } else if (cmd === 'show') {
   const it = getFeedback(DIR, rest[0]); if (!it) fail(`No feedback item "${rest[0] || ''}" in ${DIR}.`);
-  if (flag('--json')) { console.log(JSON.stringify({ ...it, picture: it.image ? join(DIR, it.image) : null }, null, 1)); process.exit(0); }
+  if (flag('--json')) { console.log(JSON.stringify({ ...it, picture: it.image ? join(DIR, it.image) : null, added: (it.attachments || []).map(a => join(DIR, a)) }, null, 1)); process.exit(0); }
   const c = it.context || {}, s = it.server || {};
   console.log(`${it.id}  [${it.status}]  ${KINDS[it.kind] || it.kind}`);
   console.log(`sent:     ${local(it.created)}${it.name ? ' by ' + it.name : ' (no name given)'}`);
@@ -59,6 +60,7 @@ if (cmd === 'statuses') {
   console.log(`region:   ${c.region ? (c.region.whole ? 'whole screen' : `${c.region.w}x${c.region.h} at ${c.region.x},${c.region.y}`) : '-'}`);
   console.log(`server:   ${s.app || ''} on ${s.host || '?'}${s.code ? `, code ${s.code.commit} (${s.code.date}) ${s.code.subject}` : ''}${s.client ? ', from ' + s.client : ''}`);
   console.log(`picture:  ${it.image ? join(DIR, it.image) : 'none'}`);
+  (it.attachments || []).forEach((a, i) => console.log(`added ${i + 1}:  ${join(DIR, a)}${c.added && c.added[i] ? `  (${c.added[i].from === 'screen' ? 'the screen with the note box' : 'attached: ' + (c.added[i].name || '')})` : ''}`));
   console.log(`item file: ${join(DIR, it.id + '.json')}`);
   if (it.answer) console.log(`answer:   [${it.status}] ${it.answer.reply}${it.answer.by ? ' (' + it.answer.by + ')' : ''}, ${local(it.answer.at)}`);
 } else if (cmd === 'answer' || cmd === 'resolve') {
