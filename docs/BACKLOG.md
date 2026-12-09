@@ -61,6 +61,10 @@ Measuring and as-built
   automatic deviation check.
 - Planned vs actual progress by area.
 
+Feedback button (Hafiz 9 Dec: later, when there are usage credits to spare)
+- "Sent earlier": click a picture to see it large (the marked part and any attached pictures), and open an item to
+  read its whole note and answer (long answers are cut in the list today).
+
 Sharing and access
 - JKR-facing outputs without our tools: a static viewer, an index page per site with runs by date (plan 4.8), then hosted.
 - Public read-only link and simple roles (plan 4.8).
