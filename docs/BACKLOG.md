@@ -97,9 +97,9 @@ Measuring and as-built
   measurement list and CSV, a whole real run checked on the PC, table / window edges.
 - Stabilization (Hafiz 9 Dec): tested on the 9 Dec office run, `docs/design/STEADY_VIEW.md`. ~~Steady view~~ done 9 Dec
   (Display menu, on by default). Not built, data says little to gain: pitch / roll removal (0.13 deg left after
-  FlowState), bob removal by lidar re-projection (0.1-0.2 deg up/down). Open: smooth the track's camera direction in
-  processing for stitches that hold the picture still (~0.7 deg per step; also moves 360 clicks), checked against the
-  edge alignment; camera tilt check on a new-mast run.
+  FlowState), bob removal by lidar re-projection (0.1-0.2 deg up/down). ~~Smooth the track's camera direction in
+  processing~~ done 9 Dec (STEADY_VIEW.md "Open"; walking-rhythm error vs the edges about halved). Open: camera tilt
+  check on a new-mast run.
 - ~~Measurements to CSV.~~ Done (CSV button in the measurements panel, PR 5).
 - Area, slope and height profile.
 - Drawing or BIM overlay and as-built deviation (plan 4.7). BIM overlay, element info, design measuring and 2-3 point

@@ -39,6 +39,13 @@ with three turns. Run 003 is the old mast and a Studio stitch: not used for numb
 
 ## Open
 
-- The track's camera direction wobbles ~0.7 deg per step against the picture. That also moves 360 clicks (about 6 cm at
-  5 m). Smoothing it in processing for stitches that hold the picture still would help measuring too; needs a check
-  against the edge alignment first.
+- ~~The track's camera direction wobbles ~0.7 deg per step against the picture.~~ Done 9 Dec in processing
+  (`lib/track.mjs` steadyCameraDirection, before the edge alignment): when the stitch holds the picture still in the
+  building (turnShare < 0.5, measured per run) the camera direction K = robot-forward + heading is smoothed over 1 s;
+  a stitch that turns the picture with the robot is left as it is. On the 9 Dec office run, against the building edges
+  frame by frame (3 stretches), the error at the walking rhythm went 0.67 / 0.31 / 1.11 -> 0.39 / 0.14 / 0.74 deg and
+  the fast (under 1 s) error 0.91 / 0.55 / 1.50 -> 0.51 / 0.25 / 1.27 deg. 360 clicks and notes use it, so they move
+  less with each step. On fast turns the track's direction is further off (the gyro heading and robot-forward don't
+  turn together): on 900 measured frames, where the smoothing moves it 4 deg or more (9 frames, turning ~25 deg/s) the
+  error against the edges went 5.1 -> 0.8 deg median, 2-4 deg (45 frames) 2.5 -> 0.9, 1-2 deg (118) 2.0 -> 1.1, under
+  1 deg (728) 0.50 -> 0.47. Takes effect when a run is processed again. Test: `test/camdir-synthetic.mjs` (8).
