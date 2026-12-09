@@ -112,6 +112,9 @@ row warns but doesn't stop Process.
     The search starts from the last good fit (`camera_mount.json`), so a moved mast is found by the next run; check
     "Camera height" in the QA report. The viewer's Display menu can still set the height by hand per run
     (`viewer\data\camera.json`); the site viewer uses it too.
+    The camera direction (robot-forward + heading) wobbles with each step; when this run's stitch holds the picture
+    still in the building it is smoothed over 1 s (`lib/track.mjs` steadyCameraDirection, measured per run; a stitch
+    that turns the picture with the robot is left as it is), so 360 clicks don't move with each step.
     Then the heading is lined up with the map twice, both measured on this run's own frames, never a fixed number:
     the heading check (every 0.5 s, lidar depth edges at 1024 px, +-8 deg; "Heading matches the map") and, once the
     edges for Snap to edges are found (`viewer\data\edges.json`), the edge alignment (`lib/edgealign.mjs`, 9 Dec):

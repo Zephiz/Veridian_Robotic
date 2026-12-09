@@ -109,3 +109,31 @@ export function tourData({ id, title, fps, rows, heading, fwd, keyframes, events
 }
 
 // helper for the QA: robot-forward longitude, unwrapped
+
+// Camera direction wobble (9 Dec office run, new mast, SDK stitch). The picture's longitude of a map direction is
+// K = robot-forward-in-the-picture + heading. The SDK stitch holds the picture still in the building, so K should only
+// drift slowly, but the per-frame K wobbled 0.3-0.9 deg with each step (robot-forward is measured from the robot body and
+// the heading from the gyro, and their steps don't cancel). Against the building edges, frame by frame, the error went
+// with that wobble (correlation 0.75-0.90); K smoothed over 1 s cut it at the walking rhythm from 0.67 / 0.31 / 1.11 to
+// 0.39 / 0.14 / 0.74 deg. A stitch that turns the picture with the robot (run 003, Studio) has K following the heading
+// instead, so it is left alone. turnShare: how much of the robot's turning shows up in K, from 2 s-smoothed changes.
+export function unwrapDeg(a) { const u = new Float64Array(a.length); if (!a.length) return u; u[0] = a[0]; for (let i = 1; i < a.length; i++) u[i] = u[i - 1] + wrap180(a[i] - a[i - 1]); return u; }
+export function gaussSmooth(u, sig) {
+  const N = u.length, r = Math.ceil(3 * sig), w = []; for (let k = -r; k <= r; k++) w.push(Math.exp(-0.5 * (k / sig) ** 2));
+  const out = new Float64Array(N);
+  for (let i = 0; i < N; i++) { let s = 0, t = 0; for (let k = Math.max(-r, -i); k <= Math.min(r, N - 1 - i); k++) { s += w[k + r] * u[i + k]; t += w[k + r]; } out[i] = s / t; }
+  return out;
+}
+export function turnShare(heading, K, fps) {
+  const h2 = gaussSmooth(unwrapDeg(heading), 2 * fps), k2 = gaussSmooth(unwrapDeg(K), 2 * fps); let sxy = 0, sxx = 0;
+  for (let i = 1; i < h2.length; i++) { const dh = h2[i] - h2[i - 1], dk = k2[i] - k2[i - 1]; sxy += dh * dk; sxx += dh * dh; }
+  return sxx > 1e-9 ? Math.max(0, Math.min(1, sxy / sxx)) : 0;
+}
+// returns { fwd (new robot-forward per frame), share, smoothed (true when K was smoothed), wobble (deg rms removed) }
+export function steadyCameraDirection(fwd, heading, fps, { sec = 1 } = {}) {
+  const K = fwd.map((v, i) => v + heading[i]), share = turnShare(heading, K, fps);
+  if (share >= 0.5) return { fwd: Array.from(fwd), share, smoothed: false, wobble: 0 };
+  const kU = unwrapDeg(K), kS = gaussSmooth(kU, sec * fps); let ss = 0;
+  const out = Array.from(kS, (v, i) => { ss += (kU[i] - v) ** 2; return fwd[i] + (v - kU[i]); });
+  return { fwd: out, share, smoothed: true, wobble: Math.sqrt(ss / Math.max(1, K.length)) };
+}
