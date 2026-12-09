@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Site</title>
 <link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="/feedback.css">
 </head>
 <body class="sv-page">
 <div class="sp-top">
@@ -12,6 +13,7 @@
   <span class="grow"></span>
   <span class="dim" id="built"></span>
   <button id="rebuild" title="Look for new or re-processed runs of this site">Look for new runs</button>
+  <span data-feedback-slot></span>
   <span class="sp-share"><button id="phoneBtn" title="QR code and link for phones, tablets and laptops on the same Wi-Fi">On a phone</button><div class="sp-phone" id="phoneBox" hidden></div></span>
 </div>
 <div class="sp-main">
@@ -236,6 +238,9 @@ document.querySelectorAll('#issueFilters button').forEach(b => b.onclick = () =>
 $('catFilter').onchange = renderIssues;
 $('rebuild').onclick = async () => { $('rebuild').disabled = true; try { await load(true); toast('Site rebuilt from the sessions'); } catch (e) { toast('Rebuild failed: ' + e.message); } $('rebuild').disabled = false; };
 load(false).catch(e => { document.body.append(mk('pre', '', 'Could not load the site: ' + e.message)); });
+// Feedback (feedback.js): which site and floor
+window.feedbackContext = () => ({ site: S && (S.name || S.id), floor, issueFilter: ifilter, where: `${S ? S.name || S.id : 'site'}${floor ? ' · ' + floor : ''} · site page` });
 </script>
+<script src="/feedback.js"></script>
 </body>
 </html>

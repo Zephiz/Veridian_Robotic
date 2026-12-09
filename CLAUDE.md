@@ -9,15 +9,20 @@ layout, stitching, processing stages, timing), `docs/HARDWARE.md` (robot, X5, ro
 records in `docs/design/`; `docs/archive/` is history only. Read only the parts your task needs.
 Area rules load by themselves from `.claude/rules/` (robot, pipeline, viewer, wizard) when you open that code.
 Skills in `.claude/skills/`: /check-viewer (screenshot evidence on the fixtures), /process-session (a real run, on
-the PC), /get-fixtures (copy the test fixtures into a cloud thread).
+the PC), /get-fixtures (copy the test fixtures into a cloud thread), /feedback (go through Feedback items).
+Start of a session: check the open Feedback items (`robot360 feedback`; in the cloud /feedback says how), tell Hafiz
+how many are waiting, and work from them where they fit the task. Each gets one answer: fixed, improved, explained,
+duplicate (feature exists), hard-to-find (exists, not where they looked), minimal (a basic version covers it for now)
+or too-big (planned separately).
 
 # Commands (Node 18+, ffmpeg on PATH)
-- One entry point: `node Robot360/pipeline/robot360.mjs <check|new|process|view|las|site|bim>` (`Robot360\robot360.cmd`)
+- One entry point: `node Robot360/pipeline/robot360.mjs <check|new|process|view|las|site|bim|feedback>` (`Robot360\robot360.cmd`)
 - Capture Wizard (capture, collect, stitch, process): `npm run wizard` (`Capture Wizard.cmd`)
 - Process a session: `node Robot360/pipeline/process-session.mjs [session folder] [--redo all|stitch,transcode,front,body,calib,cloud]`
 - View: `node Robot360/pipeline/viewer-template/serve.mjs [--session <name>] [--local-only]`; site: `robot360 view --site <site>`.
   Both are open to the local network by default (`viewer-template/lan.mjs`); `--local-only` keeps them to this PC
-- Tests: `npm run test:quick` (~10 s), `npm test` (~3 min, run 003 + route2 fixtures), `npm run test:hooks` (guardrails).
+- Tests: `npm run test:quick` (~10 s), `npm test` (~3 min, run 003 + route2 fixtures), `npm run test:hooks` (guardrails),
+  `npm run test:feedback` (no fixtures).
   Fixtures: `ROBOT360_FIXTURES`, else `<data folder>/fixtures/run003`; in the cloud copy them from the Drive folder
   `Robot360_Data/fixtures` first. Exit code 2 = no fixtures or no ffmpeg. Browser checks: `Robot360/pipeline/README.txt`.
 

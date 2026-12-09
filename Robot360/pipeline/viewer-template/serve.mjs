@@ -18,15 +18,18 @@
 //   /api/bim/measurements store the model's placement on the map and the design measurements beside the model
 // - open to this network by default (others on the same Wi-Fi use the printed link or QR code; lan.mjs);
 //   --local-only (or ROBOT360_LOCAL_ONLY=1) keeps it to this PC. /api/share: the links and the firewall's answer
+// - /api/feedback: the Feedback button (feedback.js) saves into <data folder>/feedback (feedback-store.mjs); the data
+//   folder is the one this session is in (<data>/sessions/<run>/viewer), else ROBOT360_DATA / the usual one
 // usage: node serve.mjs [--open] [--local-only] [--port N] [--notes-dir DIR] [--session NAME]   env: PORT, MASTER_8K (path to the 8K export), NOTES_DIR
 import http from 'node:http';
 import { createReadStream, statSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, extname, normalize, dirname, sep, isAbsolute } from 'node:path';
+import { join, extname, normalize, dirname, sep, isAbsolute, basename } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
 import { listenHost, printLan, shareInfo } from './lan.mjs';
+import { feedbackApi, feedbackDir, codeVersion } from './feedback-store.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -188,9 +191,23 @@ async function openSite(req, res) {
   return p ? go(p) : page(504, '<h3>The site viewer did not start.</h3><p>Open <b>Open Site.cmd</b> in the Veridian_Robotic folder instead.</p>');
 }
 
+// ---------- Feedback (Hafiz 9 Dec): <data folder>/feedback ----------
+// The data folder: the one this session sits in (<data>/sessions/<run>/viewer), else the pipeline's (template preview
+// of a session elsewhere, ROBOT360_DATA), else none (a viewer copied out on its own: nothing is saved, the page says so)
+const FEEDBACK = await (async () => {
+  const up = join(DATA, '..', '..', '..');
+  if (existsSync(join(up, 'sessions')) && existsSync(join(DATA, '..', 'session.json'))) return feedbackDir(up);
+  const paths = join(ROOT, '..', 'lib', 'paths.mjs');
+  if (existsSync(paths)) { const P = await import(pathToFileURL(paths).href); if (P.DATA_SOURCE !== 'none' && P.DATA_SOURCE !== 'choose') return feedbackDir(P.DATA_ROOT); }
+  return process.env.ROBOT360_FEEDBACK || null;
+})();
+const CODE = codeVersion(VIEW.pipeline && existsSync(VIEW.pipeline) ? VIEW.pipeline : ROOT);
+const feedbackServer = () => ({ app: '360 viewer', session: (() => { try { return basename(dirname(DATA)); } catch { return ''; } })(), viewer: DATA, code: CODE, template: ROOT });
+
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
 async function notesApi(req, res, url) {
   try {
+    if (await feedbackApi(req, res, url, { dir: FEEDBACK, server: feedbackServer })) return;
     if (url.pathname === '/api/notes' && req.method === 'GET') {
       if (!existsSync(NOTES)) return json(res, 200, { version: 1, items: [] });
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return createReadStream(NOTES).pipe(res);
@@ -291,6 +308,7 @@ server.on('listening', () => {
   if (PREVIEW === undefined) console.log('This is the viewer template and there is no processed session to preview yet - run "Process Session" first.');
   console.log(`${TITLE}: ${url}`);
   printLan({ port, host: HOST, what: 'this viewer' });
+  console.log(FEEDBACK ? `Feedback goes to ${FEEDBACK}` : 'Feedback: no data folder here, so the Feedback button cannot save');
   console.log(MASTER ? `Full-size paused frames from: ${MASTER}` : `Export ${NAME} not found - paused frames will use the 4K video`);
   console.log('Close this window to stop the viewer.');
   openUrl(url);

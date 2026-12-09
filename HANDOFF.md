@@ -22,6 +22,18 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   and measurements kept. Playwright is not in package.json: on a new PC `npm install --no-save playwright` and
   `npx playwright install chromium` first.
 
+- 2026-12-09 (cloud): Feedback button (Hafiz: report problems, ideas and questions from the screen, for us now and
+  JKR later). In the 360 viewer (play bar), site page, compare page, a site run's viewer and the wizard: the screen is
+  drawn into a picture (own DOM painter, WebGL redrawn in the same frame), drag a box (or whole screen), pick problem /
+  idea / question, note, optional typed name, Send. Saved to `Robot360_Data/feedback/<id>.json` + `.jpg` (run, video
+  time, mode, view, `#view=` link, browser, window, region, code commit, host) by `viewer-template/feedback-store.mjs`,
+  over the LAN too; answers are `<id>.reply.json` (fixed, improved, explained, duplicate, hard-to-find, minimal,
+  too-big) and show under "Sent earlier". `robot360 feedback list|show|answer|reopen`, /feedback skill, CLAUDE.md
+  line, and the SessionStart hook says how many are open. Evidence on the Holo360D synthetic session and a 2-run
+  synthetic site: `test/feedback-store.mjs` 22/22, `test/feedback-browser.mjs` 25/25 (picture vs real screenshot mean
+  difference 0.3/255; cloud not blank; phone, tablet, site, run, wizard), `compare-browser.mjs` 22/22,
+  `viewer-shot.mjs` 10/10, `test:lan` 17/17, `test:hooks` 60/60. `test:quick` not run: no fixtures in this thread.
+
 - 2026-12-09 (cloud): Viewers open to the local network by default (Hafiz: others on the same Wi-Fi should see them
   with nothing to switch on). The 360 viewer, the site viewer and every launcher (Open 360 Viewer.cmd, Open Site.cmd,
   robot360 view, the wizard's buttons) listen on the network; `--local-only` / ROBOT360_LOCAL_ONLY=1 keeps one to the

@@ -31,7 +31,8 @@ Nothing on the robot side needs internet. Drive uploads the session once the lap
   one level too high (`Sync_Workspace`) means the `Robot360_Data` inside it.
 - The data folder holds `sessions\` (`_template\` is copied for new sessions; names starting with `_` are skipped),
   `sites\`, `maps\` (the map library, below), `camera_mount.json` (last good camera fit, the start for the next one; the copy in git is only the first
-  seed), `fixtures\` (test data) and `tests\` (evidence from one-off tests).
+  seed), `fixtures\` (test data), `tests\` (evidence from one-off tests) and `feedback\` (what people sent with the
+  Feedback button and the answers: `robot360 feedback`, `viewer-template/feedback-store.mjs`).
 - **Insta360 SDK** (licensed, never in git, never in `Robot360_Data`): in the shared Drive folder
   `Sync_Workspace\Tools\Insta360_SDK`. See [Stitching](#stitching).
 

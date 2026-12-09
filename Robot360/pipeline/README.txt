@@ -5,7 +5,8 @@ How it fits together: docs\HOW_IT_WORKS.md. Robot and camera side: docs\HARDWARE
   wizard\               the Capture Wizard (server.mjs = local page + jobs: robot check, session, Start/Stop all
                          recording, Collect, Stitch, Process, Update & restart; index.html the page; fixes.js the
                          "Try this" list of known problems; x5.local.json the X5 Wi-Fi name and password)
-  robot360.mjs           one entry point: robot360 check | new | process | view | las | site | maps | bim  (..\robot360.cmd)
+  robot360.mjs           one entry point: robot360 check | new | process | view | las | site | maps | bim | feedback
+                         (..\robot360.cmd)
   robot-check.mjs        robot360 check: does the robot answer pose requests (1007/2, UDP and TCP)? read-only
   new-session.mjs        makes sessions\<date>_<name>\ from sessions\_template in the data folder
                          (--site <s> --floor <f> --route <r> puts the run in a site straight away)
@@ -17,6 +18,8 @@ How it fits together: docs\HOW_IT_WORKS.md. Robot and camera side: docs\HARDWARE
   pcd-to-las.mjs         robot360 las <pcd | map folder | session> [out.las]: every map point as LAS 1.2
   bim.mjs                robot360 bim import <model.ifc> --site <s> --floor <f> (or --session): the design model for
                          BIM compare (needs "npm install" once, for web-ifc); bim info: how it is placed
+  feedback.mjs           robot360 feedback [list|show <id>|answer <id> <status> "<reply>"|reopen <id>|statuses]: what
+                         people sent with the Feedback button (Robot360_Data\feedback), and the answers to it
   camera_mount.json      first starting value for the camera fit; after a run the data folder's copy is used
 
   lib\paths.mjs          where the data folder is (Drive: My Drive\Sync_Workspace\Robot360_Data, or ROBOT360_DATA),
@@ -57,6 +60,10 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              test\maps-synthetic.mjs: map library + alignment on SYNTHETIC maps (13 checks)
   test\lan-share.mjs         network sharing: QR codes, addresses, firewall verdicts, viewer + site viewer on the network
                              and --local-only (no fixtures; --site-data <folder from compare-synthetic> adds the site)
+  npm run test:feedback      test\feedback-store.mjs: the Feedback button's store, HTTP side and CLI (no fixtures, 1 s)
+  test\feedback-browser.mjs the Feedback button in a browser: picture of the screen (360, cloud), box, note, saved
+                             context, answers, phone / tablet, and with --site / --wizard the site viewer and the wizard.
+                             It sends feedback: serve a scratch data folder (ROBOT360_DATA=<scratch>), never Robot360_Data
   test\fake-robot.mjs        a stand-in robot for trying robot360 check without the robot (--host 127.0.0.1)
   test\viewer-run003.mjs     builds a scratch viewer from the fixtures (then: viewer-template\serve.mjs --session <scratch>)
   Browser checks (Playwright + Chromium; each file's first lines say how to start it):

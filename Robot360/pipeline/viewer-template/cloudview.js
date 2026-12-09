@@ -435,7 +435,7 @@ hooks.mapClick = ev => {
 };
 
 const C = window.__cloud = {
-  show, get on() { return on; }, load, pick, project: p => project(p), ray, redraw() { dirty = true; }, paint: () => paintState(),
+  show, get on() { return on; }, load, pick, project: p => project(p), ray, redraw() { dirty = true; }, drawNow: () => draw(), paint: () => paintState(),
   flyTo(p, dist) { setFollow(false); cam.tx = p[0]; cam.ty = p[1]; cam.tz = p[2]; if (dist) cam.dist = dist; dirty = true; },
   get cam() { return cam; }, overview, get points() { return P; }, setCeiling, setCut, get cut() { return cut; }, goRobot, canvas: cv, info: INFO, setFollow, get follow() { return follow; },
   get view() { return view; }, setView, standAt, walk, zoom, nextCut, get cutLabel() { return CUTS[cut]; }, cuts: CUTS, get eye() { return eye; }, las: aLas, hints: HINTS,

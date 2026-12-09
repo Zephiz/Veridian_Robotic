@@ -2,7 +2,7 @@ VIEWER TEMPLATE
 ===============
 
 These files become each session's viewer\ when "Process Session" runs (index.html, notes.js, notes.css,
-cloudview.js, measure.js, measure.css, tools.js, tools.css, veridian-logo.js, veridian-mark.svg, rooms.js, bim.js, bim.css, layout.js, layout.css, mobile.js, mobile.css, serve.mjs, lan.mjs, qr.js, Open 360 Viewer.cmd are copied
+cloudview.js, measure.js, measure.css, tools.js, tools.css, veridian-logo.js, veridian-mark.svg, rooms.js, bim.js, bim.css, layout.js, layout.css, mobile.js, mobile.css, serve.mjs, lan.mjs, qr.js, feedback.js, feedback.css, feedback-store.mjs, Open 360 Viewer.cmd are copied
 (the list: VIEWER_FILES in lib\paths.mjs);
 data\ and media\ are written for that run).
 
@@ -51,6 +51,12 @@ data\ and media\ are written for that run).
                  zoom buttons go), menus and lists open as sheets, the robot camera starts hidden, notch and home bar
                  kept clear. Turning the phone keeps the zoom. A portrait screen opens with 90 deg up and down.
                  Point cloud on touch: pinch zooms, two fingers move. Desktop and tablet layouts are unchanged.
+  feedback.js/css  the Feedback button (play bar, before ▾; also on the site viewer's pages and in the wizard): the
+                 screen is drawn into a picture at once (WebGL views redrawn in the same frame), the person drags a
+                 box, picks problem / idea / question, writes a note (name optional, typed), and it goes to
+                 /api/feedback with the run, moment, mode, view, a #view= link back and the device. Saved by
+                 feedback-store.mjs into <data folder>\feedback (one <id>.json + <id>.jpg each; answers in
+                 <id>.reply.json). "Sent earlier" shows the answers. Read and answer them: robot360 feedback.
   Help (? or H) lists every key; tools.js, bim.js and the site viewer's run-panel.js add their own rows to it.
 
 Phones, tablets and laptops on the same Wi-Fi as the PC running the viewer can open it (by default since 9 Dec):

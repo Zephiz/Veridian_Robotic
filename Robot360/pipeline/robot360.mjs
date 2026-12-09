@@ -8,6 +8,7 @@
 //   robot360 site build|list [site]  (re)build a site from the sessions whose session.json names it
 //   robot360 maps list|save|use|align|accept   map library: dated copies of each floor's maps, map-to-map alignment
 //   robot360 bim import <model.ifc> --site <s> --floor <f>   design model (IFC) for BIM compare in the viewer
+//   robot360 feedback [list|show|answer|reopen]   what people sent with the Feedback button, and the answers
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -21,6 +22,7 @@ const COMMANDS = {
   site: 'site.mjs',
   bim: 'bim.mjs',
   maps: 'maps.mjs',
+  feedback: 'feedback.mjs',
 };
 if (process.argv[2] === 'view' && process.argv.includes('--site')) COMMANDS.view = join('site-viewer', 'serve.mjs');
 const [cmd, ...rest] = process.argv.slice(2);
@@ -34,7 +36,8 @@ if (!cmd || !COMMANDS[cmd]) {
   view --site <site>   open a site: runs by start time, floors, compare, issues, reports
   site build [site]    rebuild a site from its sessions (site list: show sites)
   maps list|save|use|align|accept   map library (robot360 maps: what each does)
-  bim import <model.ifc> --site <s> --floor <f>   design model for BIM compare (bim info: how it is placed)`);
+  bim import <model.ifc> --site <s> --floor <f>   design model for BIM compare (bim info: how it is placed)
+  feedback             open Feedback items (show <id>, answer <id> <status> "<reply>", statuses, --all)`);
   process.exitCode = cmd ? 1 : 0;
 } else {
   const script = join(HERE, COMMANDS[cmd]);
