@@ -53,7 +53,7 @@ data\ and media\ are written for that run).
                  Point cloud on touch: pinch zooms, two fingers move. Desktop and tablet layouts are unchanged.
   feedback.js/css  the Feedback button (small, top left beside the rail; phone: last in the rail; also on the site viewer's pages and in the wizard): the
                  screen is drawn into a picture at once (WebGL views redrawn in the same frame), the person drags a
-                 box, picks problem / idea / question, writes a note (name optional, typed), and it goes to
+                 box, can highlight on it (see-through yellow pen, Undo, Clear), picks problem / idea / question, writes a note (name optional, typed), and it goes to
                  /api/feedback with the run, moment, mode, view, a #view= link back and the device. Saved by
                  feedback-store.mjs into <data folder>\feedback (one <id>.json + <id>.jpg each; answers in
                  <id>.reply.json). "Sent earlier" shows the answers. Read and answer them: robot360 feedback.

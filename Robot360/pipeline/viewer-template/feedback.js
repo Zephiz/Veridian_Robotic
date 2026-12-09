@@ -2,7 +2,8 @@
 // viewer) and the Capture Wizard. Load it last on the page, with feedback.css.
 //  1. Feedback takes a picture of the whole screen at once (the page stands still while you choose)
 //  2. drag a box around what you mean (or "Whole screen")
-//  3. say what it is (something wrong / idea / question), write a note, a name if you like (typed, never filled in)
+//  3. highlight on the picture if you like (see-through yellow pen; Undo, Clear), say what it is (something wrong /
+//     idea / question), write a note, a name if you like (typed, never filled in)
 //  4. Send: POST /api/feedback with the cropped picture (JPEG) and where you were: the page, run, video time, mode
 //     (360 / Cloud / BIM), view direction and a link back to it, browser, screen size (the server adds the code
 //     version and the computer). It lands in <data folder>/feedback/ (feedback-store.mjs).
@@ -303,6 +304,60 @@ function crop(b) {   // the box (CSS px) out of the screen picture, at most MAX_
   return c.toDataURL('image/jpeg', 0.85);
 }
 
+// ---------------------------------------------------------------- the highlighter (Hafiz 9 Dec)
+// Draw on the marked picture with a see-through yellow pen (finger or mouse); Undo takes back the last line, Clear all.
+// Lines are kept as points from 0 to 1 across the picture, so they land in the same place on the full-size JPEG sent.
+const INK = 'rgba(255,221,0,0.45)';
+function highlighter(src) {
+  const el = mk('div', 'fb-inkwrap'), box = mk('div', 'fb-prevbox'), im = mk('img', 'fb-prev'), cv = mk('canvas', 'fb-ink');
+  im.src = src; im.alt = 'The part of the screen you marked'; im.draggable = false;
+  box.append(im, cv);
+  const tools = mk('div', 'fb-inktools');
+  const hint = mk('span', 'fb-dimtext', 'Draw on the picture to highlight');
+  const undo = mk('button', 'fb-b fb-small', 'Undo'), clr = mk('button', 'fb-b fb-small', 'Clear');
+  undo.type = clr.type = 'button';
+  tools.append(mk('span', 'fb-pen'), hint, mk('span', 'fb-grow'), undo, clr);
+  el.append(box, tools);
+  const lines = []; let cur = null;
+  const width = (w, h) => Math.max(6, Math.min(w, h) * 0.035);   // a highlighter, not a pen
+  function stroke(c, w, h, L) {
+    if (!L.length) return;
+    c.lineCap = c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = width(w, h);
+    c.beginPath(); c.moveTo(L[0][0] * w, L[0][1] * h);
+    if (L.length === 1) c.lineTo(L[0][0] * w + 0.1, L[0][1] * h);   // a dot
+    for (const p of L.slice(1)) c.lineTo(p[0] * w, p[1] * h);
+    c.stroke();   // one stroke per line: it doesn't darken where it crosses itself
+  }
+  function paint() {
+    const r = im.getBoundingClientRect(), k = devicePixelRatio || 1;
+    if (!r.width) return;
+    cv.width = Math.round(r.width * k); cv.height = Math.round(r.height * k); cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px';
+    const c = cv.getContext('2d'); c.scale(k, k);
+    for (const L of lines) stroke(c, r.width, r.height, L);
+    undo.disabled = clr.disabled = !lines.length;
+  }
+  im.addEventListener('load', paint); new ResizeObserver(paint).observe(im);
+  const at = ev => { const r = im.getBoundingClientRect(); return [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)]; };
+  cv.addEventListener('pointerdown', ev => { ev.preventDefault(); cv.setPointerCapture(ev.pointerId); cur = [at(ev)]; lines.push(cur); paint(); });
+  cv.addEventListener('pointermove', ev => { if (!cur) return; const p = at(ev), q = cur[cur.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.003) { cur.push(p); paint(); } });
+  const end = () => { cur = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  undo.onclick = () => { lines.pop(); paint(); };
+  clr.onclick = () => { lines.length = 0; paint(); };
+  paint();
+  return {
+    el, count: () => lines.length,
+    async merged() {   // the picture with the lines drawn in, as the JPEG to send
+      if (!lines.length) return src;
+      if (!im.complete) await im.decode().catch(() => { });
+      const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+      for (const L of lines) stroke(g, c.width, c.height, L);
+      return c.toDataURL('image/jpeg', 0.85);
+    },
+  };
+}
+
 // ---------------------------------------------------------------- 3-4: the note, then send
 function form(b) {
   addEventListener('keydown', keys, true);
@@ -314,7 +369,8 @@ function form(b) {
   const x = mk('button', 'fb-x', '×'); x.type = 'button'; x.title = 'Cancel (Esc)'; x.onclick = close; head.append(x);
   card.append(head);
   const body = mk('div', 'fb-body');
-  if (image) { const im = mk('img', 'fb-prev'); im.src = image; im.alt = 'The part of the screen you marked'; body.append(im); }
+  const ink = image ? highlighter(image) : null;
+  if (ink) body.append(ink.el);
   else body.append(mk('div', 'fb-noshot', 'The screen picture could not be taken on this browser: the note and where you were are still sent.'));
   let kind = 'problem';
   const kinds = mk('div', 'fb-kinds');
@@ -345,7 +401,7 @@ function form(b) {
     const note = ta.value.trim();
     if (!note) { msg.className = 'fb-msg err'; msg.textContent = 'Write a few words first: what you see, and what you expected.'; ta.focus(); return; }
     send.disabled = true; send.textContent = 'Sending…'; msg.className = 'fb-msg'; msg.textContent = '';
-    const item = { note, kind, name: name.value.trim(), context: { ...ctxAt, region }, image };
+    const item = { note, kind, name: name.value.trim(), context: { ...ctxAt, region, highlights: ink ? ink.count() : 0 }, image: ink ? await ink.merged() : image };
     try {
       const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
       const j = await r.json().catch(() => ({}));
