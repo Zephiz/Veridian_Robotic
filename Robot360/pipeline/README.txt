@@ -73,6 +73,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
   test\feedback-browser.mjs the Feedback button in a browser: picture of the screen (360, cloud), box, note, saved
                              context, answers, phone / tablet, and with --site / --wizard the site viewer and the wizard.
                              It sends feedback: serve a scratch data folder (ROBOT360_DATA=<scratch>), never Robot360_Data
+  test\feedback-earlier-browser.mjs  "Sent earlier": a picture opens large (arrows through the added ones), an item opens
+                             with its whole note, pictures and answer, Esc steps back; phone (15). Sends one item: scratch data only
   test\feedback-keepopen-browser.mjs  pressing Feedback leaves open menus, popovers, panels, focused fields and measuring
                              as they were, on the picture and afterwards: viewer desktop / tablet / phone, site page,
                              compare page, a run's viewer, wizard (50 checks with --site and --wizard; sends nothing)
@@ -97,7 +99,10 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
     test\measure-synthetic.mjs  renders a SYNTHETIC room with known sizes (12 x 6 x 2.6 m, pillar, crate) and its cloud,
                              no fixtures needed; test\measure-browser.mjs checks the ruler on it against the true sizes:
                              360 / cloud, Level / Vertical / Shift, snap to ends, 360 <-> Cloud keeps the selected one,
-                             dragging in the cloud and the 360 view, Delete + Undo, Ctrl+Z, tablet (31)
+                             dragging in the cloud and the 360 view, Delete + Undo, Ctrl+Z, tablet (31);
+                             test\tapecheck-browser.mjs checks the tape check on it: the "mast moved" case (viewer told
+                             1.35 m, video at 1.20 m), typing tape lengths, the camera height fit finding 1.20 m, Use,
+                             the scale fit, the printed tape sheet and report, CSV, tablet (27)
     test\site-synthetic.mjs  makes a synthetic site from run 003 (labelled SYNTHETIC); test\site-browser.mjs checks it (25)
     test\compare-synthetic.mjs  renders a room as three SYNTHETIC runs (no fixtures needed); test\compare-browser.mjs
                              checks compare playback on it: both sides play, follow, turn, switch dates, tablet / phone, unlinked sides turn alone (26)

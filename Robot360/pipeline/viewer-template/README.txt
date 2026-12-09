@@ -2,7 +2,7 @@ VIEWER TEMPLATE
 ===============
 
 These files become each session's viewer\ when "Process Session" runs (index.html, notes.js, notes.css,
-cloudview.js, measure.js, measure.css, tools.js, tools.css, veridian-logo.js, veridian-mark.svg, rooms.js, bim.js, bim.css, layout.js, layout.css, mobile.js, mobile.css, serve.mjs, lan.mjs, qr.js, outside.mjs, outside-ui.js, feedback.js, feedback.css, feedback-store.mjs, Open 360 Viewer.cmd are copied
+cloudview.js, measure.js, measure.css, tapecheck.js, tools.js, tools.css, veridian-logo.js, veridian-mark.svg, rooms.js, bim.js, bim.css, layout.js, layout.css, mobile.js, mobile.css, serve.mjs, lan.mjs, qr.js, outside.mjs, outside-ui.js, feedback.js, feedback.css, feedback-store.mjs, Open 360 Viewer.cmd are copied
 (the list: VIEWER_FILES in lib\paths.mjs);
 data\ and media\ are written for that run).
 
@@ -16,6 +16,11 @@ data\ and media\ are written for that run).
                  to ends, Undo point, Done. Click a measurement anywhere to select it; drag an end onto another
                  surface (360 / cloud) or flat on the plan, the middle up / down (flat on the plan); Delete + Undo,
                  Ctrl+Z; "Reset ends"; a selected measurement stays in view when switching 360 / Cloud
+  tapecheck.js   Measurements > Tape check: type the length measured on site with a tape for each measurement (m, cm
+                 or mm); each row and the summary say how far off the viewer is. Scale: the best fit, and "Correct
+                 every length" (saved as calib in measurements.json). Camera height: casts the 360 clicks again from
+                 other heights and offers the one that fits the tape best ("Use" sets it and re-places them). Tape
+                 sheet prints each measurement with a picture and a blank for the tape; Report prints the comparison
   notes.js also  assigned to and due date (typed, never filled in), filters by category / severity / room, sort,
                  Print = report of the listed notes (browser Print / Save as PDF)
   tools.js       Share menu: link to this exact view (#view=time,direction,pitch,zoom,mode), S = picture of the
