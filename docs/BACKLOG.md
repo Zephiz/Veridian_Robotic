@@ -26,8 +26,8 @@ Towards the north star
 - Map library in the wizard: every map kept as a dated copy, load a saved map for route runs (plan: PR 19).
 - Robot-side auto-stop: a script on the robot stops the path and camera recording when the route ends or the robot
   is back at its start, because the laptop often isn't reconnected when the robot returns. The X5 is stopped on
-  reconnect. Backlog (Hafiz, 8 Dec): for now everything keeps starting and stopping together from the laptop, so it
-  all stays in sync. Installing it changes the robot setup and needs his yes.
+  reconnect and processing cuts the X5 copy where the robot stopped. On hold 8 Dec; Hafiz asked for it again 9 Dec:
+  plan in [design/ROBOT_AUTOSTOP_PLAN.md](design/ROBOT_AUTOSTOP_PLAN.md). Anything on the robot needs his yes.
 - Automatic hand-over and processing after each run.
 - Notification with the run report link when processing finishes.
 - Live remote view: robot cameras (RTSP, read-only) and live position on the plan, to check an issue remotely.
