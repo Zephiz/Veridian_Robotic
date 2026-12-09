@@ -42,6 +42,7 @@
 </div>
 <div class="toast" id="toast"></div>
 <script src="/qr.js"></script>
+<script src="/outside-ui.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -64,13 +65,15 @@ $('phoneBtn').onclick = async ev => {
   const net = await fetch('/api/share', { cache: 'no-store' }).then(r => r.json()).catch(() => null);
   box.replaceChildren(mk('div', 'dim', 'On a phone, tablet or laptop on the same Wi-Fi'));
   const here = !/^(127\.|localhost$|\[::1\]$)/.test(location.hostname);
-  if (!(net && net.lan && net.urls.length) && !here) { box.append(mk('div', 'warn', net && net.text ? net.text : 'The site viewer server did not answer.')); return; }
+  const outside = () => window.R360Outside && R360Outside.mount(box, net, { link: origin => origin + location.pathname + location.search });
+  if (!(net && net.lan && net.urls.length) && !here) { box.append(mk('div', 'warn', net && net.text ? net.text : 'The site viewer server did not answer.')); outside(); return; }
   const url = (here || !net.urls.length ? location.origin : new URL(net.urls[0]).origin) + location.pathname + location.search;
   const code = mk('div', 'qr'), inp = mk('input'); code.innerHTML = window.QR ? QR.svg(url, { level: 'M' }) : '';
   inp.type = 'text'; inp.readOnly = true; inp.value = url; inp.onfocus = () => inp.select();
   box.append(code, mk('div', 'dim', 'Scan with the camera, or type the address.'), inp);
   if (net && net.urls.length > 1) box.append(mk('div', 'dim', `Other addresses of this computer: ${net.urls.slice(1).map(u => u.replace(/^http:\/\/|\/$/g, '')).join(', ')}`));
   if (net && net.text) box.append(mk('div', 'warn', net.text));
+  outside();
 };
 document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.sp-share')) { $('phoneBox').hidden = true; $('phoneBtn').classList.remove('on'); } });
 

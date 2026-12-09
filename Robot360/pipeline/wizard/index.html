@@ -171,7 +171,7 @@ const STEPS = [
     expect: 'A green <b>Stitched and checked</b> with the file, 3840 x 1920, its length and size, and a sensible 360 picture below. Then Process.' },
   { id: 'process', where: 'gaming', title: 'Process and view', kind: 'process',
     what: '',
-    expect: 'A verdict: <b>ok</b> (green), <b>warn</b> (yellow: read the yellow rows) or <b>fail</b> (red: redo what it names). Then the walkthrough with floor plan, stops, cameras, point cloud and measuring. People on the same Wi-Fi: the link or QR code shown after <b>Open 360 viewer</b> / <b>Open site</b>. Elsewhere: <b>Viewer folder</b> (the other person double-clicks <code>Open 360 Viewer.cmd</code>).' },
+    expect: 'A verdict: <b>ok</b> (green), <b>warn</b> (yellow: read the yellow rows) or <b>fail</b> (red: redo what it names). Then the walkthrough with floor plan, stops, cameras, point cloud and measuring. People on the same Wi-Fi: the link or QR code shown after <b>Open 360 viewer</b> / <b>Open site</b>. On another network: <b>Share outside this network</b> under that link (view only or with edit; this PC stays on). Or <b>Viewer folder</b> (the other person double-clicks <code>Open 360 Viewer.cmd</code>).' },
 ];
 const val = v => typeof v === 'function' ? v() : v;
 const steps = () => STEPS.filter(s => !s.when || s.when());
@@ -726,7 +726,41 @@ function shareHtml() {
     ${url ? `<div>Phones, tablets and laptops open <b><a href="${x(url)}" target="_blank">${x(url)}</a></b>, or scan the code with a phone camera.</div>` : ''}
     ${SHARE.urls && SHARE.urls.length > 1 ? `<div class="note">Other addresses of this computer: ${SHARE.urls.slice(1).map(x).join(', ')}</div>` : ''}
     ${SHARE.text ? `<div class="note" style="color:#a15c00">${x(SHARE.text)}</div>` : ''}
-    <div class="note">On this computer: <a href="${x(SHARE.local)}" target="_blank">${x(SHARE.local)}</a></div></div></div>`;
+    <div class="note">On this computer: <a href="${x(SHARE.local)}" target="_blank">${x(SHARE.local)}</a></div></div></div>${outsideHtml(name, x)}`;
+}
+// Share outside this network (Hafiz 9 Dec): a Cloudflare quick tunnel run by the open viewer (viewer-template/outside.mjs).
+// View only, or Can edit (needs a password); the link, its QR code, a warning while it is on, and Stop.
+const OUT = { edit: false, pw: '', busy: false }; let OUT_T = 0;
+function outsideHtml(name, x) {
+  const o = SHARE.outside; if (!o) return '';
+  clearTimeout(OUT_T);
+  if (o.phase === 'download' || o.phase === 'starting') OUT_T = setTimeout(async () => { const r = await api('viewerLink', { session: SHARE.session, what: SHARE.what }).catch(() => null); if (r && r.found && SHARE) { SHARE = { ...SHARE, ...r }; render(); } }, 1500);
+  const head = `<div class="label" style="margin-top:0">Outside this network</div>`;
+  if (o.phase === 'on' && o.url) {
+    let qr = ''; try { qr = window.QR ? QR.svg(o.url, { level: 'M' }) : ''; } catch { }
+    return `<div class="shareBox">${qr ? `<div class="qr">${qr}</div>` : ''}<div>${head}
+      <div>People on any network open <b><a href="${x(o.url)}" target="_blank">${x(o.url)}</a></b> <button class="b" onclick="navigator.clipboard.writeText('${x(o.url)}').then(() => this.textContent = 'Copied')">Copy</button></div>
+      <div class="note">${o.edit ? 'They can add and change notes and measurements: saved in this session, like someone on the Wi-Fi.' : 'View only: notes or measurements they add stay in their own browser.'}${o.password ? ' They need the password you set.' : ''}</div>
+      <div class="note" style="color:#a15c00">⚠ Anyone with this link can ${o.edit ? 'view and edit' : 'view'} this ${name} while sharing is on${o.password ? ' (with the password)' : ''}. It is served from this PC: keep it on and awake (speed is this PC's upload). The link changes every time; closing the ${name} window also stops it.</div>
+      <div class="row"><button class="b stop" onclick="outsideDo('stop')">Stop sharing outside</button></div></div></div>`;
+  }
+  if (o.phase === 'download' || o.phase === 'starting')
+    return `<div class="shareBox"><div>${head}<div class="note">${o.phase === 'download' ? `Getting cloudflared (once, about 55 MB)${o.progress != null ? ` · ${o.progress}%` : '…'}` : 'Starting the link… (up to a minute)'}</div>
+      <div class="row"><button class="b stop" onclick="outsideDo('stop')">Cancel</button></div></div></div>`;
+  return `<div class="shareBox"><div>${head}
+    <div class="note">A link people on other networks can open (JKR, someone at home), through a free Cloudflare tunnel. It is served from this PC, so the PC must stay on and awake.</div>
+    <div class="row"><label><input type="radio" name="outMode" ${OUT.edit ? '' : 'checked'} onchange="OUT.edit = false; render()"> View only</label>
+      <label><input type="radio" name="outMode" ${OUT.edit ? 'checked' : ''} onchange="OUT.edit = true; render()"> Can edit notes</label></div>
+    <div class="row"><input type="text" id="outPw" autocomplete="off" placeholder="${OUT.edit ? 'Password (needed to edit)' : 'Password (optional)'}" value="${x(OUT.pw)}" oninput="OUT.pw = this.value">
+      <button class="b primary" onclick="outsideDo('start')" ${OUT.busy ? 'disabled' : ''}>Share outside this network</button></div>
+    ${o.phase === 'error' && o.error ? `<div class="note" style="color:#b3261e">${x(o.error)}</div>` : ''}</div></div>`;
+}
+async function outsideDo(action) {
+  if (!SHARE) return; OUT.busy = true; render();
+  const r = await api('outside', { session: SHARE.session, what: SHARE.what, action, password: OUT.pw, edit: OUT.edit }).catch(e => ({ ok: false, error: e.message }));
+  OUT.busy = false;
+  if (!r.ok) { alert(r.error); render(); return; }
+  SHARE = { ...SHARE, outside: r.outside }; render();
 }
 async function doExport(b) { if (!S.session) return alert('Pick the session first.'); await busy(b, 'Checking… (up to a minute)', async () => {
   const r = await api('checkExport', { session: S.session }); EXPORT_FRAME = r.frame || null;
