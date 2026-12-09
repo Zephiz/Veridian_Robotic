@@ -235,6 +235,43 @@ async function waitFrame() {
   while ((pv.seeking || pv.readyState < 2) && performance.now() - t0 < 5000) await sleep(40);
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 }
+// where to stand for a measurement's picture: the moment whose camera sees both ends 45-95 degrees apart (a corridor
+// width from a few metres along the corridor, not from its middle where the walls are left and right), nearest the
+// moment it was made; then the view between the two ends, wide enough to hold both
+function sheetView(m) {
+  const unit = (c, p) => { const v = [p[0] - c.x, p[1] - c.y, p[2] - c.z], L = Math.hypot(...v); return v.map(x => x / L); };
+  const spanAt = i => { const c = NT.camAt(i), u = unit(c, m.a), w = unit(c, m.b); return Math.acos(Math.max(-1, Math.min(1, u[0] * w[0] + u[1] * w[1] + u[2] * w[2]))) / Math.PI * 180; };
+  let best = m.frame, bs = Infinity;
+  for (let i = 0; i < V.N; i += 4) {
+    const c = NT.camAt(i), mid = [0, 1, 2].map(k => (m.a[k] + m.b[k]) / 2), d = Math.hypot(mid[0] - c.x, mid[1] - c.y);
+    if (d < 1 || d > 12) continue;
+    const sp = spanAt(i); if (sp < 30 || sp > 100) continue;
+    const s = Math.abs(sp - 70) / 10 + Math.abs(i - m.frame) / FPS / 20; if (s < bs) { bs = s; best = i; }
+  }
+  const c = NT.camAt(best), u = unit(c, m.a), w = unit(c, m.b), v = [u[0] + w[0], u[1] + w[1], u[2] + w[2]];
+  const sn = Math.sin(c.K), cs = Math.cos(c.K), d = [sn * v[0] - cs * v[1], v[2], cs * v[0] + sn * v[1]], L = Math.hypot(...d);
+  return { frame: best, lon: Math.atan2(d[0], d[2]) * 180 / Math.PI, pitch: Math.asin(d[1] / L) * 180 / Math.PI, fov: Math.max(60, Math.min(115, spanAt(best) * 1.4)) };
+}
+// the floor plan around a measurement: the measurement in blue, where the robot stood for the picture (dot and view)
+function planOf(m) {
+  const img = V.mapImg, MP = T.map; if (!img || !MP) return null;
+  const size = 360, out = mk('canvas'); out.width = out.height = size; const c = out.getContext('2d');
+  const mid = [(m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2], span = Math.max(7, MS.rawParts(m.a, m.b).h * 1.35);
+  const s = size / (span / MP.res), cx = V.gx(mid[0]), cy = V.gy(mid[1]);
+  const X = x => (V.gx(x) - cx) * s + size / 2, Y = y => (V.gy(y) - cy) * s + size / 2;
+  c.fillStyle = '#12151b'; c.fillRect(0, 0, size, size); c.imageSmoothingEnabled = false;
+  c.drawImage(img, size / 2 - cx * s, size / 2 - cy * s, MP.w * s, MP.h * s);
+  const i = st.frame, rx = X(V.fx(i)), ry = Y(V.fy(i)), vh = V.viewMapHeading(i) * Math.PI / 180, half = st.fov * Math.PI / 360;
+  const g = c.createRadialGradient(rx, ry, 0, rx, ry, size * 0.2); g.addColorStop(0, 'rgba(255,179,71,.6)'); g.addColorStop(1, 'rgba(255,179,71,0)');
+  c.beginPath(); c.moveTo(rx, ry); c.arc(rx, ry, size * 0.2, -vh - half, -vh + half); c.closePath(); c.fillStyle = g; c.fill();
+  c.beginPath(); c.arc(rx, ry, 6, 0, 7); c.fillStyle = '#ffb347'; c.fill(); c.strokeStyle = '#000'; c.lineWidth = 2; c.stroke();
+  const A = [X(m.a[0]), Y(m.a[1])], B = [X(m.b[0]), Y(m.b[1])];
+  if (Math.hypot(B[0] - A[0], B[1] - A[1]) < 4) { c.beginPath(); c.arc(A[0], A[1], 7, 0, 7); c.strokeStyle = '#4fb3ff'; c.lineWidth = 3; c.stroke(); }   // a height: one spot on the plan
+  else { c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.strokeStyle = '#4fb3ff'; c.lineWidth = 4; c.stroke(); for (const P of [A, B]) { c.beginPath(); c.arc(P[0], P[1], 5, 0, 7); c.fillStyle = '#4fb3ff'; c.fill(); } }
+  const sb = 2 / MP.res * s; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.moveTo(10, size - 14); c.lineTo(10, size - 10); c.lineTo(10 + sb, size - 10); c.lineTo(10 + sb, size - 14); c.stroke();
+  c.fillStyle = '#fff'; c.font = '12px Segoe UI, sans-serif'; c.fillText('2 m', 14 + sb, size - 8);
+  return out;
+}
 function pictureOf() { const v = TL.viewCanvas(), k = Math.min(1, 1400 / v.width); const c = mk('canvas'); c.width = Math.round(v.width * k); c.height = Math.round(v.height * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.86); }
 const stamp = () => new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 async function tapeSheet(opts = {}) {
@@ -243,21 +280,26 @@ async function tapeSheet(opts = {}) {
   if (C && C.on) { MS.toast('Switch back to the 360 view (P) to print the tape sheet: it takes a picture of each measurement there'); return; }
   const keep = { frame: st.frame, rel: st.rel, M: st.M, pitch: st.pitch, fov: st.fov, sel: MS.selected };
   bSheet.disabled = true; pv.pause();
+  const showBtn = [...document.querySelectorAll('#msPanel .ms-small')].find(x => /^Show:/.test(x.textContent)), wasAll = showBtn && /all/.test(showBtn.textContent);
+  if (wasAll) showBtn.click();
   const cards = [];
   try {
     for (const m of items) {
       bSheet.textContent = `Pictures ${cards.length + 1}/${items.length}…`;
-      MS.select(m.id); MS.jump(m); st.fov = 80; st.dirty = true; await waitFrame();
+      const sv = sheetView(m); MS.select(m.id); pv.pause(); V.seekFrame(sv.frame); V.setView(sv.lon, sv.pitch, sv.fov); await waitFrame(); MS.redraw();
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       const p = MS.parts(m.a, m.b), card = mk('div', 'ts-card'), img = mk('img', 'ts-pic'); img.src = pictureOf();
       const hd = mk('div', 'ts-h'); hd.append(mk('b', '', name(m)), mk('span', '', m.label ? '' : '  (no name yet)'));
       const facts = mk('div', 'ts-facts');
       facts.append(mk('div', '', `Viewer: ${p.d.toFixed(3)} m ±${Math.round(MS.errOf(m) * 100)} cm · across ${p.h.toFixed(2)} m · up/down ${p.v.toFixed(2)} m${m.lock ? ' · ' + m.lock : ''}`),
-        mk('div', '', `Ends ${(m.a[2] - (T.camera || {}).floorZ).toFixed(2)} m and ${(m.b[2] - (T.camera || {}).floorZ).toFixed(2)} m above the floor · ${MS.howMade(m)} · seen here at ${fmt(m.frame / FPS)}`));
+        mk('div', '', `Ends ${(m.a[2] - (T.camera || {}).floorZ).toFixed(2)} m and ${(m.b[2] - (T.camera || {}).floorZ).toFixed(2)} m above the floor · ${MS.howMade(m)} · picture at ${fmt(st.frame / FPS)}`));
       const blank = mk('div', 'ts-blank'); blank.append(mk('span', '', 'Tape: ____________ m'), mk('span', '', 'Measured by: ______________'), mk('span', '', 'Note: ____________________'));
-      card.append(hd, img, facts, blank); cards.push(card);
+      const row = mk('div', 'ts-row'); row.append(img);
+      const plan = planOf(m); if (plan) { const pl = mk('img', 'ts-plan'); pl.src = plan.toDataURL('image/png'); pl.title = 'The measurement on the floor plan (blue); where the robot stood for the picture (orange)'; row.append(pl); }
+      card.append(hd, row, facts, blank); cards.push(card);
     }
   } finally {
-    bSheet.disabled = false; bSheet.textContent = 'Tape sheet';
+    bSheet.disabled = false; bSheet.textContent = 'Tape sheet'; if (wasAll) showBtn.click();
     Object.assign(st, { rel: keep.rel, M: keep.M, pitch: keep.pitch, fov: keep.fov }); V.seekFrame(keep.frame); MS.select(keep.sel); st.dirty = true;
   }
   const h = mk('div', 'ps-head'); h.append(mk('div', 'ps-title', `Tape sheet · ${T.title || 'Robot360'}`), mk('div', 'ps-sub', `${items.length} measurement${items.length > 1 ? 's' : ''} · printed ${stamp()}`));

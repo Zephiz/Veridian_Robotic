@@ -103,7 +103,9 @@ body.phone .ms-toast { max-width: calc(100vw - 24px); }
 #printSheet .ts-how { margin: 0 0 6px; }
 #printSheet .ts-card { break-inside: avoid; border: 1px solid #bbb; border-radius: 4px; padding: 5px 7px; margin: 0 0 6mm; }
 #printSheet .ts-h { font-size: 12pt; margin-bottom: 3px; }
-#printSheet .ts-pic { display: block; width: 100%; max-height: 92mm; object-fit: contain; background: #000; border-radius: 2px; }
+#printSheet .ts-row { display: flex; gap: 2mm; align-items: flex-start; }
+#printSheet .ts-plan { width: 46mm; height: 46mm; border-radius: 2px; flex: none; }
+#printSheet .ts-pic { display: block; flex: 1; min-width: 0; width: 100%; max-height: 92mm; object-fit: contain; background: #000; border-radius: 2px; }
 #printSheet .ts-facts { font-size: 9pt; margin: 3px 0; }
 #printSheet .ts-blank { display: flex; gap: 10mm; font-size: 11pt; margin-top: 4mm; }
 #printSheet .ts-line { margin: 2px 0 4px; }

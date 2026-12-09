@@ -41,6 +41,10 @@ being answered (/feedback). Struck through once answered.
 - ~~fb-20261209-154410-df2a (9 Dec 15:43, 360 viewer, Share menu): "we should not join this after we generate the qr
   code": the options, the phone QR code and the outside QR code stacked into one long menu that had to be scrolled.~~
   Fixed 9 Dec: a picked option shows on its own with "‹ All share options"; Share outside is its own entry.
+- fb-20261209-182354-feb9 (9 Dec 18:21, site viewer run page, 360 view): "this should be collapse into a dropdown to
+  save space". Open.
+- fb-20261209-182552-b1af (9 Dec 18:24, site viewer run page, 360 view): the 360 and the cloud should have the same
+  menu (number of icons), so switching between them doesn't feel odd: fold the cloud's extra icons into the menu. Open.
 
 ## After the demo
 
