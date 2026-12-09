@@ -49,6 +49,18 @@ How the wizard drives it (`lib/x5ble.py`, `lib/x5ble.mjs`, `lib/x5wifi.mjs`, `li
 The X5 Wi-Fi turns itself off about 2 minutes after the last Bluetooth session. The options that were weighed are in
 [archive/X5_WIFI_OPTIONS.md](archive/X5_WIFI_OPTIONS.md).
 
+**Waking a switched-off X5 (tested 9 Dec 2026, not solved).** A switched-off X5 does not advertise, so nothing can
+connect to it. It wakes when its paired **Insta360 Mini Remote** (address `86:17:61:7B:CD:4E`) sends a wake broadcast
+on a power-button press. The camera was visible over Bluetooth 12 s after the press. The broadcast is an Apple
+iBeacon carrying the camera code. Manufacturer data, company `0x004C`:
+`0215 094f5242495409ff0f00 364b34504251 0000 0000 e4 01` (`364b34504251` = "6K4PBQ"). Bluetooth Wakeup is on in the
+camera's Settings > General. Insta360 says only an iPhone or the remote can wake X-series cameras, not Android.
+The laptop sent the same bytes (WinRT advertisement publisher, status Started) for 30-60 s, five times, once after
+pairing the laptop with the X5 in Windows. The X5 stayed off every time. Best guess: the camera only accepts the
+wake from the paired remote's address, which Windows cannot send from. The candidate fix is an ESP32 on the laptop's
+USB that sends the beacon from the remote's address (not built). When the X5 is on, it advertises "X5 6K4PBQ"
+(`F0:23:AE:13:76:1D`), manufacturer `0x1A2B` `00 NN 0S`, where NN counts down once a second after boot.
+
 ### X5 over Wi-Fi (OSC)
 
 Tested 7 Dec 2026 from the capture laptop. The X5 starts, stops and lists its files over its own Wi-Fi using the
