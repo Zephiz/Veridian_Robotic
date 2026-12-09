@@ -5,6 +5,7 @@
 // Folder: <data folder>/feedback/  (Google Drive Robot360_Data/feedback, so every PC and every session sees the same)
 //   <id>.json        the item as sent: note, kind, name (typed, optional), context, server facts. Never changed.
 //   <id>.jpg         the screenshot (JPEG, at most 1600 px across, about 100-300 KB)
+//   <id>.a1.jpg ...  pictures added to the note (attached from the device, or the screen with the note box): at most 4
 //   <id>.reply.json  the answer, when there is one: { status, reply, by, at }. A separate file, so answering never
 //                    rewrites the item (Drive copies of one file edited on two PCs conflict) and a cloud session can
 //                    answer by adding a file through the Drive connector.
@@ -68,12 +69,19 @@ function cleanContext(c, depth = 0) {
   return null;
 }
 
-// Save one item. body: { note, kind, name, context, image: 'data:image/jpeg;base64,...' (optional) }
+// Save one item. body: { note, kind, name, context, image: 'data:image/jpeg;base64,...' (optional),
+//   attachments: [ 'data:image/jpeg;base64,...', ... ] (optional, at most MAX_ATTACH) }
+export const MAX_ATTACH = 4;
+const jpeg = v => typeof v === 'string' && v.startsWith('data:image/jpeg;base64,') ? Buffer.from(v.slice(23), 'base64') : null;
+const isJpeg = b => b && b[0] === 0xff && b[1] === 0xd8;
 export function saveFeedback(dir, body, server = {}) {
   const note = str(body && body.note, 4000).trim();
-  const image = body && typeof body.image === 'string' && body.image.startsWith('data:image/jpeg;base64,') ? Buffer.from(body.image.slice(23), 'base64') : null;
-  if (!note && !image) throw Object.assign(new Error('write a note or add a picture'), { code: 400 });
-  if (image && !(image[0] === 0xff && image[1] === 0xd8)) throw Object.assign(new Error('the picture is not a JPEG'), { code: 400 });
+  const image = body ? jpeg(body.image) : null;
+  const extra = (body && Array.isArray(body.attachments) ? body.attachments : []).map(jpeg).filter(Boolean);
+  if (body && Array.isArray(body.attachments) && body.attachments.length > MAX_ATTACH) throw Object.assign(new Error(`at most ${MAX_ATTACH} added pictures`), { code: 400 });
+  if (!note && !image && !extra.length) throw Object.assign(new Error('write a note or add a picture'), { code: 400 });
+  if (image && !isJpeg(image)) throw Object.assign(new Error('the picture is not a JPEG'), { code: 400 });
+  if (extra.some(b => !isJpeg(b))) throw Object.assign(new Error('an added picture is not a JPEG'), { code: 400 });
   mkdirSync(dir, { recursive: true });
   let id = newId(); while (existsSync(join(dir, id + '.json'))) id = newId();
   const item = {
@@ -81,10 +89,12 @@ export function saveFeedback(dir, body, server = {}) {
     kind: KINDS[body.kind] ? body.kind : 'problem',
     note, name: str(body.name, 80).trim(),   // typed by the person, never filled in
     image: image ? id + '.jpg' : null,
+    attachments: extra.map((_, i) => `${id}.a${i + 1}.jpg`),
     context: cleanContext(body.context) || {},
     server: { ...server, host: os.hostname() },
   };
   if (image) writeAtomic(join(dir, id + '.jpg'), image);
+  extra.forEach((b, i) => writeAtomic(join(dir, `${id}.a${i + 1}.jpg`), b));
   writeAtomic(join(dir, id + '.json'), JSON.stringify(item, null, 1));
   return item;
 }
@@ -100,6 +110,7 @@ export function listFeedback(dir, { status = 'all' } = {}) {
     it.status = r && STATUSES[r.status] ? r.status : 'open';
     it.answer = r && STATUSES[r.status] ? r : null;
     if (it.image && !existsSync(join(dir, it.image))) it.image = null;
+    it.attachments = (Array.isArray(it.attachments) ? it.attachments : []).filter(a => /^fb-[0-9a-z-]+\.a\d\.jpg$/.test(a) && existsSync(join(dir, a)));
     out.push(it);
   }
   out.sort((a, b) => String(b.created).localeCompare(String(a.created)));
@@ -123,14 +134,14 @@ export function answerFeedback(dir, id, { status, reply = '', by = '' }) {
 }
 
 // What the browser's list shows (no server facts, no context beyond the place).
-const brief = it => ({ id: it.id, created: it.created, kind: it.kind, note: it.note, name: it.name, image: !!it.image, status: it.status,
+const brief = it => ({ id: it.id, created: it.created, kind: it.kind, note: it.note, name: it.name, image: !!it.image, attachments: it.attachments.length, status: it.status,
   statusText: STATUSES[it.status], answer: it.answer ? { reply: it.answer.reply, at: it.answer.at } : null,
   page: it.context && (it.context.page || ''), where: it.context && (it.context.where || '') });
 
 // The HTTP side, the same for the three servers. Returns true when it answered the request.
 //   POST /api/feedback            save one (JSON, at most 8 MB)
 //   GET  /api/feedback            the last 100, newest first, with their answers (the dialog's "Sent earlier" list)
-//   GET  /api/feedback/<id>.jpg   its screenshot
+//   GET  /api/feedback/<id>.jpg   its screenshot;  /api/feedback/<id>.a<n>.jpg  a picture added to it
 // dir: () => folder, or null when there is no data folder (the reply says so and nothing is written)
 export async function feedbackApi(req, res, url, { dir, server = {} }) {
   const p = url.pathname;
@@ -150,9 +161,9 @@ export async function feedbackApi(req, res, url, { dir, server = {} }) {
       const items = listFeedback(D).slice(0, 100).map(brief);
       return json(200, { folder: D, items, statuses: STATUSES }), true;
     }
-    const m = /^\/api\/feedback\/(fb-[0-9a-z-]+)\.jpg$/.exec(p);
+    const m = /^\/api\/feedback\/(fb-[0-9a-z-]+)(\.a[1-9])?\.jpg$/.exec(p);
     if (m && isId(m[1]) && req.method === 'GET') {
-      const f = join(D, m[1] + '.jpg'); if (!existsSync(f)) return json(404, { error: 'no picture' }), true;
+      const f = join(D, m[1] + (m[2] || '') + '.jpg'); if (!existsSync(f)) return json(404, { error: 'no picture' }), true;
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': statSync(f).size, 'Cache-Control': 'no-cache' });
       createReadStream(f).pipe(res); return true;
     }

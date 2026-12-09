@@ -55,6 +55,15 @@ try {
   check('http: empty item refused with 400', r4.status === 400);
   const r5 = await fetch(base + '/api/feedback/../../etc/passwd.jpg');
   check('http: no path tricks', r5.status === 404);
+  // pictures added to the note (Attach image / the screen with the note box)
+  const r7 = await fetch(base + '/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: 'with two more', image: JPG, attachments: [JPG, JPG], context: { added: [{ from: 'file', name: 'a.png' }, { from: 'screen' }] } }) });
+  const j7 = await r7.json(), it7 = r7.ok && getFeedback(D, j7.id);
+  check('added pictures: saved as <id>.a1.jpg, .a2.jpg', it7 && it7.attachments.length === 2 && existsSync(join(D, j7.id + '.a2.jpg')), it7 ? it7.attachments.join(', ') : '');
+  const r8 = await fetch(`${base}/api/feedback/${j7.id}.a1.jpg`), j8 = await (await fetch(base + '/api/feedback')).json();
+  check('added pictures: served, counted in the list', r8.ok && r8.headers.get('content-type') === 'image/jpeg' && j8.items.find(x => x.id === j7.id).attachments === 2);
+  check('added pictures: at most 4, JPEG only', throws(() => saveFeedback(D, { note: 'x', attachments: [JPG, JPG, JPG, JPG, JPG] }), /at most 4/) && throws(() => saveFeedback(D, { note: 'x', attachments: ['data:image/jpeg;base64,iVBORw0KGgo='] }), /not a JPEG/));
+  const show7 = execFileSync(process.execPath, [join(HERE, '..', 'feedback.mjs'), 'show', j7.id, '--dir', D], { encoding: 'utf8' });
+  check('cli: show lists the added pictures', show7.includes(join(D, j7.id + '.a2.jpg')) && /the screen with the note box/.test(show7));
   srv.close();
   const none = http.createServer(async (req, res) => { await feedbackApi(req, res, new URL(req.url, 'http://x'), { dir: () => null }); });
   await new Promise(r => none.listen(0, '127.0.0.1', r));

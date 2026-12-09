@@ -91,3 +91,18 @@ button.fb-quiet-inline.fb-btn-slot:hover { opacity: 1; background: rgba(255,255,
   .fb-ov .fb-b { padding: 0 10px; }
   .fb-ov .fb-bar .fb-b { height: 28px; }   /* finger-sized, still slim */
 }
+/* more pictures with the note (Hafiz 9 Dec): Attach image, Add screen picture, thumbnails with x */
+.fb-ov .fb-more { display: flex; gap: 6px; flex-wrap: wrap; }
+.fb-ov .fb-extras { display: flex; gap: 8px; flex-wrap: wrap; }
+.fb-ov .fb-extra { position: relative; line-height: 0; }
+.fb-ov .fb-extra img { width: 96px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(255,255,255,.18); background: #000; }
+.fb-ov .fb-extra-x { position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); background: #151922; color: #e8eaef; font-size: 15px; line-height: 1; padding: 0; cursor: pointer; }
+.fb-ov .fb-extra-x:hover { background: #2a3040; }
+/* the Feedback button, still usable above the note box (adds a picture of the screen with the box) */
+.fb-ov .fb-twin { position: absolute; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 9px 0 7px; border-radius: 13px; border: 1px solid rgba(255,255,255,.25);
+  background: rgba(16,18,24,.9); color: #e8eaef; font: 12px/1 "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+.fb-ov .fb-twin:hover { background: #222838; }
+.fb-ov .fb-twin.on { opacity: .6; }
+.fb-ov .fb-twin svg { width: 15px; height: 15px; }
+.fb-ov .fb-bar .fb-earlier { color: #8fcbff; }
+.fb-ov .fb-earliercard .fb-list { border-top: none; max-height: 60dvh; overflow-y: auto; }
