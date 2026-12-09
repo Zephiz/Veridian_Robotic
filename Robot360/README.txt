@@ -42,6 +42,9 @@ A ROUTE RUN (Capture Wizard, Route capture tab)
                        Then put the laptop on a Wi-Fi with internet so Drive uploads the session.
   4. Stitch            The Insta360 SDK stitches the 360 video at 4K into export\ (about as long as the run).
   5. Process and view  15-25 min, can run unattended. Any laptop with this code, ffmpeg and Drive can do it.
+                       A route run's viewer starts just before the robot sets off and ends just after it stops: the
+                       set-up and the walk back are left out (the X5 files and the export stay whole).
+                       To keep everything: robot360 process <session> --no-cut
                        Then open the viewer, or the site viewer for a run in a site.
                        C: nearly full? "Change temp folder" beside Free space puts Process's big temp files on another
                        drive of this laptop (e.g. D:\Robot360_temp). If Drive's cache row warns too, move Drive's cache:

@@ -59,9 +59,10 @@ const NAME = VIEW.masterName || 'hallway_run003_360_8k.mp4';
 const MASTER = [process.env.MASTER_8K, VIEW.master && (isAbsolute(VIEW.master) ? VIEW.master : join(DATA, VIEW.master)),
   join(DATA, 'media', NAME), join(DATA, '..', NAME), join(os.homedir(), 'Downloads', NAME)].find(p => p && existsSync(p));
 const MW = VIEW.width || 7680, MH = VIEW.height || 3840, FRAME_DUR = VIEW.fps ? 1 / VIEW.fps : 1001 / 30000;
+const F0 = VIEW.masterFrame0 || 0;   // a run cut to its route: frame 0 of the viewer video is export frame F0 (lib/cut.mjs)
 const TITLE = VIEW.title || 'Hallway 360 viewer';
 // paused-frame cache, one per export: the same frame number is a different picture in another run
-const CACHE = join(os.tmpdir(), 'robot360_stills', createHash('sha1').update(`${MASTER}|${MASTER ? statSync(MASTER).size : 0}`).digest('hex').slice(0, 12));
+const CACHE = join(os.tmpdir(), 'robot360_stills', createHash('sha1').update(`${MASTER}|${MASTER ? statSync(MASTER).size : 0}${F0 ? `|${F0}` : ''}`).digest('hex').slice(0, 12));
 mkdirSync(CACHE, { recursive: true });
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json',
@@ -91,7 +92,7 @@ function still(req, res, f) {
   if (existsSync(out)) return sendFile(req, res, out, 'image/jpeg');
   if (job) { job.proc.kill(); job = null; }
   const tmp = out + '.part.jpg';
-  const ss = Math.max(0, (f - 0.3) * FRAME_DUR).toFixed(4);
+  const ss = Math.max(0, (f + F0 - 0.3) * FRAME_DUR).toFixed(4);
   const proc = spawn('ffmpeg', ['-v', 'error', '-y', '-ss', ss, '-i', MASTER, '-frames:v', '1',
     '-vf', 'scale=in_color_matrix=bt709:out_color_matrix=bt601:in_range=full:out_range=full,format=yuvj420p', '-q:v', '3', tmp], { windowsHide: true });
   const me = { proc }; job = me;

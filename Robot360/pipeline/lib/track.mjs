@@ -87,7 +87,7 @@ export function findEvents(rows, heading, keyframes, fps, kind = 'Mapping') {
 }
 
 // window.TOUR for the viewer. rows are packed per frame: x cm, y cm, heading 0.1 deg, robot-forward longitude 0.1 deg.
-export function tourData({ id, title, fps, rows, heading, fwd, keyframes, events, map, camera, ctrlOffset, robotOffset, hasFront, rearOffset = null, sync, kind = 'Mapping', cloudInfo = null, thumbs = null }) {
+export function tourData({ id, title, fps, rows, heading, fwd, keyframes, events, map, camera, ctrlOffset, robotOffset, hasFront, rearOffset = null, sync, kind = 'Mapping', cloudInfo = null, thumbs = null, cut = null }) {
   const packed = []; for (let i = 0; i < rows.length; i++) packed.push(Math.round(rows[i][0] * 100), Math.round(rows[i][1] * 100), Math.round(heading[i] * 10), Math.round(fwd[i] * 10));
   return {
     id, title, kind, fps, frames: rows.length, duration: rows.length / fps,
@@ -99,6 +99,7 @@ export function tourData({ id, title, fps, rows, heading, fwd, keyframes, events
     camera: { cz: camera.cz, dfwd: camera.dfwd, dleft: camera.dleft, dyaw: 0, floorZ: camera.floorZ, ceilZ: camera.ceilZ },
     cloud: 'data/cloud.bin',
     cloudInfo,   // web cloud grid (m) and size, full point count, LAS export, the map it came from and when it was made
+    cut,         // route runs cut to the route: { c0, c1 export frames, from, to, full (s of the export), how }; null = whole export
     thumbs,      // floor-plan hover previews: { dir, fps, w, h, n }, data/thumbs/00000.jpg = second 0 (null: the server makes them on demand)
     notes: {
       rows: 'per frame: x_cm, y_cm, heading_decideg (CCW from map +x), fwd_decideg (robot forward as equirect longitude in the export, right = +)',

@@ -93,10 +93,11 @@ const jobs = new Map(); let running = 0; const queue = [];
 function extract(run, f, w) {   // -> Promise<file>; at most 2 ffmpeg at a time, the same request shared
   const r = runs.get(run), src = r.src.master || r.src.video;
   if (!src) return Promise.reject(new Error('no export or video for ' + run));
-  const key = `${createHash('sha1').update(`${src}|${statSync(src).size}`).digest('hex').slice(0, 10)}_${f}_${w || 'full'}`, out = join(CACHE, key + '.jpg');
+  const F0 = src === r.src.master ? (r.vj.masterFrame0 || 0) : 0;   // a run cut to its route: viewer frame f = export frame f + F0
+  const key = `${createHash('sha1').update(`${src}|${statSync(src).size}`).digest('hex').slice(0, 10)}_${f + F0}_${w || 'full'}`, out = join(CACHE, key + '.jpg');
   if (existsSync(out)) return Promise.resolve(out);
   if (jobs.has(key)) return jobs.get(key);
-  const fps = (r.vj.fps || r.T.fps), ss = Math.max(0, (f - 0.3) / fps).toFixed(4);
+  const fps = (r.vj.fps || r.T.fps), ss = Math.max(0, (f + F0 - 0.3) / fps).toFixed(4);
   const vf = (w ? `scale=${w}:-2,` : '') + 'scale=in_color_matrix=bt709:out_color_matrix=bt601:in_range=full:out_range=full,format=yuvj420p';
   const p = new Promise((resolve, reject) => {
     const go = () => {
