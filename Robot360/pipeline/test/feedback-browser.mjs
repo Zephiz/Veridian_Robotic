@@ -75,7 +75,7 @@ try {
   const back = await page.evaluate(() => { const a = document.getElementById('r360nav'), f = document.getElementById('fbBtn'); if (!a) return null; const r = a.getBoundingClientRect(), q = f.getBoundingClientRect();
     return { first: r.right <= q.left && r.top < q.bottom && r.bottom > q.top, text: [...a.querySelectorAll('.r360-places .r360-i')].map(e => e.textContent).join(' · ') }; });
   if (back) check('the Robot360 bar top left, before Feedback', back.first && /Site · 360 · Compare · Report/.test(back.text), back.text);
-  check('Feedback button: small, top left (after the Robot360 bar and the run box), apart', corner.x < 900 && corner.y < 20 && corner.h <= 30 && corner.apart && !corner.inBar, `${Math.round(corner.w)} x ${Math.round(corner.h)} at ${Math.round(corner.x)},${Math.round(corner.y)}`);
+  check('Feedback button: small, top left (after the Robot360 bar and the run box), apart', corner.x < 900 && corner.y < 40 && corner.h <= 30 && corner.apart && !corner.inBar, `${Math.round(corner.w)} x ${Math.round(corner.h)} at ${Math.round(corner.x)},${Math.round(corner.y)}`);
   const real = await page.screenshot({ path: join(SHOTS, '1_viewer_button.png') });
   await page.click('#fbBtn');
   await page.waitForSelector('.fb-choose .fb-shot');

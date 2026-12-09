@@ -23,7 +23,7 @@ const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const API = '/api/feedback';
 const MAX_SIDE = 1600;
-const MAX_EXTRA = 4;   // pictures attached to one note
+const MAX_EXTRA = 8;   // more pictures with one note: kept snips (+) and attached images (feedback-store MAX_ATTACH)
 const KINDS = [['problem', 'Something is wrong'], ['idea', 'Idea'], ['question', 'Question']];
 const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>';
 
@@ -243,6 +243,7 @@ function mount() {
       if (phone && btn.parentElement !== L.rail.lastElementChild) { btn.className = 'ly-btn'; btn.innerHTML = `${ICON}<span class="ly-lab">Feedback</span>`; L.rail.lastElementChild.append(btn); }
       const home = $('lyTopL') || document.body;   // layout.js's top-left row, after "‹ Site"
       if (!phone && btn.parentElement !== home) { btn.className = 'fb-quiet fb-tl'; btn.innerHTML = `${ICON}<span>Feedback</span>`; home.append(btn); }
+      paintBtn();   // the kept-snips count, after the button was redrawn
     };
     place(); new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     return;
@@ -283,6 +284,7 @@ async function start() {
   if (ov || away) return;
   away = { el: document.activeElement }; extras = [];
   btn.classList.add('on');
+  await loadKept();
   try { shot = await shoot(); }
   catch (e) { console.warn('feedback picture failed', e); shot = null; }
   btn.classList.remove('on');
@@ -312,6 +314,30 @@ function keys(ev) {
   if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { const s = ov.querySelector('.fb-send'); if (s && !s.disabled) { ev.preventDefault(); s.click(); } }
   ev.stopPropagation();   // the page's own keys (Space, N, D…) stay off while this is open
 }
+// The marking bar (Hafiz 9 Dec: icons like the Robot360 bar, after a snipping tool): what a drag does, then the
+// note, then the way out. Hover (or a long press) names each one; the hint under the bar says what to do now.
+//   ▭ Snip        drag a box around what you mean: the note opens with it (the default)
+//   ▭+ Add        keep each box you drag (or the whole screen) for one note, and stay here: snip more, or close and
+//                 press Feedback on another page (wizard, site, 360, compare) to add from there. Stays on while snips
+//                 are kept. The count shows on it and on the Feedback button.
+//   🖥 Whole      the whole screen (kept, with Add on)
+//   ✎ Note (n)    with snips kept: write the note now, every kept snip goes with it
+//   × Close       (Esc)         🕘 Sent earlier, right-most (Hafiz 9 Dec)
+const BI = {
+  snip: '<rect x="4" y="5" width="16" height="14" rx="1.5" stroke-dasharray="3.2 2.4"/>',
+  add: '<rect x="3" y="7" width="13" height="13" rx="1.5" stroke-dasharray="3 2.3"/><path d="M19.5 2.5v7M16 6h7"/>',
+  whole: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  note: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  earlier: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v5h5"/><path d="M12 7.5V12l3 2"/>',
+};
+const bsvg = k => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${BI[k]}</svg>`;
+function barBtn(cls, icon, tip, label) {
+  const b = mk('button', 'fb-ib ' + cls); b.type = 'button'; b.title = tip; b.setAttribute('aria-label', tip.split(':')[0]);
+  b.innerHTML = bsvg(icon) + (label ? `<span class="fb-iblab">${label}</span>` : '');
+  return b;
+}
+let addOn = false;   // + is on: boxes are kept, not opened in the note
 function choose() {
   ov.replaceChildren(); ov.className = 'fb-ov fb-choose';
   addEventListener('keydown', keys, true);
@@ -319,26 +345,92 @@ function choose() {
   const stage = mk('div', 'fb-stage'); ov.append(stage);
   const pic = mk('img', 'fb-shot'); pic.src = shot.toDataURL('image/jpeg', 0.9); pic.draggable = false; stage.append(pic);
   const dim = mk('div', 'fb-dim'), sel = mk('div', 'fb-sel'); sel.hidden = true; stage.append(dim, sel);
-  const bar = mk('div', 'fb-bar');
-  const tip = mk('span', 'fb-tip', 'Drag around what you mean');
-  const whole = mk('button', 'fb-b fb-whole', 'Whole screen'), cancel = mk('button', 'fb-b', 'Cancel');
-  const earlier = mk('button', 'fb-b fb-link fb-earlier', 'Sent earlier');   // right-most (Hafiz 9 Dec)
-  whole.type = cancel.type = earlier.type = 'button';
-  whole.onclick = () => form(null); cancel.onclick = close; earlier.onclick = sentEarlier;
-  bar.append(tip, whole, cancel, earlier); ov.append(bar);
+  const top = mk('div', 'fb-bartop'), bar = mk('div', 'fb-bar'); bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Feedback');
+  const snip = barBtn('fb-snip', 'snip', 'Snip: drag a box around what you mean, then write the note');
+  const add = barBtn('fb-add', 'add', `Add: keep each box you drag for one note (at most ${MAX_EXTRA}). Snip more here, or close and press Feedback on another page to add from there`);
+  const whole = barBtn('fb-whole', 'whole', 'Whole screen');
+  const note = barBtn('fb-notego', 'note', 'Write the note now, with every snip you kept', 'Note');
+  const cancel = barBtn('fb-cancel', 'close', 'Close (Esc): snips you kept stay kept');
+  const earlier = barBtn('fb-earlier', 'earlier', 'Sent earlier: what was sent from here, with the answers; edit or delete one');   // right-most (Hafiz 9 Dec)
+  const badge = mk('span', 'fb-badge'); add.append(badge);
+  const sep = () => mk('span', 'fb-sep');
+  bar.append(snip, add, whole, sep(), note, sep(), cancel, earlier);
+  const hint = mk('div', 'fb-hint');
+  const tray = mk('div', 'fb-tray');   // the kept snips, small, under the bar
+  top.append(bar, hint, tray); ov.append(top);
+  const paint = () => {
+    const n = kept.length;
+    snip.classList.toggle('cur', !addOn); add.classList.toggle('cur', addOn);
+    badge.textContent = n || ''; badge.hidden = !n;
+    note.hidden = !n; note.querySelector('.fb-iblab').textContent = `Note (${n})`;
+    hint.textContent = addOn ? (n ? `${n} kept · drag to keep another, or open another page and press Feedback · Note when done` : 'Drag a box to keep it · snip more here or on other pages · then Note')
+      : 'Drag around what you mean';
+    tray.replaceChildren(...kept.map(s => {
+      const t = mk('div', 'fb-kept'), im = mk('img'); im.src = `${API}/kept/${s.id}.jpg`; im.alt = 'Kept snip'; im.title = `Kept from ${s.page || 'a page'}${s.where && s.where !== s.page ? ' · ' + s.where : ''}`;
+      const x = mk('button', 'fb-extra-x', '×'); x.type = 'button'; x.title = 'Drop this snip';
+      x.onclick = async () => { await dropKept(s.id); paint(); };
+      t.append(im, x); return t;
+    }));
+    tray.hidden = !n;
+  };
+  snip.onclick = () => { addOn = false; paint(); };
+  add.onclick = () => { addOn = !addOn; paint(); };
+  whole.onclick = () => (addOn ? keep(null) : form(null));
+  note.onclick = () => form(null, { keptOnly: true });
+  cancel.onclick = close; earlier.onclick = sentEarlier;
+  async function keep(b) {
+    if (kept.length >= MAX_EXTRA) { hint.textContent = `${MAX_EXTRA} snips kept, the most for one note: press Note to write it`; hint.classList.add('err'); return; }
+    hint.classList.remove('err'); hint.textContent = 'Keeping…';
+    try { await keepSnip(crop(b), b); add.classList.add('flash'); setTimeout(() => add.classList.remove('flash'), 500); }
+    catch (e) { hint.textContent = 'Not kept: ' + e.message; hint.classList.add('err'); return; }
+    sel.hidden = true; dim.classList.remove('cut'); paint();
+  }
   let p0 = null;
   const pt = ev => ({ x: clamp(ev.clientX, 0, innerWidth), y: clamp(ev.clientY, 0, innerHeight) });
   const boxOf = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
   const show = b => { sel.hidden = false; Object.assign(sel.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); dim.classList.add('cut'); };
-  stage.addEventListener('pointerdown', ev => { ev.preventDefault(); p0 = pt(ev); try { stage.setPointerCapture(ev.pointerId); } catch { } bar.classList.add('away'); });
+  stage.addEventListener('pointerdown', ev => { ev.preventDefault(); p0 = pt(ev); try { stage.setPointerCapture(ev.pointerId); } catch { } top.classList.add('away'); });
   stage.addEventListener('pointermove', ev => { if (p0) show(boxOf(p0, pt(ev))); });
   stage.addEventListener('pointerup', ev => {
-    if (!p0) return; const b = boxOf(p0, pt(ev)); p0 = null; bar.classList.remove('away');
+    if (!p0) return; const b = boxOf(p0, pt(ev)); p0 = null; top.classList.remove('away');
     if (b.w < 12 || b.h < 12) { sel.hidden = true; dim.classList.remove('cut'); return; }
+    if (addOn) { keep(b); return; }
     setTimeout(() => form(b));   // after this pointer's click has gone to the stage
   });
-  stage.addEventListener('pointercancel', () => { p0 = null; bar.classList.remove('away'); });
+  stage.addEventListener('pointercancel', () => { p0 = null; top.classList.remove('away'); });
+  paint();
   ov.focus();
+}
+// ---------------------------------------------------------------- snips kept with + (feedback-store.mjs: on this PC)
+let kept = [];   // [{ id: 'k1', page, where, link, at }]
+async function loadKept() {
+  try { const r = await fetch(API + '/kept', { cache: 'no-store' }); const j = await r.json(); kept = r.ok && Array.isArray(j.kept) ? j.kept : []; }
+  catch { kept = []; }
+  if (kept.length) addOn = true;   // still collecting: + stays on until the note is sent
+  paintBtn(); return kept;
+}
+async function keepSnip(src, b) {
+  const c = ctxAt || context(null);
+  const info = { page: c.page, where: c.where, link: c.link || c.url, region: b ? `${Math.round(b.w)}x${Math.round(b.h)}` : 'whole screen' };
+  const r = await fetch(API + '/kept', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: src, info }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'HTTP ' + r.status);
+  kept = j.kept; paintBtn();
+}
+async function dropKept(id) {
+  try { const r = await fetch(API + '/kept' + (id ? '/' + id : ''), { method: 'DELETE' }); const j = await r.json(); if (r.ok) kept = j.kept || []; } catch { }
+  if (!kept.length) addOn = false;
+  paintBtn();
+}
+async function keptJpeg(s) {   // a kept snip as a data URL, to go with the note
+  const r = await fetch(`${API}/kept/${s.id}.jpg`, { cache: 'no-store' }); if (!r.ok) throw new Error('snip ' + s.id + ' is gone');
+  const b = await r.blob(); return await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
+}
+function paintBtn() {   // the count of kept snips on the Feedback button
+  if (!btn) return;
+  let b = btn.querySelector('.fb-btnbadge');
+  if (!kept.length) { if (b) b.remove(); return; }
+  if (!b) { b = mk('span', 'fb-btnbadge'); btn.append(b); }
+  b.textContent = kept.length; b.title = `${kept.length} snip${kept.length > 1 ? 's' : ''} kept for your next note`;
 }
 // "Sent earlier" from the bar: the list on its own, Back returns to marking
 function sentEarlier() {
@@ -418,10 +510,11 @@ function highlighter(src) {
 }
 
 // ---------------------------------------------------------------- 3-4: the note, then send
-function form(b) {
+// opt.keptOnly: from Note on the bar: no box marked here, the kept snips are the pictures
+function form(b, opt = {}) {
   addEventListener('keydown', keys, true);
-  const region = b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) } : { whole: true, w: innerWidth, h: innerHeight };
-  const image = shot ? crop(b) : null;
+  const region = opt.keptOnly ? { none: true, kept: kept.length } : b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) } : { whole: true, w: innerWidth, h: innerHeight };
+  const image = shot && !opt.keptOnly ? crop(b) : null;
   ov.replaceChildren(); ov.className = 'fb-ov fb-formwrap';
   const card = mk('div', 'fb-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Feedback');
   const head = mk('div', 'fb-head'); head.append(mk('b', '', 'Feedback'), mk('span', 'fb-where', ctxAt.where || ctxAt.page));
@@ -430,7 +523,7 @@ function form(b) {
   const body = mk('div', 'fb-body');
   const ink = image ? highlighter(image) : null;
   if (ink) body.append(ink.el);
-  else body.append(mk('div', 'fb-noshot', 'The screen picture could not be taken on this browser: the note and where you were are still sent.'));
+  else if (!opt.keptOnly) body.append(mk('div', 'fb-noshot', 'The screen picture could not be taken on this browser: the note and where you were are still sent.'));
   let kind = 'problem';
   const kinds = mk('div', 'fb-kinds');
   for (const [k, label] of KINDS) {
@@ -448,6 +541,12 @@ function form(b) {
   const attach = mk('button', 'fb-b fb-small fb-attach', 'Attach image'); attach.type = 'button'; attach.title = 'Add pictures from this device (at most ' + MAX_EXTRA + ')';
   attach.onclick = () => file.click();
   const say = (t, err) => { msg.className = 'fb-msg' + (err ? ' err' : ''); msg.textContent = t; };
+  // the snips kept with + (here or on other pages) go with this note, before any attached image
+  if (kept.length) {
+    const ks = kept.slice(0, MAX_EXTRA);
+    Promise.all(ks.map(k => keptJpeg(k).then(src => ({ src, from: 'snip', page: k.page, where: k.where, link: k.link, name: `snip from ${k.page || 'a page'}`, kid: k.id })).catch(() => null)))
+      .then(list => { extras = [...list.filter(Boolean), ...extras].slice(0, MAX_EXTRA); paintExtras(); });
+  }
   file.onchange = async () => {
     const fs = [...file.files]; file.value = '';
     for (const f of fs) {
@@ -459,9 +558,11 @@ function form(b) {
   };
   function paintExtras() {
     thumbs.replaceChildren(...extras.map((e, i) => {
-      const t = mk('div', 'fb-extra'), im = mk('img'); im.src = e.src; im.alt = e.name || 'Attached picture'; im.title = e.name || '';
-      const rm = mk('button', 'fb-extra-x', '×'); rm.type = 'button'; rm.title = 'Remove this picture'; rm.onclick = () => { extras.splice(i, 1); paintExtras(); };
-      t.append(im, rm); return t;
+      const t = mk('div', 'fb-extra' + (e.kid ? ' fb-extra-snip' : '')), im = mk('img'); im.src = e.src; im.alt = e.name || 'Attached picture';
+      im.title = e.kid ? `Snip kept on ${e.page || 'a page'}${e.where && e.where !== e.page ? ' · ' + e.where : ''}` : e.name || '';
+      const rm = mk('button', 'fb-extra-x', '×'); rm.type = 'button'; rm.title = e.kid ? 'Drop this snip' : 'Remove this picture';
+      rm.onclick = () => { extras.splice(i, 1); if (e.kid) dropKept(e.kid); paintExtras(); };
+      t.append(im, rm); if (e.kid) t.append(mk('span', 'fb-extra-from', e.page || 'snip')); return t;
     }));
     thumbs.hidden = !extras.length;
     attach.disabled = extras.length >= MAX_EXTRA;
@@ -485,13 +586,15 @@ function form(b) {
   send.onclick = async () => {
     const note = ta.value.trim();
     if (!note) { msg.className = 'fb-msg err'; msg.textContent = 'Write a few words first: what you see, and what you expected.'; ta.focus(); return; }
+    if (!image && !extras.length && opt.keptOnly) { msg.className = 'fb-msg err'; msg.textContent = 'The kept snips are still loading.'; return; }
     send.disabled = true; send.textContent = 'Sending…'; msg.className = 'fb-msg'; msg.textContent = '';
-    const item = { note, kind, name: name.value.trim(), context: { ...ctxAt, region, highlights: ink ? ink.count() : 0, added: extras.map(e => ({ from: e.from, name: e.name })) }, image: ink ? await ink.merged() : image,
+    const item = { note, kind, name: name.value.trim(), context: { ...ctxAt, region, highlights: ink ? ink.count() : 0, added: extras.map(e => ({ from: e.from, name: e.name, page: e.page, where: e.where, link: e.link })) }, image: ink ? await ink.merged() : image,
       attachments: extras.map(e => e.src) };
     try {
       const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      if (extras.some(e => e.kid)) await dropKept(null);   // sent: the kept snips are on the item now
       done(j.id);
     } catch (e) {
       send.disabled = false; send.textContent = 'Send';
@@ -530,8 +633,12 @@ async function loadList(list) {
     list._items = j.items; showList(list);
   } catch (e) { list.replaceChildren(mk('div', 'fb-msg err', 'Could not load the list: ' + e.message)); }
 }
-const picsOf = it => [...(it.image ? [{ src: `${API}/${it.id}.jpg`, what: 'the marked part of the screen' }] : []),
-  ...Array.from({ length: it.attachments || 0 }, (_, i) => ({ src: `${API}/${it.id}.a${i + 1}.jpg`, what: `added picture ${i + 1}` }))];
+// the item's pictures by name (an edited item's numbers can have gaps); an older server sends only counts
+const picWhat = (it, n, i) => { const f = (it.picInfo || {})[n] || {}; return f.from === 'snip' ? `snip from ${f.page || 'another page'}` : f.name ? `attached: ${f.name}` : `added picture ${i}`; };
+const picsOf = it => Array.isArray(it.pics)
+  ? it.pics.map((n, i) => ({ name: n, src: `${API}/${n}`, what: n === it.imageName ? 'the marked part of the screen' : picWhat(it, n, it.imageName ? i : i + 1) }))
+  : [...(it.image ? [{ name: it.id + '.jpg', src: `${API}/${it.id}.jpg`, what: 'the marked part of the screen' }] : []),
+    ...Array.from({ length: it.attachments || 0 }, (_, i) => ({ name: `${it.id}.a${i + 1}.jpg`, src: `${API}/${it.id}.a${i + 1}.jpg`, what: `added picture ${i + 1}` }))];
 const stPill = it => { const st = mk('span', 'fb-st st-' + it.status, it.status === 'open' ? 'waiting' : it.status.replace('-', ' ')); st.title = it.statusText || ''; return st; };
 function showList(list) {
   const items = list._items || []; list._open = null;
@@ -548,9 +655,10 @@ function showList(list) {
       im.onclick = e => { e.stopPropagation(); lightbox(pics, 0); }; row.append(im);
     }
     const tx = mk('div', 'fb-itx');
-    const top = mk('div', 'fb-itop'); top.append(stPill(it), mk('span', 'fb-dimtext', `${when(it.created)}${it.name ? ' · ' + it.name : ''}${it.page ? ' · ' + it.page : ''}`), mk('span', 'fb-grow'), mk('span', 'fb-openhint', 'Open ›'));
+    const top = mk('div', 'fb-itop'); top.append(stPill(it), mk('span', 'fb-dimtext', `${when(it.created)}${it.name ? ' · ' + it.name : ''}${it.page ? ' · ' + it.page : ''}${it.edited ? ' · edited' : ''}`), mk('span', 'fb-grow'), mk('span', 'fb-openhint', 'Open ›'));
     tx.append(top, mk('div', 'fb-inote fb-clamp', it.note));
     if (it.attachments) tx.append(mk('div', 'fb-dimtext', `+ ${it.attachments} more picture${it.attachments > 1 ? 's' : ''}`));
+    if (it.answer && it.answer.earlier) tx.append(mk('div', 'fb-dimtext', 'Edited after the answer: waiting for a new one'));
     if (it.answer && it.answer.reply) { const a = mk('div', 'fb-answer fb-clamp'); a.append(mk('b', '', 'Answer: '), document.createTextNode(it.answer.reply)); tx.append(a); }
     row.append(tx); list.append(row);
     row.onclick = () => showItem(list, it);
@@ -562,7 +670,7 @@ function showItem(list, it) {
   list._scroll = list.scrollTop; list._open = it.id;
   const back = mk('button', 'fb-b fb-link fb-allsent', '‹ All sent'); back.type = 'button'; back.onclick = () => showList(list);
   const d = mk('div', 'fb-detail');
-  const top = mk('div', 'fb-itop'); top.append(stPill(it), mk('span', 'fb-dimtext', `${it.statusText ? it.statusText + ' · ' : ''}sent ${when(it.created)}${it.name ? ' by ' + it.name : ''}`));
+  const top = mk('div', 'fb-itop'); top.append(stPill(it), mk('span', 'fb-dimtext', `${it.statusText ? it.statusText + ' · ' : ''}sent ${when(it.created)}${it.name ? ' by ' + it.name : ''}${it.edited ? ' · edited ' + when(it.edited) : ''}`));
   d.append(top);
   if (it.page || it.where) d.append(mk('div', 'fb-dimtext', [it.page, it.where].filter(Boolean).join(' · ')));
   d.append(mk('div', 'fb-dnote', it.note || '(no note)'));
@@ -573,10 +681,101 @@ function showItem(list, it) {
     d.append(g);
   }
   if (it.answer && it.answer.reply) {
-    const a = mk('div', 'fb-answer fb-danswer'); a.append(mk('b', '', `Answer${it.answer.at ? ' (' + when(it.answer.at) + ')' : ''}: `), document.createTextNode(it.answer.reply)); d.append(a);
+    const a = mk('div', 'fb-answer fb-danswer'); a.append(mk('b', '', `${it.answer.earlier ? 'Answer before your edit' : 'Answer'}${it.answer.at ? ' (' + when(it.answer.at) + ')' : ''}: `), document.createTextNode(it.answer.reply)); d.append(a);
+    if (it.answer.earlier) d.append(mk('div', 'fb-dimtext', 'You edited it after this answer, so it waits for a new one.'));
   } else d.append(mk('div', 'fb-dimtext', 'No answer yet.'));
+  // Edit or delete it (Hafiz 9 Dec)
+  const acts = mk('div', 'fb-acts'), edit = mk('button', 'fb-b fb-small fb-edit', 'Edit'), del = mk('button', 'fb-b fb-small fb-del', 'Delete');
+  edit.type = del.type = 'button'; edit.title = 'Change the note or its pictures'; del.title = 'Delete this item';
+  edit.onclick = () => editItem(list, it);
+  del.onclick = () => {
+    const ask = mk('div', 'fb-ask'), yes = mk('button', 'fb-b fb-small fb-delyes', 'Delete it'), no = mk('button', 'fb-b fb-small', 'Keep it');
+    yes.type = no.type = 'button';
+    ask.append(mk('span', '', 'Delete this item, its note and pictures?'), yes, no); acts.replaceWith(ask); no.focus();
+    no.onclick = () => ask.replaceWith(acts);
+    yes.onclick = async () => {
+      yes.disabled = true; yes.textContent = 'Deleting…';
+      try { const r = await fetch(`${API}/${it.id}`, { method: 'DELETE' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status);
+        list._items = (list._items || []).filter(x => x.id !== it.id); list._scroll = 0; showList(list);
+        list.prepend(mk('div', 'fb-msg fb-gone', 'Deleted.'));
+      } catch (e) { yes.disabled = false; yes.textContent = 'Delete it'; ask.append(mk('div', 'fb-msg err', 'Not deleted: ' + e.message)); }
+    };
+  };
+  acts.append(edit, del); d.append(acts);
   d.append(mk('div', 'fb-dimtext fb-did', it.id));
   list.replaceChildren(back, d); list.scrollTop = 0; back.focus();
+}
+// Edit a sent item: what kind, the note, the name, pictures off (×) and on (Attach image, kept snips). Save writes a
+// new version; the one before stays in feedback/history (feedback-store.mjs editFeedback).
+function editItem(list, it) {
+  const d = mk('div', 'fb-detail fb-editing');
+  const cancel = mk('button', 'fb-b fb-link fb-allsent', '‹ Back without saving'); cancel.type = 'button'; cancel.onclick = () => showItem(list, it);
+  let kind = it.kind || 'problem';
+  const kinds = mk('div', 'fb-kinds');
+  for (const [k, label] of KINDS) {
+    const kb = mk('button', 'fb-kind' + (k === kind ? ' on' : ''), label); kb.type = 'button';
+    kb.onclick = () => { kind = k; for (const e of kinds.children) e.classList.toggle('on', e === kb); };
+    kinds.append(kb);
+  }
+  const ta = mk('textarea', 'fb-note fb-editnote'); ta.rows = 5; ta.maxLength = 4000; ta.value = it.note || '';
+  const name = mk('input', 'fb-name'); name.type = 'text'; name.maxLength = 80; name.placeholder = 'Your name (optional)'; name.autocomplete = 'off'; name.value = it.name || '';
+  const pics = picsOf(it), off = new Set(), adds = [];   // adds: { src, from, name, page, where, link, kid }
+  const grid = mk('div', 'fb-extras fb-editpics'), msg = mk('div', 'fb-msg');
+  const say = (t, err) => { msg.className = 'fb-msg' + (err ? ' err' : ''); msg.textContent = t; };
+  const nExtra = () => pics.filter(p => p.name !== it.imageName && !off.has(p.name)).length + adds.length;
+  const file = mk('input'); file.type = 'file'; file.accept = 'image/*'; file.multiple = true; file.hidden = true;
+  const attach = mk('button', 'fb-b fb-small fb-attach', 'Attach image'); attach.type = 'button'; attach.onclick = () => file.click();
+  const addKept = mk('button', 'fb-b fb-small fb-addkept'); addKept.type = 'button';
+  function paint() {
+    grid.replaceChildren(...pics.map(p => {
+      const t = mk('div', 'fb-extra' + (off.has(p.name) ? ' fb-off' : '')), im = mk('img'); im.src = p.src; im.alt = p.what; im.title = p.what;
+      const x = mk('button', 'fb-extra-x', off.has(p.name) ? '↺' : '×'); x.type = 'button'; x.title = off.has(p.name) ? 'Keep this picture after all' : 'Take this picture off';
+      x.onclick = () => { if (off.has(p.name)) off.delete(p.name); else off.add(p.name); paint(); };
+      t.append(im, x); return t;
+    }), ...adds.map((a, i) => {
+      const t = mk('div', 'fb-extra fb-new'), im = mk('img'); im.src = a.src; im.alt = a.name; im.title = a.name + ' (new)';
+      const x = mk('button', 'fb-extra-x', '×'); x.type = 'button'; x.title = 'Remove this picture'; x.onclick = () => { adds.splice(i, 1); paint(); };
+      t.append(im, x, mk('span', 'fb-extra-from', 'new')); return t;
+    }));
+    const room = MAX_EXTRA - nExtra();
+    attach.disabled = room <= 0;
+    const fresh = kept.filter(k => !adds.some(a => a.kid === k.id));
+    addKept.hidden = !fresh.length; addKept.textContent = `Add ${fresh.length} kept snip${fresh.length > 1 ? 's' : ''}`; addKept.disabled = room <= 0;
+  }
+  file.onchange = async () => {
+    const fs = [...file.files]; file.value = '';
+    for (const f of fs) {
+      if (nExtra() >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); break; }
+      try { adds.push({ src: await fileJpeg(f), from: 'file', name: f.name.slice(0, 120) }); say(''); } catch { say(`${f.name} could not be read as a picture.`, true); }
+    }
+    paint();
+  };
+  addKept.onclick = async () => {
+    for (const k of kept.filter(k => !adds.some(a => a.kid === k.id))) {
+      if (nExtra() >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); break; }
+      try { adds.push({ src: await keptJpeg(k), from: 'snip', page: k.page, where: k.where, link: k.link, name: `snip from ${k.page || 'a page'}`, kid: k.id }); } catch { }
+    }
+    paint();
+  };
+  const more = mk('div', 'fb-more'); more.append(attach, addKept, file);
+  const foot = mk('div', 'fb-acts'), save = mk('button', 'fb-b fb-prim fb-save', 'Save'), no = mk('button', 'fb-b', 'Cancel');
+  save.type = no.type = 'button'; no.onclick = () => showItem(list, it);
+  save.onclick = async () => {
+    const note = ta.value.trim();
+    if (!note) { say('Keep a few words in the note (or delete the item).', true); ta.focus(); return; }
+    save.disabled = true; save.textContent = 'Saving…'; say('');
+    try {
+      const r = await fetch(`${API}/${it.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note, kind, name: name.value.trim(), remove: [...off], add: adds.map(a => a.src), addInfo: adds.map(a => ({ from: a.from, name: a.name, page: a.page, where: a.where, link: a.link })) }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      if (adds.some(a => a.kid)) for (const a of adds.filter(a => a.kid)) await dropKept(a.kid);   // they are on the item now
+      list._items = (list._items || []).map(x => x.id === it.id ? j.item : x);
+      showItem(list, j.item); list.querySelector('.fb-detail').prepend(mk('div', 'fb-msg fb-gone', 'Saved.'));
+    } catch (e) { save.disabled = false; save.textContent = 'Save'; say('Not saved: ' + e.message, true); }
+  };
+  foot.append(save, no);
+  d.append(mk('b', '', 'Edit what you sent'), kinds, ta, name, mk('div', 'fb-dimtext', 'Pictures: × takes one off, ↺ keeps it after all'), grid, more, msg, foot);
+  list.replaceChildren(cancel, d); list.scrollTop = 0; paint(); setTimeout(() => ta.focus(), 30);
 }
 // a picture large, over everything; pics: [{ src, what }]
 let lb = null;
@@ -597,6 +796,7 @@ function lightbox(pics, i) {
 }
 function closeLb() { if (lb) { lb.remove(); lb = null; } }
 
-window.R360Feedback = { start, shoot, context, close, lightbox, closeLb };
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+window.R360Feedback = { start, shoot, context, close, lightbox, closeLb, loadKept, get kept() { return kept; } };
+const boot = () => { mount(); loadKept(); };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

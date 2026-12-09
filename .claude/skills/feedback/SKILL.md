@@ -8,8 +8,11 @@ every `git push` (CLAUDE.md; the `push-feedback` hook prints them after a push w
 Hafiz how many are waiting. They are in `Robot360_Data/feedback/` on Google
 Drive: `<id>.json` (the note, kind, optional typed name, and the context: page, run, video time, mode 360 / Cloud /
 BIM, view direction, a `#view=` link back to that view, browser, window size, the marked region, the code commit),
-`<id>.jpg` (the marked part of the screen), `<id>.a1.jpg`... (pictures the person attached from their device; listed in
-`attachments`, look at them too), and `<id>.reply.json` once answered. Never change or delete the item or
+`<id>.jpg` (the marked part of the screen), `<id>.a1.jpg`... (snips kept with + on other pages, or pictures attached
+from their device; listed in `attachments`, `pictures` says which page each snip came from; look at them too), and
+`<id>.reply.json` once answered. People can edit or delete their own items from Sent earlier: an edited item has
+`edited`, the earlier versions are in `feedback/history/`, deleted ones in `feedback/deleted/`; an item edited after
+its answer counts as open again. Never change or delete the item or
 its picture; never commit the pictures.
 
 1. **Read the open items.**

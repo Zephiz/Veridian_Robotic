@@ -88,7 +88,7 @@ check('a second Esc closes the box', await p.evaluate(() => !document.querySelec
 
 // ---- from the note box's own "Sent earlier" too
 await p.click('#fbBtn'); await p.waitForSelector('.fb-choose .fb-shot', { timeout: 15000 });
-await p.click('.fb-bar button:text-is("Whole screen")').catch(async () => { await p.mouse.move(300, 200); await p.mouse.down(); await p.mouse.move(700, 500); await p.mouse.up(); });
+await p.click('.fb-bar .fb-whole').catch(async () => { await p.mouse.move(300, 200); await p.mouse.down(); await p.mouse.move(700, 500); await p.mouse.up(); });
 await p.waitForSelector('.fb-card textarea');
 await p.click('.fb-foot .fb-link:text-is("Sent earlier")'); await p.waitForSelector(`.fb-card .fb-list ${row}`);
 await p.click(`.fb-card .fb-list ${row} .fb-inote`); await p.waitForSelector('.fb-card .fb-list .fb-detail');

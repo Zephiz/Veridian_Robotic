@@ -5,6 +5,10 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 9 Dec 2026
+- Feedback bar is now icons (Snip, Add +, Whole screen, Note, Close, Sent earlier). With + you keep snips from several pages (wizard, site, 360, compare) and send them in one note.
+- Sent earlier: edit an item you sent (note and pictures) or delete it.
+- 360 view: the page bar is one "360 ▾" menu next to Back, so it covers less of the picture.
+- Point cloud: the rail has the same buttons as the 360 view; Robot / Free / Top are in one View menu, what is drawn in a Show menu, and the LAS download is in Share.
 - One bar on every page, top left: ‹ Back · Wizard · Site · 360 · Compare · Report. Back returns to where you were, at the same moment and looking the same way. On a phone the places fold into one menu.
 - The wizard shows what's new after Update & restart, and the whole list under "What's new" at the top.
 - Share menu in the 360 viewer: a picked option shows on its own (‹ All share options goes back), so QR codes no longer stack up; "Share outside this network" is its own entry.
