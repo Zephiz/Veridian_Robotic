@@ -1,7 +1,9 @@
 # Robot auto-stop, X5 stopped on reconnect, X5 trimmed in processing
 
-Status, 9 Dec 2026: **plan only.** Nothing is installed on the robot and no robot setting changes until Hafiz says
-yes (section 7). Revives the BACKLOG item "Robot-side auto-stop" (on hold since 8 Dec).
+Status, 9 Dec 2026: **plan, phase 0 built.** Hafiz answered the questions (section 6). The read-only
+navigation-state log is in the wizard and runs by itself on the next route run (colleague's laptop). Nothing is
+installed on the robot and no robot setting changes until Hafiz says yes (section 7). Revives the BACKLOG item
+"Robot-side auto-stop" (on hold since 8 Dec).
 
 Hafiz's ask (9 Dec): the robot's own recording stops by itself when the route is finished or something interrupts it.
 When the robot is back near the laptop, the wizard stops the X5. Processing then cuts the X5 video at the moment the
@@ -68,11 +70,11 @@ Checked once a second. Times are defaults, settable per run from the wizard:
 | :- | :- | :- |
 | Route finished (point count known) | Status 4 + 0x2300 on the route's last point, robot still for 10 s | `finished` |
 | Route finished (count not known) | Status 4 or 0 after navigation was seen, no new point for **90 s** (longer than a stop's wait), robot still | `finished (no new point for 90 s)` |
-| Cancelled | 0x2302, then no new point for 120 s | `cancelled` |
-| Interrupted | Any error code in the table (fall, battery, stuck, lost localisation...), then no navigation for **120 s** | `interrupted: <code> <meaning>` |
+| Cancelled | 0x2302, then no new point for 30 s | `cancelled` |
+| Interrupted | Any error code in the table (fall, battery, stuck, lost localisation...), then no navigation for **30 s** (Hafiz, Q4) | `interrupted: <code> <meaning>` |
 | Safety caps | Recording longer than 3 h, or robot storage under 1 GB | `cap: ...` |
 
-- A grace period before an interruption counts as the end, because the operator often clears an obstacle and
+- A 30 s grace before an interruption counts as the end (Hafiz, Q4), in case the operator clears an obstacle and
   carries on. If Status goes back to 3 (navigating) within the grace, the watcher carries on as if nothing happened.
 - The **cut point** for processing is not the stop moment but the **end decision's trigger** (last point reached,
   or the error) plus 5 s, so the waiting time is cut too.
@@ -87,9 +89,12 @@ Checked once a second. Times are defaults, settable per run from the wizard:
   needs the X5 and the laptop next to the robot anyway.
 - Step 2 shows "The robot stops its own recording when the route is done" and, while connected, what the watcher
   sees (point 3 of 7, navigating).
-- On reconnect (top bar "robot connected"), the wizard reads `autostop.json`. If the robot stopped itself it shows
-  why and when, and **stops the X5 over Bluetooth by itself** (or with one button, Q3). `runStop` already treats a
-  stopped bag as fine; the camera stop gets the same "already stopped" handling.
+- On reconnect (top bar "robot connected"), the wizard reads `autostop.json`. Hafiz (Q3): reconnecting alone must
+  not stop anything, because the laptop can't tell from a reconnect that the route is over. So:
+  - the robot **has** stopped itself (`autostop.json` says so, and the bag and cameras are not running): the wizard
+    shows why and when, and stops the X5 over Bluetooth by itself;
+  - otherwise nothing stops by itself; the operator presses Stop all as today.
+  `runStop` already treats a stopped bag as fine; the camera stop gets the same "already stopped" handling.
 - `session.json` `run` gains `robotStopped` (robot clock), `stopReason` and `cutAt` (robot clock); `stopped` stays
   the time the last recording (the X5) stopped, so Collect still finds the files by time.
 - The Collect check that warns when the X5 clip is much shorter than the path stays; a much longer X5 clip is now
@@ -121,6 +126,8 @@ Checked once a second. Times are defaults, settable per run from the wizard:
 - **Wrong "finished" call** (a stop longer than 90 s): the robot's recording stops early and the rest of the route
   is lost from the bag and robot cameras (the X5 still has it). The point-count rule avoids this; phase 0 measures
   the real stop times; the dry run (phase 2a) shows it before anything is really stopped.
+- **30 s grace is short:** if clearing an obstacle takes longer, the robot's recording ends there and the rest of
+  the route is only in the X5 video. Phase 0's log shows how long real interruptions last; the grace is one setting.
 - **Robot side:** a new process on the NOS during runs. It reads and signals only our own recorders. Its CPU and
   network load is one small UDP query a second.
 
@@ -128,7 +135,7 @@ Checked once a second. Times are defaults, settable per run from the wizard:
 
 | Phase | Where | What | Needs |
 | :- | :- | :- | :- |
-| 0. Look | Laptop, on the next normal route run | Log 1007/1 and 1007/2 twice a second from the laptop during the route (a `--watch` mode for `robot-check.mjs`, read-only); once, `python3 --version` and `ros2 topic list` on the NOS to look for a navigation-state topic. Answers section 2. | Hafiz's OK to log during a run (read-only, no motion beyond the route he runs anyway) |
+| 0. Look | Wizard, on the next normal route run (colleague's laptop) | **Built 9 Dec (Hafiz OK, Q1).** While a route run records, the wizard logs 1007/1 twice a second and the pose once a second to `robot\navstate.jsonl` (`lib/navlog.mjs`, read-only); the top bar shows "robot connected · point 3, navigating"; Stop all prints a summary (points, longest stop wait, errors, gaps). Once per Start it saves `python3`/`node` versions, `ROS_DISTRO` and `ros2 topic list -t` from the NOS to `robot\nos_info.txt`. The laptop only hears the robot while in Wi-Fi range, so gaps are logged. Answers section 2. | Done; needs one route run with the updated wizard (`git pull` on that laptop) |
 | 1. Cut in processing | Cloud | Section 3.4, tested on the route2 fixtures with the bag cut short at 70% (the viewer must end at that moment, QA shows the cut). Works for any run with a long X5 tail, with or without auto-stop. | Nothing |
 | 2a. Watcher, dry run | Laptop + robot | Watcher uploaded and started with Start all, but it only **logs** "would stop now (reason)". The wizard still stops everything. Two or three runs, compare its call with what happened. | **Hafiz's yes** (new process on the robot) |
 | 2b. Watcher stops | Laptop + robot | Same watcher allowed to stop; wizard stops the X5 on reconnect. | **Hafiz's yes** after 2a |
@@ -136,15 +143,17 @@ Checked once a second. Times are defaults, settable per run from the wizard:
 
 Phase 1 is useful on its own: any run where the X5 was stopped late is cut to the robot's run.
 
-## 6. Questions for Hafiz
+## 6. Hafiz's answers (9 Dec)
 
-1. Phase 0: OK to log the navigation state from the laptop during the next route run (read-only)?
-2. Start stays on the laptop (recommended)?
-3. On reconnect, stop the X5 automatically (recommended), or wait for a button press?
-4. Interruptions: wait 2 min for the operator to carry on before the robot stops itself (recommended), or stop at once?
+1. Phase 0 logging: yes, on his colleague's laptop, where the wizard runs. So it is a wizard feature, not a separate
+   session.
+2. Start stays on the laptop: yes.
+3. X5 stop: a button, because a reconnect doesn't mean the route is over. Automatic only when the wizard knows the
+   robot has already stopped itself.
+4. Interruption grace: 30 s.
 
 ## 7. Not done without a yes
 
-Uploading or running anything on the robot (phase 0's `ros2 topic list` is a read, but it is still run on the
-robot, so it waits for Q1), the watcher stopping recordings (2b), any robot config change. Never: the robot clock,
+Uploading or running the watcher on the robot (2a), the watcher stopping recordings (2b), any robot config change.
+Phase 0's `ros2 topic list` is a read over the same SSH the wizard already uses, covered by Q1. Never: the robot clock,
 navigation commands, original footage.

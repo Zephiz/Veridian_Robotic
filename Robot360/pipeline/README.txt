@@ -30,6 +30,7 @@ How it fits together: docs\HOW_IT_WORKS.md. Robot and camera side: docs\HARDWARE
   lib\bag.mjs            reads the robot's on-board recording (ros2 bag .db3: /ODOM, else /tf) as path samples
   lib\poselog.mjs        reads older sessions' laptop pose_log*.jsonl; turns path samples into keyframes for sync and track
   lib\robotproto.mjs     the robot's UDP/TCP protocol (16-byte header + JSON), as the development guide describes it
+  lib\navlog.mjs         read-only navigation-state log during a route run (1007/1 + pose) -> robot\navstate.jsonl
   lib\frontcam.mjs       records the robot's front and rear cameras on the NOS, copies and checks them (docs\HARDWARE.md)
   lib\stitch.mjs         finds the Insta360 MediaSDK and stitches the X5 clip (4K default, 8K on request)
   lib\x5ble.py, x5ble.mjs   the X5 over Bluetooth (Python + bleak): status, start, stop, camera Wi-Fi on
@@ -76,7 +77,10 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              check still running (Check X5), a busy button stays busy through re-renders, Start all
                              recording is not dropped, a stopped Process says why on its failed row (16 checks;
                              ROBOT360_DATA=<scratch with sessions/<name>/> node wizard/server.mjs --no-open --port 8399)
-  test\fake-robot.mjs        a stand-in robot for trying robot360 check without the robot (--host 127.0.0.1)
+  npm run test:navlog        test\navlog-fake.mjs: lib\navlog.mjs against the stand-in robot with a made-up navigation
+                             timeline (stop wait, obstacle error, out of range, end); no robot, no fixtures, about 12 s
+  test\fake-robot.mjs        a stand-in robot for trying robot360 check without the robot (--host 127.0.0.1);
+                             --nav / --silent play a made-up navigation-state timeline
   test\viewer-run003.mjs     builds a scratch viewer from the fixtures (then: viewer-template\serve.mjs --session <scratch>)
   Browser checks (Playwright + Chromium; each file's first lines say how to start it):
     test\viewer-browser.mjs  the viewer's tools, desktop and tablet (35 checks)

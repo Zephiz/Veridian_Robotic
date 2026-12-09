@@ -240,10 +240,10 @@ function header() {
   if (C && C.checked) {
     const ago = s => s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
     const [t, cls] = C.hop ? ['laptop on the X5 Wi-Fi for a moment', 'pill']
-      : C.robot ? ['robot connected', 'pill on']
+      : C.robot ? [`robot connected${C.nav ? ` · ${C.nav}` : ''}`, 'pill on']
       : [`robot out of range${C.lastSeen ? ` for ${ago((C.now - C.lastSeen) / 1000)}` : ''}${S.rec ? ' – still recording on the robot' : ''}`, S.rec ? 'pill warn' : 'pill bad'];
     cp.textContent = t; cp.className = cls;
-    cp.title = `Laptop Wi-Fi: ${C.ssid || 'not connected'}${C.rejoin ? `\n${C.rejoin}` : ''}\nChecked every 5 s. Out of range is normal while the robot walks its route: everything keeps recording on the robot and the X5.`;
+    cp.title = `Laptop Wi-Fi: ${C.ssid || 'not connected'}${C.rejoin ? `\n${C.rejoin}` : ''}\nChecked every 5 s. Out of range is normal while the robot walks its route: everything keeps recording on the robot and the X5.${C.nav ? `\nNavigation: ${C.nav} (read-only log, robot\\navstate.jsonl)` : ''}`;
   }
   const xp = document.getElementById('x5Pill'), X = ST.x5;
   xp.style.display = X && !ST.offline ? '' : 'none';

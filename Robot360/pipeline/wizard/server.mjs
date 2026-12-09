@@ -28,6 +28,7 @@ import net from 'node:net';
 import { withX5, wlanSsid, LOCK } from '../lib/x5wifi.mjs';
 import * as ble from '../lib/x5ble.mjs';
 import * as cams from '../lib/frontcam.mjs';
+import { startNavLog, navText, summarise as navSummary } from '../lib/navlog.mjs';
 import { feedbackApi, feedbackDir, codeVersion } from '../viewer-template/feedback-store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -444,6 +445,28 @@ esac`;
   return `echo ${Buffer.from(s).toString('base64')} | base64 -d | bash`;
 }
 
+// ---------- navigation-state log (docs/design/ROBOT_AUTOSTOP_PLAN.md phase 0, Hafiz OK 9 Dec) ----------
+// Read-only: while a route run records, the laptop asks the robot for its navigation task state (1007/1) twice a second
+// and its pose once a second, into <session>\robot\navstate.jsonl (lib/navlog.mjs). It tells us what a controller
+// route looks like in 1007/1, before a robot-side auto-stop is built. Gaps while the laptop is out of range are logged.
+// Once per Start, also a read-only look at the NOS (python3 there? which ROS 2 topics?) into robot\nos_info.txt.
+let NAVLOG = null;
+async function navLogStart(dir) {
+  await navLogStop();
+  try { NAVLOG = await startNavLog(join(dir, 'robot', 'navstate.jsonl')); return 'navigation state: logging (read-only) to robot\\navstate.jsonl'; }
+  catch (e) { NAVLOG = null; return `navigation state: not logged (${e.message})`; }
+}
+async function navLogStop() {
+  if (!NAVLOG) return null;
+  const f = NAVLOG.file; await NAVLOG.stop().catch(() => { }); NAVLOG = null;
+  const s = navSummary(f);
+  return s ? `navigation state log: ${s.changes} changes, ${s.sawNavigation ? `points ${s.points.join(', ')}` : 'no navigation seen'}${s.longestWaitS !== null ? `, longest stop wait ${s.longestWaitS} s` : ''}${s.errors.length ? `, ${s.errors.length} error(s): ${[...new Set(s.errors.map(e => e.name))].join(', ')}` : ''}${s.gaps ? `, ${s.gaps} gap(s) out of range` : ''}` : null;
+}
+function nosInfo(dir) {     // not awaited: Start doesn't wait for it
+  const sh = 'echo "python3: $(python3 --version 2>&1)"; echo "node: $(node --version 2>&1)"; source /opt/robot/scripts/setup_ros2.sh >/dev/null 2>&1; echo "ROS_DISTRO: $ROS_DISTRO"; echo "--- ros2 topic list -t"; timeout 30 ros2 topic list -t 2>&1';
+  ssh(sh, 60000).then(r => { try { mkdirSync(join(dir, 'robot'), { recursive: true }); writeFileSync(join(dir, 'robot', 'nos_info.txt'), `${new Date().toISOString()}\n${r.out}`); } catch { } }).catch(() => { });
+}
+
 // ---------- the run's time window (session.json "run") ----------
 // Written when the on-board recording starts and stops, so files can be matched to the run by their own times: the X5
 // names its files VID_YYYYMMDD_HHMMSS (X5 clock), the robot app YYYY-MM-DD-HH-MM-SS (controller clock). Device clocks
@@ -539,7 +562,7 @@ async function afterHop(maxMs = 150000) { const t = Date.now(); while (existsSyn
 
 // ---------- actions ----------
 const actions = {
-  async status() { return { ble: BLE_SETUP, dataRoot: DATA_ROOT, dataSource: DATA_SOURCE, dataCandidates: DATA_CANDIDATES, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now() }, x5: { ...X5S, now: Date.now() }, sites: siteNames(), library: library() }; },
+  async status() { return { ble: BLE_SETUP, dataRoot: DATA_ROOT, dataSource: DATA_SOURCE, dataCandidates: DATA_CANDIDATES, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now(), nav: NAVLOG ? navText(NAVLOG.state()) : null }, x5: { ...X5S, now: Date.now() }, sites: siteNames(), library: library() }; },
 
   // robot check: answers on its app port (position, battery, localisation), read-only
   async check() {
@@ -678,6 +701,7 @@ const actions = {
     const c = await cams.start({ cams: 'front,rear' }).catch(e => ({ ok: false, out: e.message }));
     res.cams = c.ok; out.push(`ROBOT CAMERAS: ${c.ok ? 'front + rear recording on the robot' : 'FAILED'}\n${(c.out || '').trim()}`);
     if (c.ok) setRun(dir, { cams: ['front', 'rear'] });
+    if (!mapping && (bag.ok || c.ok)) { out.push(await navLogStart(dir)); nosInfo(dir); }
     // remember this attempt's files on the robot, so "discard this attempt" touches exactly these and nothing else:
     // the bag folder (STARTED <dir>) and the camera parts <cam>_t<robot epoch>_pNN (from the status line)
     setRun(dir, { bagDir: (bag.out.match(/^STARTED (\S+)/m) || [])[1] || null, camsT: (c.out || '').match(/_t(\d{9,11})_p\d+\.mkv\.part/)?.[1] || null });
@@ -730,7 +754,7 @@ const actions = {
     const bag = await actions.bagStop({ session });
     const bagIdle = !bag.ok && /^NOT RUNNING/m.test(bag.out);   // never started, or already stopped: nothing to stop
     res.bag = bag.ok || bagIdle; out.push(`POSE RECORDING: ${bag.ok ? 'stopped' : bagIdle ? 'was not running' : 'FAILED'}\n${bag.out.trim()}`);
-    if (c.ok && res.bag) CONN.recording = null;
+    if (c.ok && res.bag) { CONN.recording = null; const n = await navLogStop(); if (n) out.push(n); }
     return { ok: Object.values(res).every(Boolean), parts: res, out: out.join('\n\n') };
   },
   // Interrupted run: stop everything, then set this attempt's robot files aside (keep) or delete them (del), the
@@ -793,7 +817,7 @@ const actions = {
     const x5line = x.ok ? `X5: ${x.out}` : `X5: not reached over Bluetooth (${x.error}): look for its red light, or Check X5`;
     if (!b.ok && !c.ok && /^ssh:/m.test(`${b.out}\n${c.out}`)) return { ok: false, reachable: false, running, out: `Robot not reachable (no answer from ${cams.NOS}): is the laptop on the robot Wi-Fi?\n\n${b.out}\n${c.out || ''}` };
     const sp = await robotSpace();
-    return { ok: b.ok && c.ok, reachable: true, running, space: sp, out: `robot storage: ${sp.text}\npose recording: ${running.bag ? 'RUNNING' : 'not running'}\nfront camera: ${running.front ? 'RUNNING' : 'not running'}\nrear camera: ${running.rear ? 'RUNNING' : 'not running'}\n${x5line}\n\n${b.out}\n${c.out || ''}` };
+    return { ok: b.ok && c.ok, reachable: true, running, space: sp, out: `robot storage: ${sp.text}\npose recording: ${running.bag ? 'RUNNING' : 'not running'}${NAVLOG ? `\nnavigation (read-only log): ${navText(NAVLOG.state())}` : ''}\nfront camera: ${running.front ? 'RUNNING' : 'not running'}\nrear camera: ${running.rear ? 'RUNNING' : 'not running'}\n${x5line}\n\n${b.out}\n${c.out || ''}` };
   },
 
   // ---- on-board pose recording (runbook section 9, approved by Hafiz 7 Dec): ros2 bag record on the NOS, detached so a
@@ -1177,5 +1201,5 @@ server.on('error', e => {
 });
 
 // Closing the window or Ctrl+C. The on-board recording runs on the robot and is not affected.
-const shutdown = async () => { process.exit(0); };
+const shutdown = async () => { await navLogStop().catch(() => { }); process.exit(0); };
 process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown); process.on('SIGBREAK', shutdown); process.on('SIGHUP', shutdown);
