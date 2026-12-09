@@ -36,10 +36,21 @@ export const writeJson = (f, o) => { mkdirSync(dirname(f), { recursive: true });
 // on another PC (Google Drive keeps the times) doesn't redo the slow steps.
 export function fileSig(f) { const s = statSync(f); return `${basename(f)}|${s.size}|${Math.round(s.mtimeMs)}`; }
 
+// Two step keys match when every part is the same, except file times (ms since 1970) may differ by up to 2 s:
+// Google Drive can shift a file's time by a few ms after sync (X5 file of 2026-12-09_office_l3_route, +8 ms), which
+// would otherwise redo a 20-minute stitch and everything after it. Names, sizes and settings must still be equal.
+export function sameStepKey(a, b) {
+  if (a === b) return true;
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const A = a.split('|'), B = b.split('|');
+  return A.length === B.length && A.every((p, i) => p === B[i] ||
+    (/^\d{12,14}$/.test(p) && /^\d{12,14}$/.test(B[i]) && Math.abs(Number(p) - Number(B[i])) <= 2000));
+}
+
 // Remembers which heavy steps are done, keyed by their inputs, so a re-run skips them.
 export class Steps {
   constructor(file) { this.file = file; this.s = existsSync(file) ? readJson(file) : {}; }
-  ok(name, key, outputs = []) { const e = this.s[name]; return !!e && e.key === key && outputs.every(o => existsSync(o) && statSync(o).size > 0); }
+  ok(name, key, outputs = []) { const e = this.s[name]; return !!e && sameStepKey(e.key, key) && outputs.every(o => existsSync(o) && statSync(o).size > 0); }
   mark(name, key, info = {}) { this.s[name] = { key, at: new Date().toISOString(), ...info }; writeJson(this.file, this.s); }
   info(name) { return this.s[name] || {}; }
 }
