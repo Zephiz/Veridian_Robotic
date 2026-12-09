@@ -53,7 +53,11 @@ Review and issues
 
 Measuring and as-built
 - Accuracy check: tape or laser-meter distances against the cloud (Hafiz believes about 1.5 cm; the lidar is rated
-  about ±1 cm per point; map-level accuracy not measured yet).
+  about ±1 cm per point). Tool done 9 Dec: Measurements > Tape check (type tape lengths, error per measurement and
+  overall, scale and camera-height fit, printed tape sheet and report). Still open: the office measurements themselves
+  (6-10 items on the office L3 run, taped on site), and a site-wide calibration if the runs agree.
+- Edge detection (Hafiz 9 Dec): snap ruler clicks to edges in the 360 picture and the cloud (door frames, corners,
+  table edges), so a click near an edge takes the edge.
 - ~~Measurements to CSV.~~ Done (CSV button in the measurements panel, PR 5).
 - Area, slope and height profile.
 - Drawing or BIM overlay and as-built deviation (plan 4.7). BIM overlay, element info, design measuring and 2-3 point
@@ -61,9 +65,14 @@ Measuring and as-built
   automatic deviation check.
 - Planned vs actual progress by area.
 
-Feedback button (Hafiz 9 Dec: later, when there are usage credits to spare)
-- "Sent earlier": click a picture to see it large (the marked part and any attached pictures), and open an item to
-  read its whole note and answer (long answers are cut in the list today).
+Feedback button
+- ~~"Sent earlier": click a picture to see it large, open an item to read its whole note and answer.~~ Done 9 Dec.
+
+Getting around (Hafiz 9 Dec)
+- One way to move between the Capture Wizard, the site page, run reports, the 360 viewer and compare: the same top
+  links on every page, so each is one click from the others.
+- A changelog people can read: what changed in each update, shown in the wizard after "Update & restart" and
+  reachable from the viewer's Help.
 
 Sharing and access
 - JKR-facing outputs without our tools: a static viewer, an index page per site with runs by date (plan 4.8), then hosted.

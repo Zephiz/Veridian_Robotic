@@ -8,7 +8,7 @@
 //     (360 / Cloud / BIM), view direction and a link back to it, browser, screen size (the server adds the code
 //     version and the computer). It lands in <data folder>/feedback/ (feedback-store.mjs).
 //  "Sent earlier" in the same box (and at the right of the bar while marking) lists what was sent from this computer's
-//  server and the answers to it.
+//  server and the answers to it. A picture there opens large; an item opens with its whole note, pictures and answer.
 //  More pictures with the note (Hafiz 9 Dec): "Attach image" adds pictures from this device, at most MAX_EXTRA.
 // The page picture is drawn here (no library): canvases, videos, pictures, inline icons, boxes, borders and text, in
 // roughly the order the browser stacks them. Shadows, blur and gradients are left out. WebGL views are redrawn and
@@ -295,13 +295,19 @@ async function start() {
   choose();
 }
 function close() {
-  if (ov) ov.remove(); ov = null; shot = null; extras = []; removeEventListener('keydown', keys, true);
+  closeLb(); if (ov) ov.remove(); ov = null; shot = null; extras = []; removeEventListener('keydown', keys, true);
   const el = away && away.el;   // the focus back where it was, the page not told it ever left (not to the button)
   try { if (el && el !== document.body && el !== btn && el.isConnected && el.focus) el.focus({ preventScroll: true }); } catch { }
   away = null;
 }
 function keys(ev) {
   if (!ov) return;
+  if (lb) {   // the picture shown large: Esc closes just it, arrows step through the item's pictures
+    if (ev.key === 'Escape') closeLb(); else if (ev.key === 'ArrowLeft') lb._step(-1); else if (ev.key === 'ArrowRight') lb._step(1);
+    if (/^(Escape|Arrow)/.test(ev.key)) ev.preventDefault(); ev.stopPropagation(); return;
+  }
+  const opened = ov.querySelector('.fb-list .fb-detail');
+  if (ev.key === 'Escape' && opened) { ev.preventDefault(); ev.stopPropagation(); opened.parentNode.querySelector('.fb-allsent').click(); return; }   // an opened item: back to the list
   if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); return; }
   if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { const s = ov.querySelector('.fb-send'); if (s && !s.disabled) { ev.preventDefault(); s.click(); } }
   ev.stopPropagation();   // the page's own keys (Space, N, D…) stay off while this is open
@@ -514,29 +520,83 @@ async function fileJpeg(f) {
   } finally { URL.revokeObjectURL(url); }
 }
 const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+// "Sent earlier" (Hafiz 9 Dec): a click on a picture shows it large (the marked part, then any added pictures: arrows or
+// ‹ › to step, Esc or a click beside it to close); a click on an item opens it: the whole note, every picture and the
+// whole answer, "‹ All sent" back to the list. In the list long notes and answers are cut to a few lines.
 async function loadList(list) {
   list.replaceChildren(mk('div', 'fb-dimtext', 'Loading…'));
   try {
     const r = await fetch(API, { cache: 'no-store' }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
-    list.replaceChildren();
-    if (!j.items.length) { list.append(mk('div', 'fb-dimtext', 'Nothing sent yet.')); return; }
-    const open = j.items.filter(i => i.status === 'open').length;
-    list.append(mk('div', 'fb-dimtext', `${j.items.length} sent · ${open} waiting for an answer · ${j.items.length - open} answered`));
-    for (const it of j.items) {
-      const row = mk('div', 'fb-item ' + (it.status === 'open' ? 'open' : 'answered'));
-      if (it.image) { const im = mk('img', 'fb-thumb'); im.loading = 'lazy'; im.src = `${API}/${it.id}.jpg`; im.alt = ''; row.append(im); }
-      const tx = mk('div', 'fb-itx');
-      const st = mk('span', 'fb-st st-' + it.status, it.status === 'open' ? 'waiting' : it.status.replace('-', ' '));
-      st.title = it.statusText || '';
-      const top = mk('div', 'fb-itop'); top.append(st, mk('span', 'fb-dimtext', `${when(it.created)}${it.name ? ' · ' + it.name : ''}${it.page ? ' · ' + it.page : ''}`));
-      tx.append(top, mk('div', 'fb-inote', it.note));
-      if (it.attachments) tx.append(mk('div', 'fb-dimtext', `+ ${it.attachments} more picture${it.attachments > 1 ? 's' : ''}`));
-      if (it.answer && it.answer.reply) { const a = mk('div', 'fb-answer'); a.append(mk('b', '', 'Answer: '), document.createTextNode(it.answer.reply)); tx.append(a); }
-      row.append(tx); list.append(row);
-    }
+    list._items = j.items; showList(list);
   } catch (e) { list.replaceChildren(mk('div', 'fb-msg err', 'Could not load the list: ' + e.message)); }
 }
+const picsOf = it => [...(it.image ? [{ src: `${API}/${it.id}.jpg`, what: 'the marked part of the screen' }] : []),
+  ...Array.from({ length: it.attachments || 0 }, (_, i) => ({ src: `${API}/${it.id}.a${i + 1}.jpg`, what: `added picture ${i + 1}` }))];
+const stPill = it => { const st = mk('span', 'fb-st st-' + it.status, it.status === 'open' ? 'waiting' : it.status.replace('-', ' ')); st.title = it.statusText || ''; return st; };
+function showList(list) {
+  const items = list._items || []; list._open = null;
+  list.replaceChildren();
+  if (!items.length) { list.append(mk('div', 'fb-dimtext', 'Nothing sent yet.')); return; }
+  const open = items.filter(i => i.status === 'open').length;
+  list.append(mk('div', 'fb-dimtext', `${items.length} sent · ${open} waiting for an answer · ${items.length - open} answered · click one to read all of it`));
+  for (const it of items) {
+    const row = mk('div', 'fb-item ' + (it.status === 'open' ? 'open' : 'answered'));
+    row.tabIndex = 0; row.setAttribute('role', 'button'); row.title = 'Open: the whole note, the pictures and the answer'; row.dataset.id = it.id;
+    const pics = picsOf(it);
+    if (it.image) {
+      const im = mk('img', 'fb-thumb'); im.loading = 'lazy'; im.src = pics[0].src; im.alt = 'Picture (click to see it large)'; im.title = 'See it large';
+      im.onclick = e => { e.stopPropagation(); lightbox(pics, 0); }; row.append(im);
+    }
+    const tx = mk('div', 'fb-itx');
+    const top = mk('div', 'fb-itop'); top.append(stPill(it), mk('span', 'fb-dimtext', `${when(it.created)}${it.name ? ' · ' + it.name : ''}${it.page ? ' · ' + it.page : ''}`), mk('span', 'fb-grow'), mk('span', 'fb-openhint', 'Open ›'));
+    tx.append(top, mk('div', 'fb-inote fb-clamp', it.note));
+    if (it.attachments) tx.append(mk('div', 'fb-dimtext', `+ ${it.attachments} more picture${it.attachments > 1 ? 's' : ''}`));
+    if (it.answer && it.answer.reply) { const a = mk('div', 'fb-answer fb-clamp'); a.append(mk('b', '', 'Answer: '), document.createTextNode(it.answer.reply)); tx.append(a); }
+    row.append(tx); list.append(row);
+    row.onclick = () => showItem(list, it);
+    row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showItem(list, it); } };
+  }
+  if (list._scroll) { list.scrollTop = list._scroll; list._scroll = 0; }
+}
+function showItem(list, it) {
+  list._scroll = list.scrollTop; list._open = it.id;
+  const back = mk('button', 'fb-b fb-link fb-allsent', '‹ All sent'); back.type = 'button'; back.onclick = () => showList(list);
+  const d = mk('div', 'fb-detail');
+  const top = mk('div', 'fb-itop'); top.append(stPill(it), mk('span', 'fb-dimtext', `${it.statusText ? it.statusText + ' · ' : ''}sent ${when(it.created)}${it.name ? ' by ' + it.name : ''}`));
+  d.append(top);
+  if (it.page || it.where) d.append(mk('div', 'fb-dimtext', [it.page, it.where].filter(Boolean).join(' · ')));
+  d.append(mk('div', 'fb-dnote', it.note || '(no note)'));
+  const pics = picsOf(it);
+  if (pics.length) {
+    const g = mk('div', 'fb-dpics');
+    pics.forEach((p, i) => { const im = mk('img', i === 0 && it.image ? 'fb-dpic fb-dmain' : 'fb-dpic'); im.src = p.src; im.alt = p.what; im.title = `${p.what[0].toUpperCase() + p.what.slice(1)}: click to see it large`; im.onclick = () => lightbox(pics, i); g.append(im); });
+    d.append(g);
+  }
+  if (it.answer && it.answer.reply) {
+    const a = mk('div', 'fb-answer fb-danswer'); a.append(mk('b', '', `Answer${it.answer.at ? ' (' + when(it.answer.at) + ')' : ''}: `), document.createTextNode(it.answer.reply)); d.append(a);
+  } else d.append(mk('div', 'fb-dimtext', 'No answer yet.'));
+  d.append(mk('div', 'fb-dimtext fb-did', it.id));
+  list.replaceChildren(back, d); list.scrollTop = 0; back.focus();
+}
+// a picture large, over everything; pics: [{ src, what }]
+let lb = null;
+function lightbox(pics, i) {
+  closeLb();
+  lb = mk('div', 'fb-lb'); lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-label', 'Picture');
+  const img = mk('img', 'fb-lb-img'), cap = mk('div', 'fb-lb-cap');
+  const prev = mk('button', 'fb-lb-b fb-lb-prev', '‹'), next = mk('button', 'fb-lb-b fb-lb-next', '›'), x = mk('button', 'fb-lb-b fb-lb-x', '×');
+  for (const b of [prev, next, x]) b.type = 'button';
+  prev.title = 'Previous picture (←)'; next.title = 'Next picture (→)'; x.title = 'Close (Esc)';
+  const show = k => { i = (k + pics.length) % pics.length; img.src = pics[i].src; img.alt = pics[i].what; cap.textContent = pics.length > 1 ? `${i + 1} of ${pics.length} · ${pics[i].what}` : pics[i].what; };
+  lb._step = d => show(i + d);
+  prev.onclick = e => { e.stopPropagation(); show(i - 1); }; next.onclick = e => { e.stopPropagation(); show(i + 1); };
+  x.onclick = e => { e.stopPropagation(); closeLb(); };
+  img.onclick = e => e.stopPropagation(); lb.onclick = () => closeLb();
+  prev.hidden = next.hidden = pics.length < 2;
+  lb.append(img, cap, prev, next, x); (ov || document.body).append(lb); show(i); x.focus();
+}
+function closeLb() { if (lb) { lb.remove(); lb = null; } }
 
-window.R360Feedback = { start, shoot, context, close };
+window.R360Feedback = { start, shoot, context, close, lightbox, closeLb };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();
