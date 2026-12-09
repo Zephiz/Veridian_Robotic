@@ -44,7 +44,7 @@
   Each side shows one run. Pick its date in the box at the bottom of that side (or <b>‹ ›</b> beside it).<br>
   <b>▶</b> plays a side. With <b>🔒 Linked</b> the other side follows: it shows its own run at the same place on the
   floor, so you walk the route on two dates at once. Drag either timeline to move both; the dots on a timeline are the stops.
-  Unlink to play or drag each side on its own.<br>
+  Unlink to play, turn and zoom each side on its own.<br>
   Drag the picture to look around, wheel or pinch to zoom. Both sides look the same way <i>in the building</i>, and turn
   with the robot while it plays.<br>
   <b>Reveal</b>: one view, drag the white bar to wipe between the two runs.<br>
@@ -105,7 +105,7 @@ function newTex() {
 // A pane at frame f of a run shows image longitude K - az, where K = robot forward longitude + heading (+ mount yaw).
 // where: 'stop' (both sides at the chosen stop's still), 'spot' (a map position from the URL) or 'route' (played or
 // dragged away from it). leader: the side that was last played or dragged; with Linked on, the other side follows it.
-const view = { az: 0, pitch: -5, fov: 90, mode: Q.get('mode') === 'reveal' ? 'reveal' : 'split', locked: Q.get('link') !== '0', reveal: 0.5, dazB: 0,
+const view = { az: 0, pitch: -5, fov: 90, mode: Q.get('mode') === 'reveal' ? 'reveal' : 'split', locked: Q.get('link') !== '0', reveal: 0.5, dazB: 0, b: null,
   dirty: true, where: 'stop', leader: 1, speed: 1, stack: false };
 const panes = [{ key: 'A' }, { key: 'B' }].map(p => ({ ...p, run: null, frame: -1, K: 0, d: null, miss: '', loading: false,
   tex: null, ready: false, src: '', stillRun: null, stillFrame: -1, stillWanted: -1,     // full-size still
@@ -278,8 +278,7 @@ function tick(now) {
     if (p.hFrame >= 0 && p.hFrame !== p.frame && !drag && (!view.locked || i === view.leader)) {
       const dh = wrap180(headOf(t, p.frame) - headOf(t, p.hFrame));
       if (Math.abs(p.frame - p.hFrame) < 5 * t.fps) {
-        if (i === 0) { view.az = wrap180(view.az + dh); if (!view.locked) view.dazB = wrap180(view.dazB - dh); }
-        else if (view.locked) view.az = wrap180(view.az + dh); else view.dazB = wrap180(view.dazB + dh);
+        const L = lookTarget(i); L.az = wrap180(L.az + dh);
       }
     }
     p.hFrame = p.frame;
@@ -362,8 +361,8 @@ function labels() {
     const src = showStill ? p.src : p.vRun === p.run && p.video.videoWidth ? `video, ${p.video.videoWidth} px` : '';
     const far = view.where === 'route' ? (view.locked && i !== view.leader && p.away ? ` · ${p.away.toFixed(1)} m from ${panes[view.leader].key}'s place` : '') : p.d != null ? ` · ${(p.d * 100).toFixed(0)} cm from the ${spot ? 'spot' : 'stop'}` : '';
     el.querySelector('.s').textContent = p.loading && view.where !== 'route' ? 'loading still…' : p.miss ? '' : src + far;
-    const pos = shownPos(p, r), az = view.az + (i && !view.locked ? view.dazB : 0);
-    el.querySelector('.open').href = `run/${r.id}/#at=${pos.map(v => v.toFixed(3)).join(',')},${az.toFixed(1)},${view.pitch.toFixed(1)},${view.fov.toFixed(0)}`;
+    const pos = shownPos(p, r), lk = lookOf(i);
+    el.querySelector('.open').href = `run/${r.id}/#at=${pos.map(v => v.toFixed(3)).join(',')},${lk.az.toFixed(1)},${lk.pitch.toFixed(1)},${lk.fov.toFixed(0)}`;
     const rr = view.mode === 'split' ? R[i] : { x: i ? cv.clientWidth / 2 : 0, y: 0, w: cv.clientWidth / 2, h: cv.clientHeight };
     el.style.left = (rr.x + 10) + 'px'; el.style.maxWidth = (rr.w - 20) + 'px'; el.style.top = Math.max(rr.y + 6, rr.y + rr.h - el.offsetHeight - 10) + 'px';
     const m = $('msg' + p.key); m.textContent = p.miss;
@@ -444,6 +443,12 @@ function updateUrl() {
   history.replaceState(null, '', 'compare.html?' + q);
 }
 
+// where each side looks. Linked (and in Reveal) both use view; Unlinked the right-hand side B has its own look (view.b):
+// turning, tilting or zooming one side leaves the other alone. dazB: an extra turn of B (kept for older checks).
+const ownLook = i => i === 1 && !view.locked && view.mode === 'split' && view.b;
+const lookOf = i => ownLook(i) ? { az: view.b.az + view.dazB, pitch: view.b.pitch, fov: view.b.fov } : view;
+const lookTarget = i => ownLook(i) ? view.b : view;
+
 // ---------------- draw ----------------
 function resize() {
   const dpr = Math.min(devicePixelRatio || 1, 1.5), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
@@ -469,10 +474,10 @@ function draw() {
     gl.enable(gl.SCISSOR_TEST);
     if (view.mode === 'reveal') { const sx = cv.width * view.reveal; i === 0 ? gl.scissor(0, 0, sx, cv.height) : gl.scissor(sx, 0, cv.width - sx, cv.height); }
     else gl.scissor(vx, vy, vw, vh);
-    const az = view.az + (i === 1 && !view.locked && view.mode === 'split' ? view.dazB : 0), s = shown(p);
+    const lk = lookOf(i), az = lk.az, s = shown(p);
     if (s) { p.K = s.K; gl.bindTexture(gl.TEXTURE_2D, s.tex); }
     gl.uniform1f(uReady, s ? 1 : 0);
-    gl.uniform1f(uYaw, wrap180(p.K - az) * D2R); gl.uniform1f(uPitch, view.pitch * D2R); gl.uniform1f(uTan, Math.tan(view.fov * D2R / 2));
+    gl.uniform1f(uYaw, wrap180(p.K - az) * D2R); gl.uniform1f(uPitch, lk.pitch * D2R); gl.uniform1f(uTan, Math.tan(lk.fov * D2R / 2));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   });
   if (view.mode === 'reveal') $('revealBar').style.left = (cv.clientWidth * view.reveal) + 'px';
@@ -491,23 +496,22 @@ let drag = null; const touches = new Map();
 const paneAt = ev => { if (view.mode !== 'split') return 0; const b = cv.getBoundingClientRect(); return view.stack ? (ev.clientY - b.top > b.height / 2 ? 1 : 0) : (ev.clientX - b.left > b.width / 2 ? 1 : 0); };
 cv.addEventListener('pointerdown', ev => {
   touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-  if (touches.size === 2) { const [a, b] = [...touches.values()]; drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y), fov: view.fov }; }
+  if (touches.size === 2) { const [a, b] = [...touches.values()], pane = drag ? drag.pane : paneAt(ev); drag = { pane, pinch: Math.hypot(a.x - b.x, a.y - b.y), fov: lookTarget(pane).fov }; }
   else drag = { x: ev.clientX, y: ev.clientY, pane: paneAt(ev) };
   cv.setPointerCapture(ev.pointerId); cv.classList.add('drag');
 });
 cv.addEventListener('pointermove', ev => {
   if (!drag) return;
   if (touches.has(ev.pointerId)) touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-  if (drag.pinch) { const [a, b] = [...touches.values()]; if (a && b) { view.fov = clamp(drag.fov * drag.pinch / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), 25, 120); view.dirty = true; } return; }
+  if (drag.pinch) { const [a, b] = [...touches.values()]; if (a && b) { lookTarget(drag.pane).fov = clamp(drag.fov * drag.pinch / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), 25, 120); view.dirty = true; } return; }
   const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; drag.x = ev.clientX; drag.y = ev.clientY;
-  const R = rects()[drag.pane], k = view.fov / R.w;
-  if (!view.locked && view.mode === 'split' && drag.pane === 1) view.dazB = wrap180(view.dazB + dx * k);   // drag right = turn left = azimuth grows (CCW)
-  else view.az = wrap180(view.az + dx * k);
-  view.pitch = clamp(view.pitch + dy * k, -85, 85); view.dirty = true;
+  const R = rects()[drag.pane], L = lookTarget(drag.pane), k = L.fov / R.w;   // Unlinked: only the side dragged turns
+  L.az = wrap180(L.az + dx * k);   // drag right = turn left = azimuth grows (CCW)
+  L.pitch = clamp(L.pitch + dy * k, -85, 85); view.dirty = true;
 });
 const pointerEnd = ev => { touches.delete(ev.pointerId); if (touches.size === 0) { drag = null; cv.classList.remove('drag'); updateUrl(); labels(); } else if (drag && drag.pinch) drag = null; };
 cv.addEventListener('pointerup', pointerEnd); cv.addEventListener('pointercancel', pointerEnd);
-cv.addEventListener('wheel', ev => { ev.preventDefault(); view.fov = clamp(view.fov * (ev.deltaY > 0 ? 1.08 : 1 / 1.08), 25, 120); view.dirty = true; }, { passive: false });
+cv.addEventListener('wheel', ev => { ev.preventDefault(); const L = lookTarget(paneAt(ev)); L.fov = clamp(L.fov * (ev.deltaY > 0 ? 1.08 : 1 / 1.08), 25, 120); view.dirty = true; }, { passive: false });
 let rdrag = false;
 $('revealBar').addEventListener('pointerdown', ev => { rdrag = true; $('revealBar').setPointerCapture(ev.pointerId); });
 $('revealBar').addEventListener('pointermove', ev => { if (!rdrag) return; const r = cv.getBoundingClientRect(); view.reveal = clamp((ev.clientX - r.left) / r.width, 0.02, 0.98); view.dirty = true; labels(); });
@@ -519,7 +523,8 @@ function setMode(m) {
   view.dirty = true; labels(); transport(); updateUrl();
 }
 function setLock(on) {
-  view.locked = on; if (on) view.dazB = 0;
+  view.locked = on; view.dazB = 0;
+  if (!on) view.b = { az: view.az, pitch: view.pitch, fov: view.fov };   // B starts where it was, then turns on its own
   const b = $('lockBtn'); b.classList.toggle('on', on); b.textContent = on ? '🔒 Linked' : '🔓 Unlinked';
   b.title = on ? 'Linked: both sides stay at the same place and look the same way in the building (L)' : 'Unlinked: play, drag and turn each side on its own (L)';
   if (on && view.where === 'route') { const L = panes[view.leader], F = panes[1 - view.leader]; if (playing(F) && !playing(L)) view.leader = 1 - view.leader; }
@@ -533,7 +538,9 @@ const lookAhead = () => {
   const L = panes[view.where === 'route' && view.locked ? view.leader : 1], t = trk(L);
   if (view.where === 'route' && t && L.frame >= 0) view.az = headOf(t, L.frame);
   else { const at = runById(panes[1].run)._at || runById(panes[0].run)._at; if (!at) return; view.az = at.heading; }
-  view.pitch = -5; view.dazB = 0; view.dirty = true; updateUrl(); labels();
+  view.pitch = -5; view.dazB = 0;
+  if (view.b) { const tb = trk(panes[1]); view.b.az = view.where === 'route' && tb && panes[1].frame >= 0 ? headOf(tb, panes[1].frame) : view.az; view.b.pitch = -5; }
+  view.dirty = true; updateUrl(); labels();
 };
 $('ahead').onclick = lookAhead;
 async function goStop(v) {
@@ -561,10 +568,10 @@ addEventListener('keydown', ev => {
   else if (k === 's' || k === 'S') setMode('split'); else if (k === 'v' || k === 'V') setMode('reveal');
   else if (k === 'l' || k === 'L') setLock(!view.locked); else if (k === 'r' || k === 'R') lookAhead();
   else if (k === 'h' || k === 'H' || k === '?') help($('help').hidden); else if (k === 'Escape') help(false);
-  else if (k === '+' || k === '=') { view.fov = Math.max(25, view.fov / 1.15); view.dirty = true; } else if (k === '-') { view.fov = Math.min(120, view.fov * 1.15); view.dirty = true; }
+  else if (k === '+' || k === '=' || k === '-') { for (const L of view.b && !view.locked ? [view, view.b] : [view]) L.fov = clamp(k === '-' ? L.fov * 1.15 : L.fov / 1.15, 25, 120); view.dirty = true; }
 });
 window.__compare = { view, panes, draw, get runsHere() { return runsHere; }, setMode, setLock, goStop, assign, pick, playPane, pausePane, togglePlay, seekPane,
-  state: () => ({ where: view.where, leader: view.leader, locked: view.locked, az: view.az, stop, panes: panes.map(p => { const t = trk(p); return { run: p.run, frame: p.frame, vFrame: p.vFrame, playing: playing(p), rate: p.video.playbackRate, miss: p.miss, pos: t && p.frame >= 0 ? posAt(t, p.frame) : null, heading: t && p.frame >= 0 ? headOf(t, p.frame) : null, still: p.stillRun === p.run && p.stillFrame === p.frame }; }) }) };
+  state: () => ({ where: view.where, leader: view.leader, locked: view.locked, az: view.az, stop, looks: [0, 1].map(i => { const l = lookOf(i); return { az: l.az, pitch: l.pitch, fov: l.fov }; }), panes: panes.map(p => { const t = trk(p); return { run: p.run, frame: p.frame, vFrame: p.vFrame, playing: playing(p), rate: p.video.playbackRate, miss: p.miss, pos: t && p.frame >= 0 ? posAt(t, p.frame) : null, heading: t && p.frame >= 0 ? headOf(t, p.frame) : null, still: p.stillRun === p.run && p.stillFrame === p.frame }; }) }) };
 init().catch(e => toast('Could not load: ' + e.message));
 // Feedback (feedback.js): the two runs, the stop and how they are shown; the WebGL view is redrawn for its picture
 window.feedbackDraw = () => draw();
