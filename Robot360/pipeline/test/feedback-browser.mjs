@@ -86,12 +86,25 @@ try {
   await page.waitForSelector('.fb-card .fb-prev');
   const prev = await page.evaluate(() => { const i = document.querySelector('.fb-prev'); return { w: i.naturalWidth, h: i.naturalHeight }; });
   check('cropped picture in the note box', Math.abs(prev.w / prev.h - 650 / 420) < 0.05, `${prev.w} x ${prev.h} (box 650 x 420)`);
+  // the highlighter: two lines, Undo takes one back
+  const ink = await page.evaluate(() => { const r = document.querySelector('.fb-ink').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  await drag(page, ink.x + ink.w * 0.2, ink.y + ink.h * 0.5, ink.x + ink.w * 0.8, ink.y + ink.h * 0.55);
+  await drag(page, ink.x + ink.w * 0.3, ink.y + ink.h * 0.2, ink.x + ink.w * 0.6, ink.y + ink.h * 0.25);
+  const undoOn = await page.evaluate(() => !document.querySelector('.fb-inktools .fb-small').disabled);
+  await page.click('.fb-inktools .fb-small:text-is("Undo")');
+  await page.screenshot({ path: join(SHOTS, '3a_highlighted.png') });
+  check('highlighter: draw, Undo', undoOn && (await page.evaluate(() => !document.querySelector('.fb-inktools .fb-small').disabled)), 'two lines drawn, one undone');
   await page.fill('.fb-note', 'The door on the left looks stretched here. Expected straight edges.');
   await page.fill('.fb-name', 'Tester');
   await page.screenshot({ path: join(SHOTS, '3_note_box.png') });
   const it = await (async () => { const before = items().length; await page.click('.fb-send'); await page.waitForSelector('.fb-thanks', { timeout: 15000 }); const a = items(); return a.length > before ? JSON.parse(readFileSync(join(DIR, a.at(-1)), 'utf8')) : null; })();
   check('saved as <id>.json + <id>.jpg', it && existsSync(join(DIR, it.id + '.jpg')), it ? `${it.id}, picture ${(readFileSync(join(DIR, it.id + '.jpg')).length / 1024).toFixed(0)} KB` : 'nothing written');
   const c = it ? it.context : {};
+  // the line is in the saved picture: yellow along the middle (y 50-55 %) and not where the undone line was (y 20-25 %)
+  const yellow = it ? await page.evaluate(async src => { const im = new Image(); im.src = src; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    const share = (y0, y1) => { const d = g.getImageData(Math.round(im.width * 0.35), Math.round(im.height * y0), Math.round(im.width * 0.2), Math.max(1, Math.round(im.height * (y1 - y0)))).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 100 && d[i + 1] > 90 && d[i + 2] < d[i] * 0.4) n++; return n / (d.length / 4); };
+    return { mid: share(0.5, 0.55), top: share(0.2, 0.25) }; }, `/api/feedback/${it.id}.jpg`) : { mid: 0, top: 1 };
+  check('highlight saved in the picture', yellow.mid > 0.3 && yellow.top < 0.05 && c.highlights === 1, `yellow ${(yellow.mid * 100).toFixed(0)}% along the line, ${(yellow.top * 100).toFixed(0)}% where the undone one was; highlights ${c.highlights}`);
   check('context: run, moment, mode, view, link', c.run && Number.isFinite(c.frame) && c.mode === '360' && c.view && /#view=/.test(c.link || ''), `${c.where} · link ${String(c.link || '').replace(/^https?:\/\/[^/]+/, '')}`);
   check('context: device and region', c.window && c.window.w === 1600 && c.region && c.region.w === 650 && /Chrom/.test(c.browser || ''), `${c.browser}, ${c.layout}, region ${c.region && c.region.w}x${c.region && c.region.h}`);
   check('server facts: app, host, name typed', it && it.server && it.server.app === '360 viewer' && it.server.host && it.name === 'Tester', it ? `${it.server.app} on ${it.server.host}, code ${it.server.code ? it.server.code.commit : '-'}` : '');
@@ -142,13 +155,15 @@ try {
   await ph.page.screenshot({ path: join(SHOTS, '8_phone_choose.png') });
   await drag(ph.page, 60, 200, 330, 520);
   await ph.page.waitForSelector('.fb-card .fb-prev');
+  const pk = await ph.page.evaluate(() => { const r = document.querySelector('.fb-ink').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  await drag(ph.page, pk.x + pk.w * 0.2, pk.y + pk.h * 0.3, pk.x + pk.w * 0.7, pk.y + pk.h * 0.6);
   await ph.page.fill('.fb-note', 'Phone: the plan covers the view');
   await ph.page.screenshot({ path: join(SHOTS, '9_phone_note.png') });
   const card = await ph.page.evaluate(() => { const r = document.querySelector('.fb-card').getBoundingClientRect(); return { l: r.left, r: r.right, b: r.bottom, h: innerHeight, w: innerWidth }; });
   check('phone: note box is a sheet at the bottom', card.l <= 1 && card.r >= card.w - 1 && Math.abs(card.b - card.h) <= 2, `${Math.round(card.r - card.l)} px wide, bottom ${Math.round(card.b)} of ${card.h}`);
   await ph.page.tap('.fb-send'); await ph.page.waitForSelector('.fb-thanks');
   const ip = JSON.parse(readFileSync(join(DIR, items().at(-1)), 'utf8'));
-  check('phone: saved with phone layout and touch', ip.context.layout === 'phone-p' && ip.context.touch === true, `${ip.context.layout}, ${ip.context.window.w}x${ip.context.window.h} @${ip.context.pixelRatio}x`);
+  check('phone: saved with phone layout, touch, highlight', ip.context.layout === 'phone-p' && ip.context.touch === true && ip.context.highlights === 1, `${ip.context.layout}, ${ip.context.window.w}x${ip.context.window.h} @${ip.context.pixelRatio}x`);
   errs = errs.concat(ph.errors); await ph.ctx.close();
 
   // ---------------- tablet ----------------
