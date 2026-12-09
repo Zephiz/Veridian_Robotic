@@ -10,6 +10,17 @@ laptops run the wizard too. Code moves through git (`Update (git pull).cmd` or U
 through Google Drive. Don't process one session on two laptops at once (the wizard's `processing.json` guards it).
 
 ## Log
+- 2026-12-09 08:40 (gaming PC): Real-data checks of #42-#45 on run 003 and the office L3 run. `test:quick` passes;
+  `viewer-browser.mjs` 38/38 after a fix (the room naming bar widened the plan panel, so the plan moved under the mouse
+  while drawing a room and the closing double-click missed); `measure-check.cjs` 8/8, `measure-drag-check.mjs` 13/13,
+  `viewer-shot.mjs --tablet --cloud` 8/8; `site-browser.mjs` 25/25 after `site-synthetic.mjs` learnt to pin 3
+  SYNTHETIC notes when no `--notes` is given (the long-standing "imported issues listed" failure); `compare-browser.mjs`
+  22/22; `test:lan --site-data` 24/24 with the real Windows Firewall: this PC's Ethernet is set to Public with no
+  Node.js rule, so the advice now says to make the network Private first (ticking "Private networks" alone left it
+  blocked). Office L3 run (`2026-12-08_office_l3_route_2`) reprocessed: verdict warn (same 3 warnings: body tracking
+  0.93, rear camera +0.25 s, gyro drift 3.68 deg rms), media decode cleanly, `viewer-shot` 8/8 with its notes, rooms
+  and measurements kept. Playwright is not in package.json: on a new PC `npm install --no-save playwright` and
+  `npx playwright install chromium` first.
 
 - 2026-12-09 (cloud): Viewers open to the local network by default (Hafiz: others on the same Wi-Fi should see them
   with nothing to switch on). The 360 viewer, the site viewer and every launcher (Open 360 Viewer.cmd, Open Site.cmd,
