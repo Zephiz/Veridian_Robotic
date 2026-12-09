@@ -9,26 +9,21 @@
 <link rel="stylesheet" href="/nav.css">
 </head>
 <body class="sv-page cp-body">
-<div class="cp-top">
+<header class="cp-top">
   <span id="navSlot"></span>
   <span class="ttl" id="ttl"></span>
-  <span class="cp-grp">
-    <button id="prevStop" title="Previous stop ([)">‹</button>
+  <span class="cp-stepper" role="group" aria-label="Stop">
+    <button id="prevStop" title="Previous stop ([)" aria-label="Previous stop">‹</button>
     <select id="stopSel" title="Stop"></select>
-    <button id="nextStop" title="Next stop (])">›</button>
+    <button id="nextStop" title="Next stop (])" aria-label="Next stop">›</button>
   </span>
   <span class="grow"></span>
-  <span class="cp-grp">
-    <button id="playAll" class="cp-play-btn" title="Play (Space): with Linked on, the other side follows to the same place">▶ Play</button>
-    <select id="speed" title="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+  <span class="seg" role="group" aria-label="View">
+    <button id="mSplit" class="on" title="Two runs side by side (S)">Split view</button>
+    <button id="mReveal" title="One view with a slider between the two runs (V)">Reveal</button>
   </span>
-  <span class="cp-grp">
-    <button id="mSplit" class="on" title="Two runs side by side (S)" style="border-radius:7px 0 0 7px">Split view</button>
-    <button id="mReveal" title="One view with a slider between the two runs (V)" style="border-radius:0 7px 7px 0;border-left:none">Reveal</button>
-  </span>
-  <button id="ahead" title="Look the way the robot faces here (R)">Look ahead</button>
-  <button id="helpBtn" title="Help (H)">?</button>
-</div>
+  <button id="ahead" class="cp-icobtn" title="Look the way the robot faces here (R)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="lab">Look ahead</span></button>
+</header>
 <div class="cp-stage" id="stage">
   <canvas id="cv"></canvas>
   <button id="lockBtn" class="on" title="Linked: both sides stay at the same place and look the same way in the building (L)">🔒 Linked</button>
@@ -36,12 +31,20 @@
   <div class="pane-msg" id="msgA"></div><div class="pane-msg" id="msgB"></div>
   <div class="pane-lbl" id="lblA"></div><div class="pane-lbl" id="lblB"></div>
 </div>
-<div class="cp-transport" id="transport"><div class="tp" id="tpA"></div><div class="tp" id="tpB"></div></div>
+<div class="cp-transport" id="transport">
+  <div class="tp-main">
+    <button id="playAll" class="cp-play-btn" title="Play (Space): with Linked on, the other side follows to the same place">▶ Play</button>
+    <select id="speed" title="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+  </div>
+  <div class="tp" id="tpA"></div><div class="tp" id="tpB"></div>
+  <div class="tp-end"><button id="helpBtn" class="cp-icobtn" title="Help (H)" aria-label="Help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg></button></div>
+</div>
 <div class="sheet" id="sheet"></div>
 <div id="help" class="sp-card cp-help" hidden>
   <h2>Compare two runs</h2>
   <div style="font-size:12px;line-height:1.7">
   Each side shows one run. Pick its date in the box at the bottom of that side (or <b>‹ ›</b> beside it).<br>
+  <b>▶ Play</b> and the speed are at the left of the bar at the bottom; each side also has its own <b>▶</b> and timeline.<br>
   <b>▶</b> plays a side. With <b>🔒 Linked</b> the other side follows: it shows its own run at the same place on the
   floor, so you walk the route on two dates at once. Drag either timeline to move both; the dots on a timeline are the stops.
   Unlink to play, turn and zoom each side on its own.<br>
@@ -427,12 +430,14 @@ function transport() {
 }
 function renderSheet() {
   const box = $('sheet'); box.innerHTML = '';
+  // what the strip shows, said once at its start (not "stop 3" on every picture)
+  const cap = mk('div', 'sheet-h'); cap.append(mk('b', '', spot ? 'This spot' : `Stop ${stop}`), mk('span', 'dim', 'in every run')); box.append(cap);
   for (const r of runsHere) {
     const el = mk('div', 'th'), at = r._at;
     if (r.id === panes[0].run) el.classList.add('a'); if (r.id === panes[1].run) el.classList.add('b');
     el.append(mk('span', 'tag ta', 'A'), mk('span', 'tag tb', 'B'));
     if (at) { const img = mk('img'); img.loading = 'lazy'; img.src = `thumb/${r.id}/${at.frame}.jpg`; el.append(img); } else { el.classList.add('miss'); el.append(mk('div', '', '')).style.height = '72px'; }
-    const l = mk('div', 'l'); l.append(mk('span', '', r.label), mk('span', 'dim', at ? (spot ? '' : `stop ${stop}`) : 'missed')); el.append(l);
+    const l = mk('div', 'l'); l.append(mk('span', '', r.label)); if (!at) l.append(mk('span', 'dim', 'missed')); el.append(l);
     el.title = (at ? 'Click: show on the right (B). Shift-click: show on the left (A).' : (spot ? 'Never within 0.5 m of this spot' : 'Stop missed in this run')) + (view.where === 'route' ? ' It opens at the place the other side shows.' : '');
     el.onclick = ev => { if (!at && view.where !== 'route') return; pick(panes[ev.shiftKey ? 0 : 1], r.id); };
     box.append(el);

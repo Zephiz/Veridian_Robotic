@@ -132,7 +132,7 @@ SHARING
   tablets and other laptops on the same network as the computer running them.
     - The wizard (after Open 360 viewer / Open site) shows the address and a QR code to scan with a phone camera.
     - The viewer's console window prints them too, and in the viewer: Share > Open on a phone or tablet (it opens
-      that moment, looking that way). The site viewer: "On a phone" at the top right.
+      that moment, looking that way). The site viewer: Share at the top right.
     - The address looks like http://192.168.1.23:8360/ (this computer's address on that Wi-Fi). It works while the
       viewer window is open on this computer; it changes when the computer joins another Wi-Fi.
     - Anyone on that network who opens it can add notes and measurements, as on this computer. To keep a viewer to
@@ -154,7 +154,7 @@ SHARING
   Share outside this network (people elsewhere: JKR, someone at home; demo and testing)
     - Open the 360 viewer or the site first (wizard step 5: Open 360 viewer / Open site). Under the Wi-Fi link the
       wizard shows "Outside this network"; in the viewer it is in Share > Open on a phone or tablet, in the site
-      viewer in "On a phone". Only this computer can switch it on.
+      viewer in Share. Only this computer can switch it on.
     - Pick View only (default: they look and measure, nothing they do is saved here) or Can edit notes (they add and
       change notes and measurements in this session; needs a password of 4 characters or more). A password is
       optional for View only: with one, visitors see a password page first.

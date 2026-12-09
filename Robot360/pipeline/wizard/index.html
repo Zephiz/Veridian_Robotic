@@ -11,15 +11,44 @@
           --ok:#1f7a52; --warn:#a86a00; --bad:#b3261e; --chip:#eef3f0; }
   * { box-sizing:border-box }
   body { margin:0; font:15px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
-  header { display:flex; align-items:center; gap:12px; padding:10px 18px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5 }
-  header img { height:26px }
-  header h1 { font-size:17px; margin:0; font-weight:600; white-space:nowrap }
+  header { background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5 }
+  .hdr-app { display:flex; align-items:center; gap:12px; padding:8px 18px; min-height:52px }
+  .hdr-app img { height:26px; flex:none }
   #navSlot { display:contents }   /* the Robot360 bar (nav.js), after the logo */
-  header { flex-wrap:wrap; row-gap:6px }
-  @media (max-width:1700px) { header h1 { display:none } }   /* the bar's highlighted Wizard says where you are */
   header .sp { flex:1 }
-  .tabs { display:flex; gap:3px; background:var(--chip); border-radius:8px; padding:3px }
-  .tabs button { border:0; background:none; padding:5px 12px; border-radius:6px; font:inherit; font-size:14px; color:var(--muted); cursor:pointer }
+  /* the wizard's own actions: plain buttons with an icon, not status chips */
+  .hbtn { display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); font:inherit; font-size:13px; cursor:pointer; white-space:nowrap }
+  .hbtn:hover { background:var(--chip) } .hbtn:disabled { opacity:.5; cursor:default }
+  .hbtn::before { content:''; width:16px; height:16px; flex:none; background:currentColor; -webkit-mask:var(--ic) center/contain no-repeat; mask:var(--ic) center/contain no-repeat }
+  .hbtn.news { border-color:transparent; color:var(--muted) } .hbtn.news:hover { color:var(--ink) }
+  .hbtn.news { --ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z'/%3E%3Cpath d='M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z'/%3E%3C/svg%3E") }
+  .hbtn.upd { --ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4'/%3E%3C/svg%3E") }
+  .hbtn.quit { --ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v8'/%3E%3Cpath d='M6.3 6.3a8 8 0 1 0 11.4 0'/%3E%3C/svg%3E") }
+  .hbtn.quit:hover { color:var(--bad); border-color:#f1c6c2; background:#fdf3f2 }
+  .hbtn.spin::before { -webkit-mask:none; mask:none; background:none; width:12px; height:12px; margin-right:0 }
+  /* the task bar: lined up with the steps and the step card below (main: 1200 px, 18 px padding) */
+  .hdr-task { border-top:1px solid var(--line); background:#fafbfa }
+  .hdr-task .in { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; max-width:1200px; margin:auto; padding:7px 18px }
+  .ctx { display:inline-flex; align-items:baseline; gap:8px; min-width:0; font-size:13px }
+  .ctx .pill { background:none !important; padding:0; border-radius:0; font-size:13px }
+  #sessPill { font-weight:600; color:var(--ink) } #sessPill.bad { color:var(--bad) } #sessPill:not(.on):not(.bad) { color:var(--muted); font-weight:500 }
+  #presetPill { color:var(--muted); font-weight:400 } #presetPill::before { content:'·'; margin-right:8px }
+  .status { display:inline-flex; flex-wrap:wrap; gap:6px; justify-content:flex-end }
+  .status .pill { display:inline-flex; align-items:center; gap:7px; height:28px; padding:0 10px; font-size:12.5px; font-weight:500 !important; color:var(--ink) !important; border:1px solid var(--line); background:var(--card) !important }
+  .status .pill:not(.spin)::before { content:''; width:8px; height:8px; border-radius:50%; background:#a3aca7; flex:none }
+  .status .pill.on:not(.spin)::before { background:var(--ok) } .status .pill.warn::before { background:#d08a00 } .status .pill.bad::before { background:var(--bad) }
+  .status .pill.bad { border-color:#f1c6c2; background:#fdf3f2 !important; color:var(--bad) !important }
+  .status .pill.warn { border-color:#f0d9a8; background:#fdf6e7 !important }
+  .status .pill.spin::before { margin-right:0 }
+  @media (max-width:1100px) { .hbtn.news .lab { display:none } .hbtn.news { padding:0 8px } }
+  @media (max-width:760px) {
+    .hdr-app { padding:6px 10px; gap:8px; min-height:0 } .hdr-task .in { padding:6px 10px }
+    .hbtn { font-size:0; gap:0; width:36px; padding:0; justify-content:center } .hbtn.spin { font-size:12px; width:auto; padding:0 10px; gap:6px }
+    .ctx { flex-wrap:wrap; row-gap:0 } .status { justify-content:flex-start }
+  }
+  body.touch .hbtn { height:38px }
+  .tabs { display:flex; gap:2px; background:var(--chip); border-radius:10px; padding:3px; flex:none }
+  .tabs button { border:0; background:none; height:28px; padding:0 12px; border-radius:7px; font:inherit; font-size:13px; color:var(--muted); cursor:pointer }
   .tabs button.cur { background:var(--card); color:var(--ink); font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.1) }
   .pill { padding:4px 10px; border-radius:999px; background:var(--chip); font-size:13px; white-space:nowrap }
   .news { margin:6px 0 0; padding-left:18px; max-height:46vh; overflow:auto } .news li { margin:3px 0 }
@@ -95,20 +124,27 @@
 </head>
 <body>
 <header>
-  <img src="/logo.svg" alt="" onerror="this.remove()">
-  <span id="navSlot"></span>
-  <h1>Robot360 capture wizard</h1>
-  <span class="tabs" id="tabs"></span>
-  <span class="pill" id="presetPill"></span>
-  <span class="sp"></span>
-  <span class="pill" id="x5Pill" style="display:none;cursor:pointer" onclick="x5PillCheck(this)"></span>
-  <span class="pill" id="connPill" style="display:none" title="Checked every 5 s. Out of range is normal while the robot walks its route: everything keeps recording on the robot and the X5."></span>
-  <span class="pill" id="recPill" style="display:none"></span>
-  <span class="pill on spin" id="jobPill" style="display:none"></span>
-  <span class="pill" id="sessPill">no session</span>
-  <span class="pill" id="newsPill" style="cursor:pointer" onclick="showNews()" title="What changed in the wizard and the viewers, newest first">What's new</span>
-  <span class="pill" id="updPill" style="cursor:pointer" onclick="restartWizard(this)" title="Gets the latest code (git pull) and restarts the wizard in about 5 s. Recordings on the robot and the X5 are not touched. Not while recording, collecting or stitching.">Update &amp; restart</span>
-  <span class="pill" id="quitPill" style="cursor:pointer" onclick="quitWizard(this)" title="Stops the wizard and closes its minimised window. Recordings on the robot and the X5 are not touched. Not while recording, collecting or stitching.">Quit</span>
+  <!-- two rows (docs/design/UI_SYSTEM.md 2.6): the app bar (logo, Robot360 bar, the wizard's own actions on the right),
+       then the task bar lined up with the steps (what you capture, which session, what the robot and X5 are doing) -->
+  <div class="hdr-app">
+    <img src="/logo.svg" alt="Robot360" onerror="this.remove()">
+    <span id="navSlot"></span>
+    <span class="sp"></span>
+    <button class="hbtn news" id="newsPill" onclick="showNews()" title="What changed in the wizard and the viewers, newest first"><span class="lab">What's new</span></button>
+    <button class="hbtn upd" id="updPill" onclick="restartWizard(this)" title="Gets the latest code (git pull) and restarts the wizard in about 5 s. Recordings on the robot and the X5 are not touched. Not while recording, collecting or stitching.">Update &amp; restart</button>
+    <button class="hbtn quit" id="quitPill" onclick="quitWizard(this)" title="Stops the wizard and closes its minimised window. Recordings on the robot and the X5 are not touched. Not while recording, collecting or stitching.">Quit</button>
+  </div>
+  <div class="hdr-task"><div class="in">
+    <span class="tabs" id="tabs" role="tablist" aria-label="What to capture"></span>
+    <span class="ctx" title="The session this wizard works on, and the site, floor and route of the run"><span class="pill" id="sessPill">no session</span><span class="pill" id="presetPill"></span></span>
+    <span class="sp"></span>
+    <span class="status" aria-label="Status">
+      <span class="pill" id="x5Pill" style="display:none;cursor:pointer" onclick="x5PillCheck(this)"></span>
+      <span class="pill" id="connPill" style="display:none" title="Checked every 5 s. Out of range is normal while the robot walks its route: everything keeps recording on the robot and the X5."></span>
+      <span class="pill" id="recPill" style="display:none"></span>
+      <span class="pill on spin" id="jobPill" style="display:none"></span>
+    </span>
+  </div></div>
 </header>
 <main>
   <nav id="nav"></nav>
@@ -153,7 +189,7 @@ if (S.v !== 4) {
 const STEPS = [
   { id: 'start', where: 'laptop', title: () => isMap() ? 'Which floor?' : 'Which run?', kind: 'start',
     what: () => `Type or pick the site, the floor${isMap() ? ' to map' : ' and the route'}, then press <b>Start this run</b>. That makes the session folder (or pick one you made earlier today).`,
-    expect: 'The session name shows at the top right.' },
+    expect: 'The session name shows in the bar under the page buttons, next to Route capture | Map a floor.' },
   { id: 'staged', where: 'robot', title: 'Stage the changes', kind: 'staged', when: () => P().staged,
     what: 'Before the run, at or near stops. Write each one in <code>staged_changes.txt</code> and take a phone photo.',
     checks: ['Moved a box (about 0.5 m or more)', 'Added a tagged "defect" (e.g. taped sign "DEFECT 1")', 'Opened a door that was closed last time (or the other way round)'],
@@ -250,7 +286,7 @@ function header() {
   document.getElementById('presetPill').textContent = P().label;
   const sp = document.getElementById('sessPill');
   if (ST.offline) { sp.textContent = 'wizard window closed?'; sp.className = 'pill bad'; }
-  else { sp.textContent = S.session ? 'session: ' + S.session : 'no session'; sp.className = 'pill' + (S.session ? ' on' : ''); }
+  else { sp.textContent = S.session ? S.session : 'No session yet'; sp.className = 'pill' + (S.session ? ' on' : ''); }
   sp.title = ST.dataRoot ? `Sessions are saved in ${ST.dataRoot}\\sessions${S.session ? '\\' + S.session : ''}` : '';
   if (needsSetup() && !ST.offline) { sp.textContent = 'set the data folder (step 1)'; sp.className = 'pill bad'; }
   // what is running in the background, whichever step is open; click to go to its step
@@ -263,14 +299,14 @@ function header() {
   jp.style.display = J.length && !ST.offline ? '' : 'none';
   jp.innerHTML = J.map(([t, step, s]) => `<span style="cursor:pointer" onclick="goStep('${step}')" title="${esc(s)}: runs on while other steps are open. Click to see it.">● ${esc(t)}</span>`).join(' · ');
   const rp = document.getElementById('recPill');
-  rp.style.display = S.rec ? '' : 'none'; if (S.rec) { rp.textContent = `● robot recording since ${S.rec}`; rp.className = 'pill on'; }
+  rp.style.display = S.rec ? '' : 'none'; if (S.rec) { rp.textContent = `Robot recording since ${S.rec}`; rp.className = 'pill on'; }
   const cp = document.getElementById('connPill'), C = ST.conn;
   cp.style.display = C && !ST.offline && C.checked ? '' : 'none';
   if (C && C.checked) {
     const ago = s => s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
-    const [t, cls] = C.hop ? ['laptop on the X5 Wi-Fi for a moment', 'pill']
-      : C.robot ? [`robot connected${C.nav ? ` · ${C.nav}` : ''}`, 'pill on']
-      : [`robot out of range${C.lastSeen ? ` for ${ago((C.now - C.lastSeen) / 1000)}` : ''}${S.rec ? ' – still recording on the robot' : ''}`, S.rec ? 'pill warn' : 'pill bad'];
+    const [t, cls] = C.hop ? ['Laptop on the X5 Wi-Fi for a moment', 'pill']
+      : C.robot ? [`Robot connected${C.nav ? ` · ${C.nav}` : ''}`, 'pill on']
+      : [`Robot out of range${C.lastSeen ? ` for ${ago((C.now - C.lastSeen) / 1000)}` : ''}${S.rec ? ' – still recording on the robot' : ''}`, S.rec ? 'pill warn' : 'pill bad'];
     cp.textContent = t; cp.className = cls;
     cp.title = `Laptop Wi-Fi: ${C.ssid || 'not connected'}${C.rejoin ? `\n${C.rejoin}` : ''}\nChecked every 5 s. Out of range is normal while the robot walks its route: everything keeps recording on the robot and the X5.${C.nav ? `\nNavigation: ${C.nav} (read-only log, robot\\navstate.jsonl)` : ''}`;
   }
@@ -508,7 +544,7 @@ function body(s) {
         <div class="label">2. Record</div>${tickHtml(s, 0)}
         <div>Press <b>Start all recording</b>: one press starts the robot's path recording, its front and rear cameras and the X5. Then start the saved route on the controller. The robot walks it by itself; keep people out of the X5's view at the stops. When it is back at the start, press <b>Stop all recording</b>.</div>
         <div class="row"><button class="b primary" onclick="doRun(this,'runStart','run')">Start all recording</button><button class="b stop" onclick="doRun(this,'runStop','run')">Stop all recording</button><button class="b" onclick="doRun(this,'runStatus','run')">Is it recording?</button></div>
-        <div class="warnbox" id="connWait" style="display:none"><b>Robot out of range.</b> Normal while it walks the route: everything keeps recording on the robot and the X5. Stop once the top bar shows <b>robot connected</b> again. (If it stays out of range with the robot next to you, join the robot Wi-Fi by hand.)</div>${outBox('run')}
+        <div class="warnbox" id="connWait" style="display:none"><b>Robot out of range.</b> Normal while it walks the route: everything keeps recording on the robot and the X5. Stop once the top bar shows <b>Robot connected</b> again. (If it stays out of range with the robot next to you, join the robot Wi-Fi by hand.)</div>${outBox('run')}
         ${tickHtml(s, 1)}${tickHtml(s, 2)}
         <div class="label">3. Something went wrong</div>
         <div>Start over: stops everything, then deletes or sets aside only what this start recorded (you see the list first). Delete also deletes this attempt's X5 clip (only that clip); set aside leaves it on the card. Then bring the robot back to the start and start again here.</div>
@@ -520,7 +556,7 @@ function body(s) {
         <div class="label">2. Start recording</div>
         <div>Press <b>Start all recording</b>: the robot's front and rear cameras and the X5 start (no path recording: the new map holds the mapping path).</div>
         <div class="row"><button class="b primary" onclick="doRun(this,'runStart','run')">Start all recording</button><button class="b" onclick="doRun(this,'runStatus','run')">Is it recording?</button></div>
-        <div class="warnbox" id="connWait" style="display:none"><b>Robot out of range.</b> Everything keeps recording on the robot and the X5. Stop once the top bar shows <b>robot connected</b> again.</div>${outBox('run')}
+        <div class="warnbox" id="connWait" style="display:none"><b>Robot out of range.</b> Everything keeps recording on the robot and the X5. Stop once the top bar shows <b>Robot connected</b> again.</div>${outBox('run')}
         <div class="label">3. Map</div>
         <div>In your SSH window, start mapping (it names the map <code>${esc(P().mapName)}-&lt;date&gt;-&lt;time&gt;</code>; the old maps stay on the robot):</div>
         ${cmdHtml('connect', 'ssh user@10.21.31.106')}${cmdHtml('start mapping', `sudo drmap mapping -n ${P().mapName}`)}${tickHtml(s, 0)}

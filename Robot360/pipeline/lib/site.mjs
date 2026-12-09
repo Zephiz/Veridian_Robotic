@@ -341,39 +341,54 @@ export function renderReport(site, doc, runId, { base = '/' } = {}) {
   const thumb = it => it.snapshot && !String(it.snapshot).startsWith('data:image') ? `<img class="th" src="${base}run/${esc(R.id)}/${esc(it.snapshot)}" alt="">` : '<div class="th none">no picture</div>';
   const issueRow = ({ it, v }, extra) => `<tr><td>${thumb(it)}</td><td><a href="${base}run/${esc(R.id)}/#note=${it.num}">#${it.num}</a></td><td>${esc(it.category)}<div class="dim">${esc(SEV[(it.severity || 1) - 1] || '')}</div></td>
     <td>${esc(it.notes || '')}${it.author ? `<div class="dim">noted by ${esc(it.author)}</div>` : ''}</td>${extra(it, v)}</tr>`;
-  const table = (title, list, head, extra, empty) => `<h2>${title} <span class="n">${list.length}</span></h2>` + (list.length ? `<table><tr><th></th><th>#</th><th>Category</th><th>Note</th>${head}</tr>${list.map(x => issueRow(x, extra)).join('')}</table>` : `<p class="dim">${empty}</p>`);
+  const table = (title, list, head, extra, empty) => `<h2>${title} <span class="n">${list.length}</span></h2>` + (list.length ? `<table class="iss"><tr><th></th><th>#</th><th>Category</th><th>Note</th>${head}</tr>${list.map(x => issueRow(x, extra)).join('')}</table>` : `<p class="dim">${empty}</p>`);
   const stopRows = Rt.stops.map(s => { const m = R.stops.find(q => q.n === s.n);
-    return `<tr class="${m ? '' : 'miss'}"><td>${s.n}</td><td>${esc(s.name || '')}</td><td>${m ? 'reached' : '<b>missed</b>'}</td><td>${m ? fmtT(m.t) : ''}</td><td>${m ? (m.d * 100).toFixed(0) + ' cm' : ''}</td>
+    return `<tr class="${m ? '' : 'miss'}"><td>${s.n}</td><td>${s.name ? esc(s.name) : '<span class="dim">not named</span>'}</td><td>${m ? 'reached' : '<b>missed</b>'}</td><td>${m ? fmtT(m.t) : ''}</td><td>${m ? (m.d * 100).toFixed(0) + ' cm' : ''}</td>
       <td>${m ? `<a href="${base}compare.html?run=${esc(R.id)}&stop=${s.n}"><img class="th" src="${base}thumb/${esc(R.id)}/${m.frame}.jpg" alt=""></a>` : ''}</td></tr>`; }).join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(site.name)} · ${esc(F.name)} · ${esc(R.label)} - run report</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(site.name)} · ${esc(F.name)} · ${esc(R.label)} - run report</title>
 <style>
- body { font: 13px/1.45 "Segoe UI", system-ui, sans-serif; color: #1b1f27; margin: 28px auto; max-width: 960px; padding: 0 20px; }
- h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 26px 0 8px; border-bottom: 1px solid #ccd; padding-bottom: 4px; }
- .n { background: #e8ebf2; border-radius: 10px; padding: 0 8px; font-size: 12px; } .dim { color: #687080; font-size: 12px; }
- table { border-collapse: collapse; width: 100%; } td, th { text-align: left; padding: 5px 8px; border-bottom: 1px solid #e3e6ee; vertical-align: top; } th { font-size: 12px; color: #687080; font-weight: 600; }
- .facts td:first-child { color: #687080; width: 180px; } .th { width: 120px; height: 68px; object-fit: cover; border-radius: 4px; display: block; background: #eef0f4; } .none { font-size: 11px; color: #99a; text-align: center; line-height: 68px; }
- tr.miss td { color: #b3261e; } .state { font-weight: 600; } .warn { color: #b3261e; } a { color: #0b62c4; }
- .bar { display: flex; gap: 10px; margin: 10px 0 0; } .bar a { font-size: 12px; } @media print { .bar { display: none; } body { margin: 0 auto; } a { color: inherit; text-decoration: none; } }
+ body { font: 13px/1.5 "Segoe UI", system-ui, sans-serif; color: #1b1f27; margin: 32px auto; max-width: 960px; padding: 0 24px; background: #fff; }
+ .eyebrow { font-size: 12px; color: #687080; letter-spacing: .02em; } h1 { font-size: 22px; margin: 2px 0 0; font-weight: 600; line-height: 1.3; }
+ .when { color: #3c4350; font-size: 14px; margin-top: 2px; }
+ h2 { font-size: 14px; margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #dde1e8; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+ .n { background: #eef0f4; color: #3c4350; border-radius: 10px; padding: 0 8px; font-size: 12px; font-weight: 600; } .dim { color: #687080; font-size: 12px; }
+ .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0 4px; }
+ .tile { border: 1px solid #dde1e8; border-radius: 12px; padding: 12px 14px; } .tile .k { font-size: 12px; color: #687080; } .tile .v { font-size: 24px; font-weight: 600; line-height: 1.2; margin-top: 2px; font-variant-numeric: tabular-nums; }
+ .tile.warn { border-color: #f1c6c2; background: #fdf3f2; } .tile.warn .v { color: #b3261e; }
+ table { border-collapse: collapse; width: 100%; } td, th { text-align: left; padding: 8px; border-bottom: 1px solid #e8ebf0; vertical-align: top; } th { font-size: 11px; color: #687080; font-weight: 600; padding-top: 0; }
+ .facts td { padding: 6px 8px; } .facts td:first-child { color: #687080; width: 180px; padding-left: 0; }
+ .th { width: 120px; height: 68px; object-fit: cover; border-radius: 6px; display: block; background: #eef0f4; } .none { font-size: 11px; color: #99a; text-align: center; line-height: 68px; }
+ tr.miss td { color: #b3261e; } .state { font-weight: 600; } .warn { color: #b3261e; } a { color: #0b62c4; text-decoration: none; } a:hover { text-decoration: underline; }
+ .bar { display: flex; gap: 8px; margin: 14px 0 0; flex-wrap: wrap; } .bar a { font-size: 12px; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 1px solid #dde1e8; border-radius: 8px; color: #1b1f27; text-decoration: none; } .bar a:hover { background: #f3f5f8; }
+ table.iss td:first-child, table.iss th:first-child { width: 136px; padding-left: 0; } table.iss td:nth-child(2) { width: 40px; } .stops td:first-child, .stops th:first-child { width: 48px; } .stops td:last-child { width: 136px; }
+ .foot { margin-top: 32px; padding-top: 12px; border-top: 1px solid #e8ebf0; }
+ @media (max-width: 640px) { body { margin: 16px auto; padding: 0 14px; } .tiles { grid-template-columns: repeat(2, 1fr); } .facts td:first-child { width: 120px; } .th { width: 88px; height: 50px; } td, th { padding: 6px 4px; } }
+ @media print { .bar { display: none; } body { margin: 0 auto; padding: 0; } a { color: inherit; text-decoration: none; } h2 { break-after: avoid; } tr, .tile { break-inside: avoid; } }
 </style></head><body>
-<div class="dim">${esc(site.name)} · run report</div>
-<h1>${esc(F.name)} · ${esc(Rt.name)} · ${esc(R.label)}</h1>
+<div class="eyebrow">${esc(site.name)} · Run report</div>
+<h1>${esc(F.name)} · ${esc(Rt.name)}</h1>
+<div class="when">${esc(R.label)} · ${esc(R.kind)} run · ${fmtDur(R.duration)}</div>
 <div class="bar"><a href="${base}">Site page</a><a href="${base}run/${esc(R.id)}/">Open this run in the 360 viewer</a><a href="javascript:print()">Print / save as PDF</a></div>
+<div class="tiles">
+<div class="tile${R.stopsReached < R.stopsTotal ? ' warn' : ''}"><div class="k">Stops reached</div><div class="v">${R.stopsReached} of ${R.stopsTotal}</div></div>
+<div class="tile"><div class="k">New issues</div><div class="v">${fresh.length}</div></div>
+<div class="tile${open.some(x => x.v.state === 'not checked') ? ' warn' : ''}"><div class="k">Still open</div><div class="v">${open.length}</div></div>
+<div class="tile"><div class="k">Closed this run</div><div class="v">${closed.length}</div></div>
+</div>
 <h2>Run</h2><table class="facts">
 <tr><td>Start - end</td><td>${esc(R.start.replace('T', ' '))} - ${esc(R.end.slice(11, 16))} (${fmtDur(R.duration)})</td></tr>
 <tr><td>Kind</td><td>${esc(R.kind)} run${prev ? `, previous run on this route ${esc(prev.label)}` : ', first run on this route'}</td></tr>
 <tr><td>Map</td><td>${esc(R.map || '?')}</td></tr>
-<tr><td>Stops reached</td><td>${R.stopsReached} of ${R.stopsTotal}</td></tr>
-<tr><td>Issues</td><td>${fresh.length} new, ${open.length} still open, ${closed.length} closed this run</td></tr>
 <tr><td>Processing check</td><td>${R.verdict ? esc(R.verdict) : 'not recorded'}${R.report ? ` · <a href="${base}run/${esc(R.id)}/session/${esc(R.report)}">QA report</a>` : ''}</td></tr>
 <tr><td>Point cloud</td><td>From the mapping run of map ${esc(R.map || '?')}${R.kind === 'Route' ? ' (not re-scanned on this run: measurements describe the mapping day)' : ''}</td></tr>
 </table>
 <h2>Stops <span class="n">${R.stopsReached} / ${R.stopsTotal}</span></h2>
-${Rt.stops.length ? `<table><tr><th>Stop</th><th>Name</th><th></th><th>Video time</th><th>From the stop</th><th>Still</th></tr>${stopRows}</table>` : '<p class="dim">No stops on this route yet.</p>'}
+${Rt.stops.length ? `<table class="stops"><tr><th>Stop</th><th>Name</th><th>Status</th><th>Video time</th><th>From the stop</th><th>Still</th></tr>${stopRows}</table>` : '<p class="dim">No stops on this route yet.</p>'}
 ${table('New this run', fresh, '<th>Status</th>', it => `<td>${esc(it.status)}</td>`, 'No new issues raised in this run.')}
 ${table('Still open', open, '<th>This run</th><th>Open for</th>', (it, v) => `<td class="state ${v.state === 'not checked' ? 'warn' : ''}">${esc(OBS_LABEL[v.state] || v.state)}${v.obs ? `<div class="dim">by ${esc(v.obs.by)}${v.obs.note ? ': ' + esc(v.obs.note) : ''}</div>` : ''}</td><td>${v.daysOpen} day${v.daysOpen === 1 ? '' : 's'}<div class="dim">since ${esc((runOf(site, it.firstRun) || {}).label || '?')}</div></td>`, 'Nothing carried over from earlier runs.')}
 ${table('Closed this run', closed, '<th>Closed by</th>', it => `<td>${it.closed && it.closed.by ? esc(it.closed.by) : '<span class="warn">no name typed</span>'}${it.closed && it.closed.note ? `<div class="dim">${esc(it.closed.note)}</div>` : ''}</td>`, 'No issues closed in this run.')}
 ${meas.length ? table('Measurements', meas, '<th></th>', () => '<td></td>', '') : ''}
-<p class="dim" style="margin-top:30px">Made by Robot360 ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC. Issue states are what a person marked while looking at this run; nothing is closed automatically.</p>
+<p class="dim foot">Made by Robot360 ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC. Issue states are what a person marked while looking at this run; nothing is closed automatically.</p>
 </body></html>`;
 }
 export function writeReports(siteDir, site, doc) {

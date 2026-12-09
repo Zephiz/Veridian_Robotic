@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 9 Dec 2026
+- Site page, Compare, run report and the wizard's top bar redesigned: the site page shows the floor (plan, stops, issues) first with the inspections beside it; Compare has Play and speed in the bottom bar; the run report has summary tiles and a Print button at the top; the wizard's top bar is two tidy rows (pages and actions, then capture mode, session and status). "On a phone" on the site page is now called Share.
 - 360 clicks, notes and measurements land more steadily: the small sideways wobble of the camera direction with each step is smoothed out in processing (runs processed from now on).
 - One layout everywhere: the page bar is buttons again on every page, with Feedback as its last button (also in the wizard). In the 360 view and the cloud the ruler and Note sit bottom right above zoom, full screen and Help are in the play bar, menus no longer cover the play bar, and repeated text (Floor plan, the time in the run box) is gone.
 - Steady view (on by default, Display menu): the 360 view turns smoothly with the robot instead of shaking with every step. Measuring is not affected.
