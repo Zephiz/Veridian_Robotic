@@ -73,37 +73,66 @@ Legend: **keep** (stays where it is), **move** (to where it says), **cut** (remo
 | Notes list, Measurements list | beside the rail / bottom right | **keep**. |
 | Help box | centre | **keep**; its Feedback line says where the button is now. |
 
-### Site page (site-viewer/site.html)
+### Site page (site-viewer/site.html), second pass (Hafiz 9 Dec, evening)
+The first pass only cut text. The page still put the inspection list in the wide column (mostly empty) and squeezed
+the plan, stops and issues into a 520 px column; floor tabs sat inside a card while the inspections covered every
+floor; "Level 3" was said three times; run rows were sentences; links were blue text that looked like buttons.
+
+Layout: **top bar** (app bar · site name and "N runs · N floors" · page actions right), then **the floor** as the
+main column (it is what people work on: plan, stops, issues) and **Inspections** as a 380 px column beside it that
+stays in view while the floor scrolls (340 px under 1280 px; one column under 960 px, floor first).
+
 | Item | Was | Decision |
 | :- | :- | :- |
-| Top bar: app bar, site name, "4 runs · 2 floors" | one row | **keep**; Feedback now comes from the app bar (the page's own slot is cut). |
-| "built Dec 9, 05:46 PM" | top right text | **move** into the tooltip of Look for new runs. |
-| Look for new runs, On a phone | top right | **keep**. |
-| Inspections heading hint "newest first; runs recorded within 4 hours…" | under the heading | **cut** to a tooltip on the heading. |
-| Floor tabs, plan, stop pictures, Open 360 | right column | **keep**. |
-| Plan legend paragraph ("Numbered circles are the route's stops…") | under the plan | **cut** to one line: "Circles: stops · dots: issues". |
-| Issues footnote ("Each run's column shows…") | under the issues list | **cut** to the panel heading's tooltip. |
+| Site name, facts | top bar | **keep**, one line; the name shortens with … on a phone. |
+| Look for new runs | text button | **keep** with a ↻ icon (spins while looking); the toast says what it found ("1 new run added" / "Up to date: 3 runs"), not "Site rebuilt from the sessions". Icon only on phones. |
+| On a phone | text button | **renamed Share**, with the share icon the 360 view's rail uses: same job (QR for this Wi-Fi, Share outside), same name on every page. Icon only on phones. |
+| Floor tabs | inside the plan card | **move** above the floor column as a segmented control with each floor's open issues as a count; it picks what the plan, stops and issues below show. |
+| Floor title "Level 3" under the tabs | heading | **cut**: the selected tab says it. "3 runs" stays at the right of the tab row; the map name is its tooltip. |
+| Plan legend sentence | text under the plan | **replaced** by a legend with the real marks: Stop, Open issue, In progress, Closed; "Click a stop to compare it across runs" at its right (desktop). |
+| Stop cards | picture, number + name box, Open 360, run date, Compare | **picture first** with the stop number on it (top left) and the run it is from (bottom right); the name is an inline field (no box until hover or focus); Open 360 and Compare as two equal buttons at the bottom. |
+| Issues heading, "3 open, 0 closed", Open / Closed / All | three rows | **merge** into one row: Issues · [Open 3 · Closed 0 · All] · categories at the right. The counts live in the filter they belong to. |
+| Issue table | picture, #, issue, first seen, each run, Close… | **#** joins the issue line (#1 · category · severity · status), each run is one chip per line ("4 Dec 14:30 · not checked"). On a phone each issue is a card (picture beside the text, runs and Close… below) instead of a table that scrolled sideways. |
+| Inspection group heading | "Tue 8 Dec 2026 · Level 3" | **keep**, floors in grey. |
+| Run row | time + date under it, then "Level 3 · route · Route run · 0:37 / Stops 3/3 · issues: 0 new, 3 open (3 not checked), 0 closed" | **time** only (the date is the group heading); line 1 "Route run · route · 0:37" (the floor only when the inspection covered more than one); line 2 **status chips** that appear only when they say something: Stops 3/3 (amber when one was missed), 3 new, 3 open, 3 not checked, closed; actions below: Open 360 (primary), Compare, Report. |
+| Buttons that are links | blue text | **neutral** text like every other button; only Open 360 is the accent (primary). |
+| Sizes | 30 px controls, 7/10 px radius | UI system sizes: 32 px (40 on touch), 8 px controls, 12 px cards, 16 px gaps. |
 
-### Compare page (site-viewer/compare.html)
+### Compare page (site-viewer/compare.html), second pass
 | Item | Was | Decision |
 | :- | :- | :- |
-| App bar, "Level 3 · hallway", Feedback | top left | **keep**; Feedback from the app bar. |
-| Stop ‹ select ›, Play, speed, Split view \| Reveal, Look ahead, ? | top bar | **keep**. |
-| Run picker per side "video still, 1920 px · 0 cm from the stop" | over each picture | **cut** "video still, 1920 px": keeps "4 cm from the stop"; the source is in the tooltip. |
+| Top bar | app bar · title · stop ‹ › · ▶ Play · speed · Split view · Reveal · Look ahead · ? | **only where and how to look**: app bar · "Level 3 · route" · stop stepper (‹ select › joined into one control) · right: [Split view · Reveal] segmented, Look ahead (icon + text; icon only on phones). |
+| ▶ Play, speed | top bar, far from the timelines | **move** to the player at the bottom, left of the two timelines, like the 360 view's player (rule 1: the player is at the bottom). |
+| ? Help | top bar | **move** to the player's right end, as in the 360 view. On a stacked phone the player's first row is Play · speed · Help. |
+| 🔒 Linked | between the panes | **keep**: it is literally about the two sides. |
+| Each side's date picker, distance, 360 | bottom of its pane | **keep** (just above its own timeline); slightly larger controls. |
+| Strip of stills | "stop 3" on every picture | **said once** at the start of the strip: "Stop 3 · in every run"; each picture keeps its date (and "missed"). |
 
-### Run report (site-viewer, printed)
-| Item | Decision |
-| :- | :- |
-| App bar | **keep** (hidden when printed). |
-| Everything else | **keep**: it is a document for print; its layout is already plain. |
-
-### Capture Wizard (wizard/index.html)
+### Run report (lib/site.mjs renderReport; served with the bar by site-viewer/serve.mjs)
 | Item | Was | Decision |
 | :- | :- | :- |
-| Logo, app bar | top left | **keep**. |
-| Feedback | bottom left corner | **move** into the app bar, like every page. |
-| Route capture \| Map a floor, session chip, X5 / robot / session status chips, What's new, Update & restart, Quit | header | **keep**. |
-| Steps list, step card, Back / Next | body | **keep** (Hafiz has tuned the wizard steps; out of scope here). |
+| Top | the bar squeezed into the document column, a lone "Print / save as PDF" link under the title | a **white bar across the page** (like the wizard): the Robot360 bar left (now with Feedback, as on every page), **Print / save as PDF** as the one green button right. Not printed. |
+| Title | "Level 3 · route · 1 Dec 09:00" | **eyebrow** "site · Run report", **title** "Level 3 · route", **line** "1 Dec 09:00 · Route run · 0 min 41 s". |
+| Stops reached, issue counts | two rows in the facts table | **four tiles** at the top: Stops reached, New issues, Still open, Closed this run (red when a stop was missed or an open issue was not checked). The facts table keeps start, kind, map, processing check, point cloud. |
+| Stops table | an empty header over "reached" | header **Status**; an unnamed stop says "not named". |
+| Phones | 980 px desktop page shrunk | **viewport set**: tiles two by two, tables fit. |
+| Print | | headings stay with their table, rows and tiles don't split. |
+
+### Capture Wizard top bar (wizard/index.html; Hafiz 9 Dec: "the wizard top bar needs to be redesigned on the navigation part")
+Was one row of eleven look-alike pills: page bar, Route capture | Map a floor, "site? floor? · route", X5, robot,
+session, What's new, Update & restart, Quit. Status and actions looked the same, and at 1366 px it broke into two
+rows with What's new / Update / Quit stranded on the left.
+
+Now **two rows, each with one job**:
+1. **App bar** (white, full width): logo · Robot360 bar (with Feedback) · right: What's new (quiet, ✦), Update &
+   restart (↻), Quit (⏻, red on hover). Real buttons with icons, so they read as actions. Under 1100 px What's new
+   is icon only; on phones all three are icons.
+2. **Task bar** (light grey, lined up with the steps and the step card below): Route capture | Map a floor · the
+   session in bold and the run's site / floor / route in grey (was two pills) · right: **status chips** with a
+   coloured dot (green connected / recording, amber, red out of range, grey not checked): X5, robot, recording,
+   what runs in the background. Clicking the X5 chip still checks the X5.
+The title "Robot360 capture wizard" (hidden under 1700 px anyway) is cut: the logo and the filled Wizard say it.
+Not changed: the steps list, the step cards, and the wizard body on phones (it is a laptop tool).
 
 ## 3. Self-critique, before building
 
@@ -119,5 +148,12 @@ Legend: **keep** (stays where it is), **move** (to where it says), **cut** (remo
   measurements list on real runs, so it stays at the top, moved into the free space so it never covers the bar.
 - *Moving the site run bar under the app bar:* in a site run the top centre is now free, so the picture's middle is
   clear, which is where people look.
+- *Site page: floor or inspections as the main column?* The floor. People open the site page to see the plan,
+  the stops and the open issues; the run list is an index into the runs, and as a side column it stays in view.
+- *Compare: Play at the top or the bottom?* Bottom, next to the timelines it moves, so there is one place for
+  playback on every page; the top bar now only says where you are and how you look.
+- *Wizard: one row or two?* Two. One row did not fit at 1366 px and wrapped at random; two rows separate the app
+  (pages, update, quit) from the task (what you capture, the session, the robot and X5), and the second row lines up
+  with the steps below.
 - *Not changed on purpose:* colours (blue on dark pages, green on the wizard and report) and the wizard's steps.
   One brand accent everywhere would be a separate decision for Hafiz.

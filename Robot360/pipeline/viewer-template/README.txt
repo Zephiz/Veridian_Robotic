@@ -77,7 +77,7 @@ Phones, tablets and laptops on the same Wi-Fi as the PC running the viewer can o
   ROBOT360_LOCAL_ONLY=1) keeps it to this PC. --lan, the old switch, is no longer needed. Firewall help:
   Robot360\README.txt, SHARING.
 People on other networks (9 Dec): Share > Open on a phone or tablet > Outside this network, on this PC (also in the
-  wizard and the site viewer's "On a phone"). outside.mjs runs a Cloudflare quick tunnel (cloudflared, downloaded
+  wizard and the site viewer's Share). outside.mjs runs a Cloudflare quick tunnel (cloudflared, downloaded
   once into %LOCALAPPDATA%\Robot360) to a small gate in this server: view only, or can edit with a password; it ends
   with Stop or when this window closes. outside-ui.js draws the box. Robot360\README.txt, SHARING.
 

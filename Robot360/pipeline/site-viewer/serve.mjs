@@ -273,9 +273,13 @@ function withNav(page, id) {
     '360': { href: `/run/${e(R.id)}/`, tip: `${R.label} in the 360 view` },
     compare: same.length > 1 && R.stops.length ? { href: `/compare.html?run=${e(R.id)}&stop=${R.stops[0].n}`, tip: `${R.label} side by side with another run, at its first stop` } : { off: 'Only one run of this route so far: nothing to compare yet' },
   };
-  const js = `<script src="/nav.js"></script><script>(() => { if (!window.R360Nav) return; const slot = document.createElement('div'); slot.className = 'navrow'; document.body.prepend(slot);
-  R360Nav.mount(slot, { page: 'report', theme: 'light', label: () => ${JSON.stringify(R.label)}, links: ${JSON.stringify(links).replace(/</g, '\\u003c')} }); document.body.classList.add('has-nav'); })();</script>`;
-  const css = '<link rel="stylesheet" href="/nav.css"><style>.navrow { margin: -12px 0 14px; } .has-nav .bar a:not([href^="javascript"]) { display: none; } @media print { .navrow { display: none; } }</style>';
+  // a white bar across the top like the wizard's: the Robot360 bar on the left, Print on the right (the report's own
+  // Print link, moved there); the report's other links are the bar's places, so they are hidden
+  const js = `<script src="/nav.js"></script><script>(() => { if (!window.R360Nav) return; const top = document.createElement('header'); top.className = 'navrow'; document.body.prepend(top);
+  R360Nav.mount(top, { page: 'report', theme: 'light', label: () => ${JSON.stringify(R.label)}, links: ${JSON.stringify(links).replace(/</g, '\\u003c')} });
+  const bar = document.querySelector('.bar'); if (bar) { const g = document.createElement('span'); g.className = 'grow'; top.append(g, bar); } document.body.classList.add('has-nav'); })();
+  window.feedbackContext = () => (${JSON.stringify({ site: site.name, run: R.id, where: R.label + ' · run report' }).replace(/</g, '\\u003c')});</script><script src="/feedback.js"></script>`;
+  const css = '<link rel="stylesheet" href="/feedback.css"><link rel="stylesheet" href="/nav.css"><style>.navrow { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; margin: -32px calc(50% - 50vw) 24px; padding: 10px max(14px, calc(50vw - 50%)); background: #fff; border-bottom: 1px solid #dde1e8; } .navrow .grow { flex: 1; } .navrow .bar { margin: 0; } .navrow .bar a[href^="javascript"] { background: #1f7a52; border-color: #1f7a52; color: #fff; font-weight: 600; } .navrow .bar a[href^="javascript"]:hover { background: #196644; } .has-nav .bar a:not([href^="javascript"]) { display: none; } @media (max-width: 640px) { .navrow { margin-top: -16px; padding: 8px 14px; } } @media print { .navrow { display: none; } }</style>';
   return page.replace('</head>', css + '</head>').replace('</body>', js + '</body>');
 }
 

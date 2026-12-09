@@ -11,7 +11,7 @@ Plan and reasons: docs/design/INSPECTION_VIEWER_PLAN.md.
    if session.json inputs.map doesn't name it. One map per floor; runs on another map are left out until aligned.
 2. Process the run as usual. "process" rebuilds the site at the end; by hand: robot360 site build office
 3. Open it: "Open Site.cmd" (or robot360 view --site office). http://127.0.0.1:8370/
-   Phones and tablets on the same Wi-Fi: the printed address or QR code (or "On a phone" at the top of the page).
+   Phones and tablets on the same Wi-Fi: the printed address or QR code (or Share at the top right of the page).
    --local-only keeps it to this PC.
 
 What you get
