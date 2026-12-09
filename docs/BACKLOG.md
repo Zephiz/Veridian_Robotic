@@ -42,9 +42,12 @@ being answered (/feedback). Struck through once answered.
   code": the options, the phone QR code and the outside QR code stacked into one long menu that had to be scrolled.~~
   Fixed 9 Dec: a picked option shows on its own with "‹ All share options"; Share outside is its own entry.
 - fb-20261209-182354-feb9 (9 Dec 18:21, site viewer run page, 360 view): "this should be collapse into a dropdown to
-  save space". Open.
-- fb-20261209-182552-b1af (9 Dec 18:24, site viewer run page, 360 view): the 360 and the cloud should have the same
-  menu (number of icons), so switching between them doesn't feel odd: fold the cloud's extra icons into the menu. Open.
+  save space". Done 9 Dec: over the 360 picture the Robot360 bar is always ‹ Back + one "360 ▾" menu. Kept for now
+  (Hafiz 10 Dec 00:39): he plans to change the nav bar to buttons and will edit this item (Sent earlier > Edit).
+- ~~fb-20261209-182552-b1af (9 Dec 18:24, site viewer run page, 360 view): the 360 and the cloud should have the same
+  menu (number of icons), so switching between them doesn't feel odd: fold the cloud's extra icons into the menu.~~
+  Fixed 9 Dec: both rails have 10 buttons; the cloud's Robot / Free / Top are one View menu, what is drawn one Show
+  menu, Measure takes Note's place, the LAS download moved into Share.
 
 ## After the demo
 
@@ -101,6 +104,12 @@ Measuring and as-built
 
 Feedback button
 - ~~"Sent earlier": click a picture to see it large, open an item to read its whole note and answer.~~ Done 9 Dec.
+- ~~Marking bar as icons, like the Robot360 bar, after a snipping tool, with + to keep snips from several pages (wizard,
+  site, 360, compare) on one item (Hafiz 9 Dec 18:31).~~ Done 9 Dec: Snip, Add (+), Whole screen, Note (n), Close, Sent
+  earlier. Kept snips wait on this PC (temp folder, one list per device) until the note is sent.
+- ~~Edit or delete a sent item from Sent earlier (Hafiz 9 Dec 18:36).~~ Done 9 Dec: Edit (note, kind, name, pictures off
+  and on, kept snips) and Delete (asks first). The version before goes to feedback/history/, a deleted item to
+  feedback/deleted/. An item edited after its answer counts as open again.
 
 Sharing and access
 - JKR-facing outputs without our tools: a static viewer, an index page per site with runs by date (plan 4.8), then hosted.

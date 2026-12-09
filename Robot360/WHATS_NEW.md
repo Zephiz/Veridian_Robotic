@@ -5,6 +5,10 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 9 Dec 2026
+- Feedback bar is now icons (Snip, Add +, Whole screen, Note, Close, Sent earlier). With + you keep snips from several pages (wizard, site, 360, compare) and send them in one note.
+- Sent earlier: edit an item you sent (note and pictures) or delete it.
+- 360 view: the page bar is one "360 ▾" menu next to Back, so it covers less of the picture.
+- Point cloud: the rail has the same buttons as the 360 view; Robot / Free / Top are in one View menu, what is drawn in a Show menu, and the LAS download is in Share.
 - Ruler: Snap to edges is a button in the measuring bar, on by default. Clicking one door side then the other gives the door's width and height.
 - Processing lines the 360 video up with the building's corners and door frames, so the picture and the point cloud agree better. The QA report shows how much each run was turned.
 - One bar on every page, top left: ‹ Back · Wizard · Site · 360 · Compare · Report. Back returns to where you were, at the same moment and looking the same way. On a phone the places fold into one menu.

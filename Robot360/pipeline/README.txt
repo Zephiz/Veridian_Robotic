@@ -85,6 +85,10 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              It sends feedback: serve a scratch data folder (ROBOT360_DATA=<scratch>), never Robot360_Data
   test\feedback-earlier-browser.mjs  "Sent earlier": a picture opens large (arrows through the added ones), an item opens
                              with its whole note, pictures and answer, Esc steps back; phone (15). Sends one item: scratch data only
+  test\feedback-snips-browser.mjs  the marking bar as icons; + keeps snips for one note across pages (two servers);
+                             Note sends them all; edit and delete from Sent earlier; the 360 view's bar folded into
+                             one menu (feb9); the same rail size in 360 and Cloud (b1af); phone (23). Scratch data only:
+                             ROBOT360_DATA and ROBOT360_FEEDBACK_KEPT=<scratch>/kept on both servers
   test\feedback-keepopen-browser.mjs  pressing Feedback leaves open menus, popovers, panels, focused fields and measuring
                              as they were, on the picture and afterwards: viewer desktop / tablet / phone, site page,
                              compare page, a run's viewer, wizard (50 checks with --site and --wizard; sends nothing)

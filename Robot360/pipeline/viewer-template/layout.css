@@ -94,3 +94,10 @@ body.ly.phone-l .ly-rail .r360nav .r360-bt, body.ly.phone-l .ly-rail .r360nav .r
 body.ly.phone-l .ly-rail .r360nav .r360-back, body.ly.phone-l .ly-rail .r360nav .r360-menu { width: 40px; padding: 0; font-size: 12px; }
 body.ui-folded .ly-topl { display: none; }
 body:not(.phone) .ly-phoneonly + .ly-grp { border-top: none; padding-top: 0; margin-top: 0; }
+/* the cloud's View and Show menus in the rail (feedback fb-20261209-182552-b1af): the chosen one is marked */
+.ly-rail .tl-menu .tl-item.on { color: var(--acc); font-weight: 600; }
+.ly-rail .tl-menu .tl-item.on::after { content: '✓'; margin-left: auto; padding-left: 8px; }
+.ly-rail .tl-menu .tl-item.on kbd { order: 2; }
+.ly-rail .tl-wrap.ly-cloudonly .tl-menu { min-width: 210px; }
+a.tl-item { color: var(--fg); text-decoration: none; box-sizing: border-box; }
+a.tl-item.ly-hidden { display: none; }

@@ -53,7 +53,7 @@ try {
   await page.click('#lySwCloud'); await page.waitForTimeout(2500); B = await boxes(page);
   check('rail fits without scrolling (Cloud)', !B.scrolls && B.rail.b <= B.bar.t);
   check('360 and Cloud buttons inside their frame (Cloud)', inside(B.b360, B.sw) && inside(B.bCl, B.sw));
-  await page.click('#lyC_free'); await page.waitForTimeout(600);
+  await page.click('#lyC_view'); await page.click('#lyC_free'); await page.waitForTimeout(600);   // View menu (b1af)
   const plan = () => page.evaluate(() => document.querySelector('#mapPanel canvas').toDataURL());
   const y0 = await page.evaluate(() => window.__cloud.cam.yaw); let turned = 0; const steps = 6;
   await page.mouse.move(760, 360); await page.mouse.down();
@@ -67,7 +67,7 @@ try {
   const y1 = await page.evaluate(() => window.__cloud.cam.yaw);
   check('free view: plan cone turns with the drag', turned === steps && Math.abs(y1 - y0) > 10, `${turned}/${steps} moves redrew the plan, view turned ${Math.abs(y1 - y0).toFixed(0)} deg`);
   // ---- 4. measurements: Clear asks, deletes all, Undo and Ctrl+Z bring them back
-  await page.click('#lyC_robot'); await page.waitForTimeout(600);
+  await page.click('#lyC_view'); await page.click('#lyC_robot'); await page.waitForTimeout(600);
   const count = () => page.evaluate(() => window.__measure.doc.items.length), n0 = await count();
   for (const [x1, y1, x2, y2] of [[600, 300, 700, 330], [800, 250, 820, 420], [500, 420, 900, 430]]) {
     await page.keyboard.press('d'); await page.waitForTimeout(200); await page.mouse.click(x1, y1); await page.waitForTimeout(150); await page.mouse.click(x2, y2); await page.waitForTimeout(250); await page.keyboard.press('Escape'); await page.waitForTimeout(150);
