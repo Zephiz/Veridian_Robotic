@@ -18,7 +18,7 @@ import { findBags, readBagPoses } from './lib/bag.mjs';
 import { readImu, activity, gyroBias, yawRate } from './lib/insv.mjs';
 import { fitRobot, xcorrMotion, audioLag } from './lib/sync.mjs';
 import { bodyShift, smoothShift } from './lib/bodyshift.mjs';
-import { buildTrack, gyroLag, findEvents, tourData } from './lib/track.mjs';
+import { buildTrack, gyroLag, findEvents, tourData, steadyCameraDirection } from './lib/track.mjs';
 import { readPcd, floorCeil, voxel, packForViewer, calibrate, yawOffsets, smoothYaw } from './lib/calib.mjs';
 import { writeReport } from './lib/qa.mjs';
 import { writeLas, checkLas, mapTime } from './lib/las.mjs';
@@ -603,7 +603,12 @@ async function main() {
   log(`  heading corrected to the map: ${yrms.toFixed(1)} deg rms, max ${ymx.toFixed(1)} deg (${yf.used} of ${yawS.length} checks clear)`);
   check('Heading matches the map', yshare >= 0.5 && ymx <= 8 ? 'ok' : 'warn', `corrected by ${yrms.toFixed(1)} deg rms (max ${ymx.toFixed(1)}), ${Math.round(yshare * 100)}% of checks clear`,
     'Every half second the lidar edges are matched with the picture, turning only. Clicks and notes land where the picture shows them.');
-  const fwd = Array.from(sm, (v, i) => v + cal.dyaw + yf.corr[i]);
+  const fwd0 = Array.from(sm, (v, i) => v + cal.dyaw + yf.corr[i]);
+  // camera direction wobble (lib/track.mjs steadyCameraDirection): smoothed over 1 s when the stitch holds the picture
+  // still in the building, before the edge alignment measures what is left
+  const sd = steadyCameraDirection(fwd0, heading, fps), fwd = sd.fwd;
+  log(sd.smoothed ? `  camera direction steadied: ${sd.wobble.toFixed(2)} deg rms of step wobble removed (the picture holds still: turns with the robot ${sd.share.toFixed(2)})`
+    : `  camera direction kept frame by frame (the picture turns with the robot: ${sd.share.toFixed(2)})`);
   images.push(...(cal.overlays || []).map((f, j) => ({ src: `align_${j + 1}.jpg`, wide: true, caption: `Frame at ${fmtT(f / fps)}: red = edges of the lidar map drawn from where the camera is calculated to be. They should sit on walls, doors and floor edges.` })));
 
   const cloudOut = join(viewer, 'data', 'cloud.bin'), cloudKey = `${VERSION}|${fileSig(map.cloud)}|${fit.D.toFixed(2)}|${N}`;
@@ -641,7 +646,7 @@ async function main() {
   // edges. Measured per frame on every run, never a fixed number; added on top of the heading check above.
   const alignFile = join(work, 'edgealign.json');
   if (existsSync(edgesOut)) {
-    const alignKey = `${VERSION}|${yawKey}|${fileSig(edgesOut)}|${N}`, STEP = 15, AW = 2048, AH = 1024;
+    const alignKey = `${VERSION}|${yawKey}|${fileSig(edgesOut)}|${N}|steady${sd.smoothed ? 1 : 0}`, STEP = 15, AW = 2048, AH = 1024;
     const camOf = f => { const h = heading[f], c = Math.cos(h * Math.PI / 180), s = Math.sin(h * Math.PI / 180);
       return { x: track.rows[f][0] + cal.dfwd * c - cal.dleft * s, y: track.rows[f][1] + cal.dfwd * s + cal.dleft * c, z: cal.cz, F: fwd[f] + h }; };
     let ea;

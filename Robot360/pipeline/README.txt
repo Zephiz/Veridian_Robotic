@@ -73,6 +73,9 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              door, a double door, an opening to the ceiling, a crate's top; door widths within 2 cm (15)
   test\edgealign-synthetic.mjs  (test:quick, no fixtures, 1 s) the edge alignment on a rendered room with known heading
                              errors (+1.3, -2.2, +0.4, +3.6 deg) found within 0.1 deg, a blank picture not a match (6)
+  test\camdir-synthetic.mjs  (test:quick, no fixtures) camera direction steadying (lib/track.mjs): a picture held still
+                             in the building has its step wobble smoothed out, drift and turns kept; a picture that
+                             turns with the robot (Studio stitch) is left exactly as it is (8)
   npm run test:maps (also in npm test; no fixtures needed, about 10 s)
                              test\maps-synthetic.mjs: map library + alignment on SYNTHETIC maps (13 checks)
   test\lan-share.mjs         network sharing: QR codes, addresses, firewall verdicts, viewer + site viewer on the network
