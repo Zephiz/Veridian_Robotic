@@ -103,6 +103,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              test\tapecheck-browser.mjs checks the tape check on it: the "mast moved" case (viewer told
                              1.35 m, video at 1.20 m), typing tape lengths, the camera height fit finding 1.20 m, Use,
                              the scale fit, the printed tape sheet and report, CSV, tablet (27)
+                             test\edges-browser.mjs checks the edge-snapping PROTOTYPE (viewer opened with ?edges=1):
+                             off by default, the room's corners found, five edge-to-edge sizes within 2 cm (8)
     test\site-synthetic.mjs  makes a synthetic site from run 003 (labelled SYNTHETIC); test\site-browser.mjs checks it (25)
     test\compare-synthetic.mjs  renders a room as three SYNTHETIC runs (no fixtures needed); test\compare-browser.mjs
                              checks compare playback on it: both sides play, follow, turn, switch dates, tablet / phone, unlinked sides turn alone (26)

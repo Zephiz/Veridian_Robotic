@@ -26,7 +26,8 @@ git history (this file before 8 Dec).
 
 ## Parked (Hafiz 9 Dec)
 
-- Explore edge detection (e.g. for measuring: snap the ruler to edges and corners in the 360 view and the cloud).
+- ~~Explore edge detection (e.g. for measuring: snap the ruler to edges and corners in the 360 view and the cloud).~~
+  Explored 9 Dec: prototype behind `?edges=1`, numbers and next steps in `docs/design/EDGE_SNAPPING.md`.
 - Measurement calibration: Claude measures chosen lengths with the ruler in the 360 view and the point cloud, the
   team measures the same lengths on site (tape or laser), and the difference calibrates the measuring. The tool is
   built (Tape check, 9 Dec, see Measuring below); still to do: the measuring and taping itself.
@@ -40,6 +41,10 @@ being answered (/feedback). Struck through once answered.
 - ~~fb-20261209-154410-df2a (9 Dec 15:43, 360 viewer, Share menu): "we should not join this after we generate the qr
   code": the options, the phone QR code and the outside QR code stacked into one long menu that had to be scrolled.~~
   Fixed 9 Dec: a picked option shows on its own with "‹ All share options"; Share outside is its own entry.
+- fb-20261209-182354-feb9 (9 Dec 18:21, site viewer run page, 360 view): "this should be collapse into a dropdown to
+  save space". Open.
+- fb-20261209-182552-b1af (9 Dec 18:24, site viewer run page, 360 view): the 360 and the cloud should have the same
+  menu (number of icons), so switching between them doesn't feel odd: fold the cloud's extra icons into the menu. Open.
 
 ## After the demo
 
@@ -82,7 +87,9 @@ Measuring and as-built
   overall, scale and camera-height fit, printed tape sheet and report). Still open: the office measurements themselves
   (6-10 items on the office L3 run, taped on site), and a site-wide calibration if the runs agree.
 - Edge detection (Hafiz 9 Dec): snap ruler clicks to edges in the 360 picture and the cloud (door frames, corners,
-  table edges), so a click near an edge takes the edge.
+  table edges), so a click near an edge takes the edge. Prototype 9 Dec (`?edges=1`: corners, wall-floor / ceiling
+  lines, wall ends, top edges from the lidar map; `docs/design/EDGE_SNAPPING.md`). After the demo: on by default with
+  edges computed in the pipeline (1-2 days), better door / opening sides (1 day).
 - ~~Measurements to CSV.~~ Done (CSV button in the measurements panel, PR 5).
 - Area, slope and height profile.
 - Drawing or BIM overlay and as-built deviation (plan 4.7). BIM overlay, element info, design measuring and 2-3 point

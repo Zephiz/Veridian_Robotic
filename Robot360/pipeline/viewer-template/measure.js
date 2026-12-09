@@ -47,7 +47,10 @@ let selected = null, showAll = true, toastTimer = 0;
 let drag = null;          // { m, part: 'a' | 'b' | 'mid', view: 'plan' | '360' | 'cloud', snap, from, moved, cancelled } while dragging
 let hoverGrab = null;     // { m, part, view } under the mouse in the 360 view or the cloud (what a press would move)
 let shift = false;        // Shift held: Level or Vertical, whichever is nearer
-const opts = (() => { try { return { lock: 'free', snap: true, ...JSON.parse(localStorage.getItem(OPT_LS) || '{}') }; } catch { return { lock: 'free', snap: true }; } })();
+const opts = (() => { try { return { lock: 'free', snap: true, edges: true, ...JSON.parse(localStorage.getItem(OPT_LS) || '{}') }; } catch { return { lock: 'free', snap: true, edges: true }; } })();
+// PROTOTYPE (edges.js, only with ?edges=1): snap to wall corners, wall-floor / wall-ceiling lines and wall ends
+const EDG = window.__edges && window.__edges.on ? window.__edges : null;
+const edgeSnap = (x, y, view, ev) => EDG && opts.edges && !(view === 'cloud' && !cloudOn()) ? EDG.snap(x, y, view, ev) : null;
 const undoStack = [];
 const cloudOn = () => !!(C && C.on);
 
@@ -201,7 +204,7 @@ function vertAt(x, y, xy, view) {
 // a point under the pointer for measuring or dragging, with snapping and the lock against `other` (the fixed end)
 function pickPoint(x, y, view, ev, other, skip) {
   const s = snapToEnd(x, y, view, ev, skip); if (s) return s;
-  const raw = view === 'cloud' ? hitCloud(x, y) : hit360(x, y, other && other.src === 'lidar' && !skip ? other : null);
+  const raw = edgeSnap(x, y, view, ev) || (view === 'cloud' ? hitCloud(x, y) : hit360(x, y, other && other.src === 'lidar' && !skip ? other : null));
   const lock = lockFor(other && other.p, raw);
   if (!lock || !other) return raw;
   if (lock === 'level') {
@@ -229,19 +232,21 @@ const bSnap = mk('button', 'ms-tog', 'Snap to ends'); bSnap.type = 'button'; bSn
 bSnap.onclick = () => { opts.snap = !opts.snap; saveOpts(); paintBar(); refreshHover(); };
 const bUndoPt = mk('button', '', 'Undo point'); bUndoPt.type = 'button'; bUndoPt.title = 'Click the first point again (Backspace)'; bUndoPt.onclick = () => { if (mode) { mode.a = null; hoverPt = null; paintBar(); redraw(); } };
 const bDone = mk('button', 'ms-done', 'Done'); bDone.type = 'button'; bDone.title = 'Stop measuring (Esc or D)'; bDone.onclick = () => stop();
-barBtns.append(lockSeg, bSnap, bUndoPt, bDone); bar.append(barMsg, barBtns); document.body.append(bar);
+const bEdges = mk('button', 'ms-tog', 'Snap to edges'); bEdges.type = 'button'; bEdges.id = 'msEdges'; bEdges.title = 'PROTOTYPE: a click near a wall corner, a wall-floor or wall-ceiling line or the end of a wall takes the point on that edge (found in the lidar map)';
+bEdges.onclick = () => { opts.edges = !opts.edges; saveOpts(); paintBar(); refreshHover(); };
+barBtns.append(lockSeg, bSnap, ...(EDG ? [bEdges] : []), bUndoPt, bDone); bar.append(barMsg, barBtns); document.body.append(bar);
 for (const b of [...bar.querySelectorAll('button')]) b.addEventListener('pointerdown', e => e.stopPropagation());
 function saveOpts() { try { localStorage.setItem(OPT_LS, JSON.stringify(opts)); } catch { } }
 function paintBar() {
   bar.classList.toggle('hidden', !mode); document.body.classList.toggle('measuring', !!mode); btn.classList.toggle('on', !!mode);
   if (!mode) return;
   for (const b of lockSeg.children) b.classList.toggle('on', b.dataset.lock === opts.lock);
-  bSnap.classList.toggle('on', opts.snap); bUndoPt.disabled = !mode.a;
+  bSnap.classList.toggle('on', opts.snap); bEdges.classList.toggle('on', !!opts.edges); bUndoPt.disabled = !mode.a;
   const where = cloudOn() ? 'on the cloud' : 'on the 360 view', touch = matchMedia('(pointer: coarse)').matches, verb = touch ? 'Tap' : 'Click';
   barStep.textContent = mode.a ? '2' : '1';
   if (!mode.a) { barText.textContent = `${verb} the first point ${where}`; return; }
   const h = hoverPt, lock = h && h.lock ? ` · ${h.lock}` : opts.lock !== 'free' ? ` · ${opts.lock}` : '';
-  barText.textContent = h ? `${fmtLen(dist(mode.a.p, h.p) * K())} ±${Math.round(errAB(mode.a.err, h.err) * 100)} cm${lock}${h.snapped ? ` · on #${h.ref}'s end` : ''} · ${verb.toLowerCase()} to finish`
+  barText.textContent = h ? `${fmtLen(dist(mode.a.p, h.p) * K())} ±${Math.round(errAB(mode.a.err, h.err) * 100)} cm${lock}${h.snapped === 'end' ? ` · on #${h.ref}'s end` : h.snapped === 'edge' ? ` · on the ${EDG.label(h.kind)}` : ''} · ${verb.toLowerCase()} to finish`
     : `${verb} the second point${opts.lock !== 'free' ? ` (${opts.lock} with the first)` : ''}`;
 }
 function toast(text, ms = 2800, action = null) {
@@ -286,12 +291,13 @@ async function clickAt(x, y, view, ev) {
   if (!h) { toast(view === 'cloud' ? 'No point there: click on the cloud itself' : 'No lidar surface there: try a wall, floor or object edge (glass and open air have no points)'); return; }
   if (h.src === 'plane') toast('No lidar points there: that point is on the floor or ceiling height of the map, so it is less certain', 3500);
   if (!mode.a) { mode.a = { ...h, view, frame: st.frame }; hoverPt = null; paintBar(); redraw(); return; }
-  const a = mode.a, ray = (q, f) => q.view === '360' && q.dir && q.snapped !== 'end' ? { f, dir: q.dir.map(v => Math.round(v * 1e4) / 1e4), p: q.p } : null;
+  const a = mode.a, ray = (q, f) => q.view === '360' && q.dir && q.snapped !== 'end' && q.snapped !== 'edge' ? { f, dir: q.dir.map(v => Math.round(v * 1e4) / 1e4), p: q.p } : null;
   remember('new measurement');
   const m = {
     id: Math.random().toString(36).slice(2, 10), num: (doc.items.reduce((s, q) => Math.max(s, q.num || 0), 0) + 1),
     a: a.p, b: h.p, ea: a.err, eb: h.err, srcA: a.src, srcB: h.src, view: a.view === view ? view : 'both', frame: a.view === '360' ? a.frame : st.frame,
     label: '', created: new Date().toISOString(), ...(h.snapped === true ? { snapB: 'wall' } : {}), ...(h.lock ? { lock: h.lock } : {}),
+    ...(a.snapped === 'edge' ? { edgeA: a.kind } : {}), ...(h.snapped === 'edge' ? { edgeB: h.kind } : {}),
   };
   // the clicks on the 360 view (frame, direction, the point they gave): the tape check casts them again with another
   // camera height. A moved end no longer matches its point, so it is left out there.
@@ -401,14 +407,15 @@ function drawAll(ctx, view, P, line) {
     }
   }
   if (!mode) return;
+  if (EDG && opts.edges) EDG.draw(ctx, view, P, line);
   const hv = hoverPt && hoverPt.view === view ? hoverPt : null, lockCol = hv && hv.lock ? COL_LOCK : '#fff';
-  if (!mode.a) { if (hv) { const S = P(hv.p); if (S) { dot(ctx, S, hv.src === 'plane' ? '#ff9f43' : '#fff', 4); if (hv.snapped === 'end') ring(ctx, S, 9, COL_LOCK); } } return; }
+  if (!mode.a) { if (hv) { const S = P(hv.p); if (S) { dot(ctx, S, hv.src === 'plane' ? '#ff9f43' : '#fff', 4); if (hv.snapped === 'end' || hv.snapped === 'edge') ring(ctx, S, 9, COL_LOCK); if (hv.snapped === 'edge') label(ctx, S, [EDG.label(hv.kind)], COL_LOCK, true); } } return; }
   const A = P(mode.a.p); if (A) { dot(ctx, A, '#fff', 6); ring(ctx, A, 10); }
   if (hv) {
     const pts = line(mode.a.p, hv.p), S = P(hv.p);
     if (pts) poly(ctx, pts, lockCol, 2, [6, 4]);
-    if (S) { dot(ctx, S, lockCol, 4); if (hv.snapped === 'end') ring(ctx, S, 9, COL_LOCK);
-      label(ctx, S, [`${fmtLen(dist(mode.a.p, hv.p) * K())} ±${Math.round(errAB(mode.a.err, hv.err) * 100)} cm`, ...(hv.lock ? [hv.lock] : hv.snapped === 'end' ? [`on #${hv.ref}'s end`] : [])], lockCol); }
+    if (S) { dot(ctx, S, lockCol, 4); if (hv.snapped === 'end' || hv.snapped === 'edge') ring(ctx, S, 9, COL_LOCK);
+      label(ctx, S, [`${fmtLen(dist(mode.a.p, hv.p) * K())} ±${Math.round(errAB(mode.a.err, hv.err) * 100)} cm`, ...(hv.lock ? [hv.lock] : hv.snapped === 'end' ? [`on #${hv.ref}'s end`] : hv.snapped === 'edge' ? [`on the ${EDG.label(hv.kind)}`] : [])], lockCol); }
   }
 }
 // which measurements a view draws: all of them (Show: all) or only the selected one; the 360 view leaves out far ones
