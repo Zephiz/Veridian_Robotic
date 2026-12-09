@@ -9,6 +9,7 @@ import os from 'node:os';
 import { readPcd, packForViewer } from '../lib/calib.mjs';
 import { writeLas, checkLas, mapTime } from '../lib/las.mjs';
 import { writeThumbs } from '../lib/util.mjs';
+import { findEdges, edgesDoc } from '../lib/edges.mjs';
 
 const [fixArg, outArg] = process.argv.slice(2);
 if (!fixArg || !existsSync(fixArg)) { console.error('usage: node test/viewer-run003.mjs <fixtures/run003> [out folder]'); process.exit(2); }
@@ -19,14 +20,16 @@ const src = readFileSync(join(FIX, 'reference', 'track.js'), 'utf8'), T = JSON.p
 const pcd = readPcd(join(FIX, 'robot', MAP, 'full_cloud.pcd'));
 const path = []; for (let f = 0; f < T.frames; f += 15) path.push([T.rows[4 * f] / 100, T.rows[4 * f + 1] / 100]);
 const pk = packForViewer(pcd.xyz, path, 45, 0.03); writeFileSync(join(V, 'data', 'cloud.bin'), Buffer.from(pk.data.buffer));
+const fz = { floorZ: T.camera.floorZ, ceilZ: T.camera.ceilZ }, ed = edgesDoc(findEdges(pk.data, fz), fz); writeFileSync(join(V, 'data', 'edges.json'), JSON.stringify(ed));   // as processing does
 const las = join(V, 'data', 'cloud_full.las'); writeLas(las, pcd); const c = checkLas(las);
 if (c.n !== pcd.n) throw new Error(`LAS holds ${c.n} of ${pcd.n} points`);
 T.controller = null;   // the front-camera fixture is a 20 s cut, so the viewer runs without it
 T.cloudInfo = { grid: 0.03, points: pk.data.length / 3, full: pcd.n, las: 'data/cloud_full.las', lasBytes: statSync(las).size, map: MAP, mapped: mapTime(MAP), from: 'this mapping run' };
+T.edges = 'data/edges.json';
 T.thumbs = { dir: 'data/thumbs', ...await writeThumbs(join(FIX, 'pano', 'pano_2k_full.mp4'), join(V, 'data', 'thumbs'), { duration: T.duration }) };
 writeFileSync(join(V, 'data', 'track.js'), '// run 003 reference track + cloudInfo (test/viewer-run003.mjs)\nwindow.TOUR = ' + JSON.stringify(T) + ';\n');
 for (const f of ['occ_grid.png', 'viewer.json']) copyFileSync(join(FIX, 'reference', f), join(V, 'data', f));
 const vid = join(V, 'media', 'pano_4k.mp4'); rmSync(vid, { force: true });
 try { symlinkSync(join(FIX, 'pano', 'pano_2k_full.mp4'), vid); } catch { copyFileSync(join(FIX, 'pano', 'pano_2k_full.mp4'), vid); }
-console.log(`${V}\n  web cloud ${pk.data.length / 3} points (3 cm grid), LAS ${c.n} points read back OK, ${T.thumbs.n} hover previews`);
+console.log(`${V}\n  web cloud ${pk.data.length / 3} points (3 cm grid), LAS ${c.n} points read back OK, ${T.thumbs.n} hover previews, ${ed.lines.length} edges (${ed.openings.length} doors / openings)`);
 console.log(`  preview: node viewer-template/serve.mjs --session "${OUT}"`);

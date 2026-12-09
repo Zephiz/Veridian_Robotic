@@ -48,8 +48,9 @@ let drag = null;          // { m, part: 'a' | 'b' | 'mid', view: 'plan' | '360' 
 let hoverGrab = null;     // { m, part, view } under the mouse in the 360 view or the cloud (what a press would move)
 let shift = false;        // Shift held: Level or Vertical, whichever is nearer
 const opts = (() => { try { return { lock: 'free', snap: true, edges: true, ...JSON.parse(localStorage.getItem(OPT_LS) || '{}') }; } catch { return { lock: 'free', snap: true, edges: true }; } })();
-// PROTOTYPE (edges.js, only with ?edges=1): snap to wall corners, wall-floor / wall-ceiling lines and wall ends
-const EDG = window.__edges && window.__edges.on ? window.__edges : null;
+// Snap to edges (edges.js): wall corners, door and opening sides and heads, wall ends, wall-floor / ceiling lines, top
+// edges, from the lidar map. A toggle in the measuring bar, on by default (Hafiz 9 Dec).
+const EDG = window.__edges || null;
 const edgeSnap = (x, y, view, ev) => EDG && opts.edges && !(view === 'cloud' && !cloudOn()) ? EDG.snap(x, y, view, ev) : null;
 const undoStack = [];
 const cloudOn = () => !!(C && C.on);
@@ -232,8 +233,8 @@ const bSnap = mk('button', 'ms-tog', 'Snap to ends'); bSnap.type = 'button'; bSn
 bSnap.onclick = () => { opts.snap = !opts.snap; saveOpts(); paintBar(); refreshHover(); };
 const bUndoPt = mk('button', '', 'Undo point'); bUndoPt.type = 'button'; bUndoPt.title = 'Click the first point again (Backspace)'; bUndoPt.onclick = () => { if (mode) { mode.a = null; hoverPt = null; paintBar(); redraw(); } };
 const bDone = mk('button', 'ms-done', 'Done'); bDone.type = 'button'; bDone.title = 'Stop measuring (Esc or D)'; bDone.onclick = () => stop();
-const bEdges = mk('button', 'ms-tog', 'Snap to edges'); bEdges.type = 'button'; bEdges.id = 'msEdges'; bEdges.title = 'PROTOTYPE: a click near a wall corner, a wall-floor or wall-ceiling line or the end of a wall takes the point on that edge (found in the lidar map)';
-bEdges.onclick = () => { opts.edges = !opts.edges; saveOpts(); paintBar(); refreshHover(); };
+const bEdges = mk('button', 'ms-tog', 'Snap to edges'); bEdges.type = 'button'; bEdges.id = 'msEdges'; bEdges.title = 'A click near a wall corner, a door side or head, a wall-floor or wall-ceiling line or a top edge takes the exact point on that edge (found in the lidar map). The edges show as faint dashed lines while measuring';
+bEdges.onclick = () => { opts.edges = !opts.edges; saveOpts(); paintBar(); refreshHover(); redraw(); };
 barBtns.append(lockSeg, bSnap, ...(EDG ? [bEdges] : []), bUndoPt, bDone); bar.append(barMsg, barBtns); document.body.append(bar);
 for (const b of [...bar.querySelectorAll('button')]) b.addEventListener('pointerdown', e => e.stopPropagation());
 function saveOpts() { try { localStorage.setItem(OPT_LS, JSON.stringify(opts)); } catch { } }
@@ -282,6 +283,7 @@ function start() {
   if (NT.drawing) { toast('Finish the note first'); return; }
   if (!cloudOn()) pv.pause();
   mode = { a: null }; hoverPt = null; hoverGrab = null; paintBar(); redraw();
+  if (EDG && opts.edges) EDG.load();
 }
 function stop() { mode = null; hoverPt = null; paintBar(); redraw(); }
 async function clickAt(x, y, view, ev) {
@@ -306,7 +308,8 @@ async function clickAt(x, y, view, ev) {
   doc.items.push(m); selected = m.id; save();
   mode.a = null; hoverPt = null; paintBar(); openPanel(); refreshList(); redraw();
   const p = parts(m.a, m.b);
-  toast(`#${m.num}: ${fmtLen(p.d)} ${plusMinus(m)}  ·  across ${fmtLen(p.h)}, up/down ${fmtLen(p.v)}` +
+  const door = EDG && a.open && h.open === a.open && /^jamb/.test(a.kind) && /^jamb/.test(h.kind) ? EDG.opening(a.open) : null;
+  toast(`#${m.num}: ${fmtLen(p.d)} ${plusMinus(m)}  ·  across ${fmtLen(p.h)}, up/down ${fmtLen(p.v)}` + (door ? `  ·  door / opening: ${fmtLen(door.width)} wide, ${fmtLen(door.head)} high` : '') +
     (h.snapped === true ? '  ·  second end put on the same wall as the first (the click went past the wall\'s edge)' : ''), h.snapped === true ? 6000 : 4000);
 }
 // the video frame whose camera is closest to 2.5 m from the measurement's middle (close enough to see it, not on top of it)

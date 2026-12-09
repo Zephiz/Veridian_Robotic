@@ -7,7 +7,7 @@
   },
   "scripts": {
     "test": "node Robot360/pipeline/test/maps-synthetic.mjs && node Robot360/pipeline/test/smoke-run003.mjs && node Robot360/pipeline/test/poselog-run003.mjs && node Robot360/pipeline/test/smoke-route2.mjs && node Robot360/pipeline/test/cut-route2.mjs",
-    "test:quick": "node Robot360/pipeline/test/space-synthetic.mjs && node Robot360/pipeline/test/smoke-run003.mjs --quick && node Robot360/pipeline/test/poselog-run003.mjs",
+    "test:quick": "node Robot360/pipeline/test/space-synthetic.mjs && node Robot360/pipeline/test/edges-synthetic.mjs && node Robot360/pipeline/test/smoke-run003.mjs --quick && node Robot360/pipeline/test/poselog-run003.mjs",
     "test:maps": "node Robot360/pipeline/test/maps-synthetic.mjs",
     "test:lan": "node Robot360/pipeline/test/lan-share.mjs",
     "test:outside": "node Robot360/pipeline/test/outside-share.mjs",
