@@ -5,7 +5,7 @@
 // Folder: <data folder>/feedback/  (Google Drive Robot360_Data/feedback, so every PC and every session sees the same)
 //   <id>.json        the item as sent: note, kind, name (typed, optional), context, server facts. Never changed.
 //   <id>.jpg         the screenshot (JPEG, at most 1600 px across, about 100-300 KB)
-//   <id>.a1.jpg ...  pictures added to the note (attached from the device, or the screen with the note box): at most 4
+//   <id>.a1.jpg ...  pictures attached to the note from the person's device: at most 4
 //   <id>.reply.json  the answer, when there is one: { status, reply, by, at }. A separate file, so answering never
 //                    rewrites the item (Drive copies of one file edited on two PCs conflict) and a cloud session can
 //                    answer by adding a file through the Drive connector.
