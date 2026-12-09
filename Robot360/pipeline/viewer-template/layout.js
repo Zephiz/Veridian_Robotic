@@ -1,5 +1,5 @@
 // layout.js - the viewer's screen layout (loaded last): the 360 view gets nearly the whole screen.
-//  - top left: "‹ Site" back to the run's site (when it has one) and Feedback (feedback.js)
+//  - top left: the Robot360 bar (nav.js: ‹ Back · Wizard · Site · 360 · Compare · Report), the run box, Feedback
 //  - left icon rail: view (follow / lock, look ahead, point cloud), notes (new note, list), share, display, full
 //    screen, help; a tooltip on hover, a short label under each icon for tablets
 //  - right edge strip: zoom in / out and measure
@@ -101,27 +101,38 @@ const gOut = group();
 for (const [id, icon, label] of [['shareBtn', 'share', 'Share'], ['dispBtn', 'sun', 'Display']]) { const b = $(id); if (b) { dress(b, icon, label); gOut.append(b.parentElement); } }
 if ($('fsBtn')) gOut.append(dress($('fsBtn'), 'full', 'Full'));
 gOut.append(dress($('helpBtn'), 'help', 'Help', 'Help (H)'));
-// "‹ Site" (Hafiz 9 Dec, was "All runs" on the rail, 8 Dec): back to this run's site in the site viewer, top left like
-// the compare page's "‹ Site", with the site and floor beside it. Only when the run belongs to a site that can be
-// opened here, and not inside the site viewer itself (/run/<id>/), whose run bar already has "‹ Site". On a phone the
-// top left is the run box, so there it is the rail's first button. The Feedback button (feedback.js) joins this row.
+// The Robot360 bar (nav.js, Hafiz 9 Dec: the same navigation on every page): top left, "‹ Back · Wizard · Site · 360 ·
+// Compare · Report", with the run box and Feedback after it. On a phone it is the rail's first group, folded into
+// ‹ Back and one Pages menu. Its links carry this moment and direction, so Back on the next page returns here; the
+// moment also goes into this page's own address before leaving, so the browser's Back returns to it too.
+// In a run's own viewer the site's places go through this viewer's /site (serve.mjs: finds or starts the site
+// viewer); inside the site viewer (/run/<id>/) the run bar (site-viewer/run-panel.js) fills them in.
 const topL = mk('div', 'ly-topl'); topL.id = 'lyTopL'; document.body.append(topL);
-if (!/^\/run\//.test(location.pathname)) fetch('api/site-link').then(r => r.ok ? r.json() : {}).then(S => {
-  if (!S || !S.site) return;
-  const tip = `Back to the site: every run of ${S.site}${S.floor ? ' · ' + S.floor : ''}, compare at the stops, issues across runs, run reports`;
-  // the site page offers "‹ Back to run" to this page at this moment, looking this way (Hafiz 9 Dec); the moment also
-  // goes into this page's own address, so the browser's Back returns to it too
-  const here = () => { const h = window.__tools ? window.__tools.viewHash() : ''; return { h, url: location.origin + location.pathname + location.search + (h ? '#' + h : '') }; };
-  const aim = el => { const { url } = here(); el.href = 'site?back=' + encodeURIComponent(url); };
-  const opening = el => {
-    el.addEventListener('pointerdown', () => aim(el)); el.addEventListener('focus', () => aim(el));
-    el.addEventListener('click', () => { aim(el); const { h } = here(); if (h) history.replaceState(null, '', '#' + h); el.classList.add('on'); topL.classList.add('opening'); });
-  };
-  const back = mk('a', 'ly-back', '‹ Site'); back.id = 'lySite'; back.href = 'site'; back.title = tip; opening(back);
-  const bar = mk('div', 'ly-sitebar'); bar.append(back, mk('span', 'ly-sitename', `${S.site}${S.floor ? ' · ' + S.floor : ''}`)); topL.prepend(bar);
-  const a = dress(mk('a'), 'back', 'Site', tip); a.id = 'lyRuns'; a.href = 'site'; opening(a);
-  const g = mk('div', 'ly-grp ly-phoneonly'); g.append(a); rail.prepend(g);
-}).catch(() => { });
+const inSite = /^\/run\//.test(location.pathname);
+const viewHere = () => { const h = window.__tools ? window.__tools.viewHash() : ''; return { h, url: location.origin + location.pathname + location.search + (h ? '#' + h : '') }; };
+const gNav = mk('div', 'ly-grp ly-phoneonly ly-navgrp'); rail.prepend(gNav);
+const NAV = window.R360Nav ? R360Nav.mount(topL, {
+  page: '360', theme: 'dark', prepend: true,
+  here: () => viewHere().url,
+  label: () => { const P = window.__runPanel && window.__runPanel.run; return `${P ? P.label : T.title} · ${fmt(st.frame / FPS)}`; },
+  before: () => { const { h } = viewHere(); if (h) history.replaceState(null, '', '#' + h); },
+  fold: () => document.body.classList.contains('phone') || innerWidth < 1200,   // folded, the row with the run box and Feedback fits beside the floor plan
+  links: inSite ? { site: { off: 'Loading the site…' }, compare: { off: 'Loading the site…' }, report: { off: 'Loading the site…' } }
+    : { site: { off: 'Looking for this run\'s site…' }, compare: { off: 'Looking for this run\'s site…' }, report: { off: 'Looking for this run\'s site…' } },
+}) : null;
+const homeNav = () => { if (!NAV) return; const ph = document.body.classList.contains('phone'), want = ph ? gNav : topL; if (NAV.el.parentElement !== want) want.prepend(NAV.el); NAV.refold(); };
+if (NAV && !inSite) fetch('api/site-link').then(r => r.ok ? r.json() : {}).then(S => {
+  if (!S || !S.site) {
+    const why = 'This run is not part of a site: add "site" and "floor" to its session.json and process it again';
+    NAV.update({ site: { off: why }, compare: { off: why }, report: { off: why } }); return;
+  }
+  const where = `${S.site}${S.floor ? ' · ' + S.floor : ''}`;
+  NAV.update({
+    site: { href: 'site', tip: `The site (${where}): every run, compare at the stops, issues across runs, run reports` },
+    compare: { go: () => { const i = st.frame; return `site?go=compare&x=${V.fx(i).toFixed(3)}&y=${V.fy(i).toFixed(3)}&az=${V.viewMapHeading(i).toFixed(1)}`; }, tip: 'This spot side by side with another run of the site' },
+    report: { href: 'site?go=report', tip: 'The printable report of this run' },
+  });
+}).catch(() => NAV.update({ site: { off: 'The site could not be looked up' }, compare: { off: 'The site could not be looked up' }, report: { off: 'The site could not be looked up' } }));
 
 // ---------------- right edge: zoom and measure ----------------
 const strip = mk('div', 'panel ly-strip'); strip.id = 'lyStrip'; document.body.append(strip);
@@ -140,9 +151,23 @@ const pill = mk('div', 'panel ly-pill'); pill.id = 'lyPill'; document.body.appen
 const homePill = () => {
   if (document.body.classList.contains('phone')) { if (pill.parentElement !== document.body) document.body.append(pill); return; }
   if (pill.parentElement === topL) return;
-  const sb = topL.querySelector('.ly-sitebar'); topL.insertBefore(pill, sb ? sb.nextSibling : topL.firstChild);
+  const nb = topL.querySelector('.r360nav'); topL.insertBefore(pill, nb ? nb.nextSibling : topL.firstChild);
 };
-homePill(); new MutationObserver(homePill).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+homeNav(); homePill(); new MutationObserver(() => { homeNav(); homePill(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+// the site viewer's run bar and the video / still badge sit top centre: when the top-left row reaches under them,
+// they move down below it (and the badge below the run bar), so nothing is drawn over the bar or the run box
+function clearTopL() {
+  const ph = document.body.classList.contains('phone'), boxes = [];
+  const tl = topL.getBoundingClientRect(); if (tl.width && !ph) boxes.push(tl);
+  for (const id of ['rpBar', 'badge']) {
+    const e = $(id); if (!e) continue;
+    e.style.top = ''; if (ph) continue;
+    let q = e.getBoundingClientRect(); if (!q.width) continue;
+    for (const r of boxes) if (q.left < r.right + 6 && q.right > r.left - 6 && q.top < r.bottom + 4 && q.bottom > r.top) { e.style.top = (r.bottom + 6) + 'px'; q = e.getBoundingClientRect(); }
+    boxes.push(q);
+  }
+}
+new ResizeObserver(clearTopL).observe(topL); addEventListener('resize', clearTopL); setInterval(clearTopL, 1000);
 const prev = mk('button', 'ly-arrow', '‹'), next = mk('button', 'ly-arrow', '›'), pt = mk('div', 'ly-pt'), pt1 = mk('div', 'ly-pt1'), pt2 = mk('div', 'ly-pt2');
 prev.type = next.type = 'button'; pt.append(pt1, pt2); pill.append(prev, pt, next);
 const runPanel = () => window.__runPanel && window.__runPanel.site && window.__runPanel.run ? window.__runPanel : null;
@@ -185,5 +210,5 @@ $('mapHint').textContent = '';
 document.body.classList.add('ly');
 V.sizeMap(); V.drawMap(); if (V.hooks.resize) V.hooks.resize();
 dispatchEvent(new Event('resize'));
-window.__layout = { rail, strip, pill, paintPill, step };
+window.__layout = { rail, strip, pill, paintPill, step, nav: NAV };
 })();

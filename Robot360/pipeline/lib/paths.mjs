@@ -59,4 +59,4 @@ export const onDriveStream = (p, win = process.platform === 'win32') => win && /
 
 // The viewer template's files that go into each session's viewer folder (process-session; the wizard's "Open 360 viewer"
 // brings an older viewer up to date with them, as the site viewer always uses the template's own)
-export const VIEWER_FILES = ['index.html', 'notes.js', 'notes.css', 'cloudview.js', 'measure.js', 'measure.css', 'tapecheck.js', 'tools.js', 'tools.css', 'veridian-logo.js', 'veridian-mark.svg', 'rooms.js', 'layout.js', 'layout.css', 'mobile.js', 'mobile.css', 'bim.js', 'bim.css', 'serve.mjs', 'lan.mjs', 'qr.js', 'outside.mjs', 'outside-ui.js', 'feedback.js', 'feedback.css', 'feedback-store.mjs', 'Open 360 Viewer.cmd'];
+export const VIEWER_FILES = ['index.html', 'notes.js', 'notes.css', 'cloudview.js', 'measure.js', 'measure.css', 'tapecheck.js', 'tools.js', 'tools.css', 'veridian-logo.js', 'veridian-mark.svg', 'rooms.js', 'nav.js', 'nav.css', 'layout.js', 'layout.css', 'mobile.js', 'mobile.css', 'bim.js', 'bim.css', 'serve.mjs', 'lan.mjs', 'qr.js', 'outside.mjs', 'outside-ui.js', 'feedback.js', 'feedback.css', 'feedback-store.mjs', 'Open 360 Viewer.cmd'];

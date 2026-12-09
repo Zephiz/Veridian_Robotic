@@ -47,7 +47,7 @@ data\ and media\ are written for that run).
                  Phone portrait: photo on top, model below. The ruler (D) and the design Measure are never on together.
   index.html     plan zoom (wheel, pinch, ＋ −), pan (drag), ⤢ enlarge; tablets: one finger turns, two fingers zoom.
   layout.js/css  screen layout: icon rail on the left (follow/ahead/cloud, note, notes list, share, display,
-                 full screen, help), mini plan top-right, run pill top-left beside ‹ Site (date, time into the run; ‹ › step
+                 full screen, help), mini plan top-right, run pill top-left beside the Robot360 bar (date, time into the run; ‹ › step
                  to the previous/next run on this floor in the site viewer), zoom and measure strip on the right,
                  one slim timeline bar (play, time, timeline, speed, mute, ▾). ▾ or Tab hides everything but the
                  timeline; the bar fades while playing. The info panel is off by default (the Display menu turns it on).
@@ -56,7 +56,12 @@ data\ and media\ are written for that run).
                  zoom buttons go), menus and lists open as sheets, the robot camera starts hidden, notch and home bar
                  kept clear. Turning the phone keeps the zoom. A portrait screen opens with 90 deg up and down.
                  Point cloud on touch: pinch zooms, two fingers move. Desktop and tablet layouts are unchanged.
-  feedback.js/css  the Feedback button (small, top left after "‹ Site"; phone: last in the rail; also on the site viewer's pages and in the wizard): the
+  nav.js/css     the Robot360 bar, the same on every page (also the site viewer's pages and the wizard): ‹ Back · Wizard ·
+                 Site · 360 · Compare · Report top left; Back returns to the page you came from at the same moment and
+                 direction (?back=&bk=&bl=, kept per browser tab); Wizard only on this PC; folded into one menu on
+                 phones (in the rail) and narrow windows. In a run's own viewer the site's places go through serve.mjs
+                 /site (?go=compare|report). Check: test\nav-browser.mjs.
+  feedback.js/css  the Feedback button (small, top left after the bar and the run box; phone: last in the rail; also on the site viewer's pages and in the wizard): the
                  screen is drawn into a picture at once (WebGL views redrawn in the same frame), the person drags a
                  box, can highlight on it (see-through pen: red, yellow or blue; Undo, Clear), picks problem / idea / question, writes a note (name optional, typed), and it goes to
                  /api/feedback with the run, moment, mode, view, a #view= link back and the device. Saved by

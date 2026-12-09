@@ -147,11 +147,9 @@ table.iss img { width: 72px; height: 40px; object-fit: cover; border-radius: 4px
 }
 @media (max-height: 500px), (max-width: 560px) { .pane-lbl .s { display: none; } }   /* compare on a phone: each run's label stays one row */
 
-/* ---- site page: back to the run, open a run in 360 (Hafiz 9 Dec) ---- */
-.sp-back { display: inline-flex; align-items: center; gap: 8px; background: var(--acc); color: #001522 !important; border-color: var(--acc); font-weight: 600; text-decoration: none !important; white-space: nowrap; }
-.sp-back:hover { background: #7cc7ff; }
-.sp-back .sub { font-weight: 400; font-size: 12px; opacity: .8; }
-.sp-back[hidden] { display: none; }
+/* ---- site page: open a run in 360 (Hafiz 9 Dec); the Robot360 bar (nav.css) is first in the top row ---- */
+#navSlot { display: contents; }
+.sp-top .r360nav, .cp-top .r360nav { flex: none; }
 .sv-btn.pri { border-color: var(--acc); color: #9fd6ff; font-weight: 600; }
 .sv-btn.pri:hover { background: #4fb3ff26; }
 .run.here { background: #4fb3ff12; box-shadow: inset 3px 0 0 var(--acc); padding-left: 8px; border-radius: 6px; }
@@ -159,4 +157,3 @@ table.iss img { width: 72px; height: 40px; object-fit: cover; border-radius: 4px
 .stop .sacts { display: flex; gap: 6px; align-items: center; padding: 0 7px 7px; flex-wrap: wrap; }
 .stop .sacts .sv-btn { display: inline-flex; align-items: center; }
 .stop .sacts .dim { font-size: 11px; flex: 1; white-space: nowrap; }
-@media (max-width: 560px) { .sp-back { order: -1; } .sp-back .sub { display: none; } }

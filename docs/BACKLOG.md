@@ -16,6 +16,31 @@ the icon-rail layout (PR 14), BIM compare (PR 15), the logo (PR 16) and draggabl
 Left from it: floor chevrons, and redrawing an existing room's corners (delete and redraw for now). The full table is in
 git history (this file before 8 Dec).
 
+## Built 9 Dec (were in progress)
+
+- Unified navigation (Hafiz 9 Dec): one standard bar top left on every page (wizard, site, compare, report, 360 view):
+  ‹ Back · Wizard · Site · 360 · Compare · Report, same order, names and place everywhere; Back returns to the page
+  you came from at the same moment and direction; on a phone the places fold into one Pages menu.
+- What's new (Hafiz 9 Dec): a plain-language changelog kept in the repo (`Robot360/WHATS_NEW.md`), shown in the
+  wizard after Update & restart and from a "What's new" link in its bar.
+
+## Parked (Hafiz 9 Dec)
+
+- Explore edge detection (e.g. for measuring: snap the ruler to edges and corners in the 360 view and the cloud).
+- Measurement calibration: Claude measures chosen lengths with the ruler in the 360 view and the point cloud, the
+  team measures the same lengths on site (tape or laser), and the difference calibrates the measuring. The tool is
+  built (Tape check, 9 Dec, see Measuring below); still to do: the measuring and taping itself.
+- ~~Feedback "Sent earlier": click a picture to see it large, open an item to read it in full.~~ Done 9 Dec (PR 65).
+
+## From Feedback
+
+New Feedback items are listed here as they come in (Hafiz 9 Dec), with their id and when they were sent, as well as
+being answered (/feedback). Struck through once answered.
+
+- ~~fb-20261209-154410-df2a (9 Dec 15:43, 360 viewer, Share menu): "we should not join this after we generate the qr
+  code": the options, the phone QR code and the outside QR code stacked into one long menu that had to be scrolled.~~
+  Fixed 9 Dec: a picked option shows on its own with "‹ All share options"; Share outside is its own entry.
+
 ## After the demo
 
 Towards the north star
@@ -67,12 +92,6 @@ Measuring and as-built
 
 Feedback button
 - ~~"Sent earlier": click a picture to see it large, open an item to read its whole note and answer.~~ Done 9 Dec.
-
-Getting around (Hafiz 9 Dec)
-- One way to move between the Capture Wizard, the site page, run reports, the 360 viewer and compare: the same top
-  links on every page, so each is one click from the others.
-- A changelog people can read: what changed in each update, shown in the wizard after "Update & restart" and
-  reachable from the viewer's Help.
 
 Sharing and access
 - JKR-facing outputs without our tools: a static viewer, an index page per site with runs by date (plan 4.8), then hosted.

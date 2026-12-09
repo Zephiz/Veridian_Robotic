@@ -106,8 +106,9 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
     test\site-synthetic.mjs  makes a synthetic site from run 003 (labelled SYNTHETIC); test\site-browser.mjs checks it (25)
     test\compare-synthetic.mjs  renders a room as three SYNTHETIC runs (no fixtures needed); test\compare-browser.mjs
                              checks compare playback on it: both sides play, follow, turn, switch dates, tablet / phone, unlinked sides turn alone (26)
-                             test\site-back-browser.mjs on the same site: 360 view -> ‹ Site -> "‹ Back to run" at the same moment
-                             and direction (a run's own viewer and the site's), through Compare, Open 360 per run and per stop, phone / tablet (22)
+                             test\nav-browser.mjs on the same site: the Robot360 bar on every page (order, current, greyed), Back to
+                             the same moment and direction from site, compare and report, Share menu one option at a time, Open 360
+                             per run and stop, phones / tablets folded, and with --wizard the wizard's bar (57)
     test\bim-run003.mjs      BIM import on a stand-in office model (9 checks); test\bim-browser.mjs aligns and checks it, with the ruler, phones and tablet (19)
   test\pano-standin.mjs      a STAND-IN 360 video rendered from the lidar, for cloud machines without the real video
   The public-dataset converter and its own checks: ..\..\tools\public-datasets\README.txt

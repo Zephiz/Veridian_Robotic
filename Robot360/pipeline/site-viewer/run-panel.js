@@ -1,7 +1,8 @@
 // run-panel.js - added by the site viewer (site-viewer/serve.mjs) to a run's 360 viewer. Not part of single-run viewers.
-//  - run bar: back to the site (which then offers "‹ Back to run" to this moment), the floor, one chip per run on this floor (labelled by start time). Choosing a run
-//    opens it at the same spot looking the same way in the building (#at=x,y,az,pitch,fov); PageUp / PageDown step runs.
-//  - "Compare" opens the split view at the nearest stop (or at this spot)
+//  - the Robot360 bar top left (nav.js, made by layout.js): Site, Compare (the split view at the nearest stop, or at
+//    this spot) and Report of this run; their Back returns to this run at this moment
+//  - run bar: the floor, one chip per run on this floor (labelled by start time). Choosing a run opens it at the same
+//    spot looking the same way in the building (#at=x,y,az,pitch,fov); PageUp / PageDown step runs.
 //  - inspection panel: the floor's issues as of this run; mark each still there / gone / not visible, close or reopen,
 //    always with a typed name (never filled in or remembered)
 (() => {
@@ -23,13 +24,14 @@ const bar = mk('div', 'panel'); bar.id = 'rpBar'; document.body.append(bar);
 function renderBar() {
   bar.innerHTML = '';
   const F = S.floors.find(f => f.id === R.floor);
-  const site = mk('a', 'sv-btn', '‹ Site'); site.title = S.name; site.id = 'rpSite';
-  // the site page offers "‹ Back to run" to this run at this moment, looking this way (Hafiz 9 Dec); the moment also
-  // goes into this page's address, so the browser's Back returns to it too
-  const aim = () => { const h = window.__tools ? window.__tools.viewHash() : ''; site.href = `/?floor=${encodeURIComponent(R.floor)}&run=${encodeURIComponent(R.id)}&back=${encodeURIComponent(location.pathname + (h ? '#' + h : ''))}`; return h; };
-  aim(); site.addEventListener('pointerdown', aim); site.addEventListener('focus', aim);
-  site.addEventListener('click', () => { const h = aim(); if (h) history.replaceState(null, '', '#' + h); });
-  bar.append(site, mk('span', 'lvl', F.name), mk('span', 'sep'));
+  // the site, Compare and Report are in the Robot360 bar top left (nav.js, Hafiz 9 Dec: one standard bar on every page)
+  const nav = window.__layout && window.__layout.nav, others = floorRuns.filter(r => r.id !== R.id);
+  if (nav) nav.update({
+    site: { href: `/?floor=${encodeURIComponent(R.floor)}&run=${encodeURIComponent(R.id)}`, tip: `${S.name}: every run, compare at the stops, issues across runs, run reports` },
+    compare: others.length ? { go: compareUrl, tip: 'This spot side by side with another run on this floor' } : { off: 'Only one run on this floor so far: nothing to compare yet' },
+    report: { href: `/report/${encodeURIComponent(R.id)}`, tip: `The printable report of ${R.label}` },
+  });
+  bar.append(mk('span', 'lvl', F.name), mk('span', 'sep'));
   if (floorRuns.length < 2) bar.append(mk('span', 'dim', 'Only run on this floor so far'));
   else for (const r of floorRuns) {
     const b = mk('button', 'runchip' + (r.id === R.id ? ' cur' : ''), r.label); b.dataset.run = r.id;
@@ -38,10 +40,8 @@ function renderBar() {
     bar.append(b);
   }
   bar.append(mk('span', 'sep'));
-  const cmp = mk('button', '', 'Compare'); cmp.title = 'Put this spot side by side with another run'; cmp.onclick = compareHere;
   const ins = mk('button', '', 'Inspection'); ins.id = 'rpInsBtn'; ins.title = 'Issues on this floor as of this run: mark each one, close with your name (I)'; ins.onclick = () => togglePanel();
-  const rep = mk('a', 'sv-btn', 'Report'); rep.href = `/report/${R.id}`; rep.target = '_blank'; rep.title = 'Printable report of this run';
-  bar.append(cmp, ins, rep);
+  bar.append(ins);
   updateFar();
 }
 function here() { const i = V.st.frame; return { x: V.fx(i), y: V.fy(i), az: V.viewMapHeading(i), pitch: V.st.pitch, fov: V.st.fov }; }
@@ -56,12 +56,16 @@ async function updateFar() {   // grey out runs that never passed within 0.5 m o
   } catch { }
 }
 let farTimer = 0; const scheduleFar = () => { clearTimeout(farTimer); farTimer = setTimeout(updateFar, 400); };
-function compareHere() {
-  const h = here(), others = floorRuns.filter(r => r.id !== R.id);
-  if (!others.length) { say('Only one run on this floor so far: nothing to compare yet'); return; }
+function compareUrl() {   // this run at the nearest stop (within 1 m), else at this spot, looking the same way
+  const h = here();
   let best = null; for (const q of R.stops) { const d = Math.hypot(q.x - h.x, q.y - h.y); if (d < 1.0 && (!best || d < best.d)) best = { q, d }; }
-  location.href = best ? `/compare.html?run=${encodeURIComponent(R.id)}&stop=${best.q.n}&az=${h.az.toFixed(1)}`
+  return best ? `/compare.html?run=${encodeURIComponent(R.id)}&stop=${best.q.n}&az=${h.az.toFixed(1)}`
     : `/compare.html?run=${encodeURIComponent(R.id)}&x=${h.x.toFixed(3)}&y=${h.y.toFixed(3)}&az=${h.az.toFixed(1)}`;
+}
+function compareHere() {
+  if (!floorRuns.some(r => r.id !== R.id)) { say('Only one run on this floor so far: nothing to compare yet'); return; }
+  const nav = window.__layout && window.__layout.nav, b = nav && nav.el.querySelector('[data-place="compare"]');
+  if (b) b.click(); else location.href = compareUrl();
 }
 // arriving from another run: same spot (prefer this run's stop there), same direction in the building
 function arrive() {
