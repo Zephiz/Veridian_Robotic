@@ -1142,7 +1142,9 @@ const server = http.createServer(async (req, res) => {
       return send(200, readFileSync(join(PIPE, 'viewer-template', url.pathname.slice(1))), url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8');
     // Feedback: <data folder>/feedback (not while the data folder is still to be chosen: nothing would find it there)
     if (await feedbackApi(req, res, url, { dir: () => (DATA_SOURCE === 'none' || DATA_SOURCE === 'choose' ? process.env.ROBOT360_FEEDBACK || null : feedbackDir(DATA_ROOT)),
-      server: () => ({ app: 'capture wizard', code: codeVersion(PIPE) }) })) return;
+      server: () => ({ app: 'capture wizard', code: codeVersion(PIPE) }),
+      noDir: DATA_SOURCE === 'choose' ? 'The wizard has not been told which Robot360_Data folder to use yet: pick one in step 1 (Which run?), then send the note.'
+        : 'The wizard has not found the Robot360_Data folder on this computer yet: step 1 (Which run?) says how to set it, then send the note.' })) return;
     const m = url.pathname.match(/^\/api\/(\w+)$/);
     if (!m || !actions[m[1]]) return send(404, { error: 'not found' });
     let body = '';

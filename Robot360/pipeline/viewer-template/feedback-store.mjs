@@ -243,24 +243,14 @@ const brief = it => ({ id: it.id, created: it.created, kind: it.kind, note: it.n
 //   GET  /api/feedback/kept       this device's kept snips;  GET /api/feedback/kept/<k>.jpg  one of them
 //   POST /api/feedback/kept       keep one { image, info: { page, where, link } };  DELETE /api/feedback/kept[/<k>]
 // dir: () => folder, or null when there is no data folder (the reply says so and nothing is written)
-export async function feedbackApi(req, res, url, { dir, server = {} }) {
+export async function feedbackApi(req, res, url, { dir, server = {}, noDir = '' }) {
   const p = url.pathname;
   if (p !== '/api/feedback' && !p.startsWith('/api/feedback/')) return false;
   const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
   const D = typeof dir === 'function' ? dir() : dir;
   try {
-    if (!D) return json(503, { error: 'No data folder is set on this computer, so feedback cannot be saved here.' }), true;
-    if (p === '/api/feedback' && req.method === 'POST') {
-      const body = JSON.parse((await readBody(req, 8e6)).toString('utf8') || '{}');
-      const s = typeof server === 'function' ? server() : server;
-      const it = saveFeedback(D, body, { ...s, client: String(req.socket.remoteAddress || '').replace(/^::ffff:/, ''), userAgent: str(req.headers['user-agent'], 300) });
-      console.log(`Feedback saved: ${it.id}${it.note ? ' - ' + it.note.split('\n')[0].slice(0, 70) : ''}`);
-      return json(200, { ok: true, id: it.id, folder: D }), true;
-    }
-    if (p === '/api/feedback' && req.method === 'GET') {
-      const items = listFeedback(D).slice(0, 100).map(brief);
-      return json(200, { folder: D, items, statuses: STATUSES }), true;
-    }
+    // snips kept with + wait in this PC's temp folder, so keeping one works before a data folder is set (Hafiz 10 Dec:
+    // "Not kept" in a wizard still asking for its data folder); only sending and reading notes need the data folder
     if (p === '/api/feedback/kept' || p.startsWith('/api/feedback/kept/')) {
       const key = deviceKey(req), k = /^\/api\/feedback\/kept\/(k\d+)(\.jpg)?$/.exec(p);
       if (p === '/api/feedback/kept' && req.method === 'GET') return json(200, { kept: listKept(key), max: MAX_ATTACH }), true;
@@ -272,6 +262,18 @@ export async function feedbackApi(req, res, url, { dir, server = {} }) {
         createReadStream(f).pipe(res); return true;
       }
       return json(404, { error: 'unknown kept api' }), true;
+    }
+    if (!D) return json(503, { error: noDir || 'No data folder is set on this computer, so feedback cannot be saved here.' }), true;
+    if (p === '/api/feedback' && req.method === 'POST') {
+      const body = JSON.parse((await readBody(req, 8e6)).toString('utf8') || '{}');
+      const s = typeof server === 'function' ? server() : server;
+      const it = saveFeedback(D, body, { ...s, client: String(req.socket.remoteAddress || '').replace(/^::ffff:/, ''), userAgent: str(req.headers['user-agent'], 300) });
+      console.log(`Feedback saved: ${it.id}${it.note ? ' - ' + it.note.split('\n')[0].slice(0, 70) : ''}`);
+      return json(200, { ok: true, id: it.id, folder: D }), true;
+    }
+    if (p === '/api/feedback' && req.method === 'GET') {
+      const items = listFeedback(D).slice(0, 100).map(brief);
+      return json(200, { folder: D, items, statuses: STATUSES }), true;
     }
     const e = /^\/api\/feedback\/(fb-[0-9a-z-]+)$/.exec(p);
     if (e && isId(e[1]) && (req.method === 'PUT' || req.method === 'DELETE')) {
