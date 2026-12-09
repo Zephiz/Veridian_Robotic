@@ -38,9 +38,6 @@ git history (this file before 8 Dec).
 New Feedback items are listed here as they come in (Hafiz 9 Dec), with their id and when they were sent, as well as
 being answered (/feedback). Struck through once answered.
 
-- fb-20261210-011412-065b (10 Dec 01:14, 360 viewer, office L3 8 Dec run at 0:37.5): "what is this", a box at the top
-  centre of the screen (code from 15f7130, before the UI overhaul moved the run bar and the 2K badge). Its picture
-  could not be read from the cloud thread; open.
 - ~~fb-20261209-154410-df2a (9 Dec 15:43, 360 viewer, Share menu): "we should not join this after we generate the qr
   code": the options, the phone QR code and the outside QR code stacked into one long menu that had to be scrolled.~~
   Fixed 9 Dec: a picked option shows on its own with "‹ All share options"; Share outside is its own entry.
