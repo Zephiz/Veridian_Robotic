@@ -11,7 +11,7 @@ import { createInterface } from 'node:readline/promises';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
-import { FFMPEG, FFPROBE, IS_WIN, log, warn, setLog, readJson, writeJson, fileSig, Steps, probe, ffmpeg, decodeCheck, ffBuffer, ffSync, motionSignal, audioClip, saveImage, progress, wrap180, writeThumbs } from './lib/util.mjs';
+import { FFMPEG, FFPROBE, IS_WIN, log, warn, setLog, readJson, writeJson, fileSig, Steps, probe, ffmpeg, decodeCheck, ffBuffer, ffSync, motionSignal, grayFrames, audioClip, saveImage, progress, wrap180, writeThumbs } from './lib/util.mjs';
 import { findMapDir, readMap, pathOnMap, drawPath } from './lib/map.mjs';
 import { findPoseLogs, readPoseLogs, poseLogStats, keyframesFromLog, navEvents, videoWindow } from './lib/poselog.mjs';
 import { findBags, readBagPoses } from './lib/bag.mjs';
@@ -23,6 +23,7 @@ import { readPcd, floorCeil, voxel, packForViewer, calibrate, yawOffsets, smooth
 import { writeReport } from './lib/qa.mjs';
 import { writeLas, checkLas, mapTime } from './lib/las.mjs';
 import { findEdges, edgesDoc, readCloudBin } from './lib/edges.mjs';
+import { edgeYaw, edgeOverlay, edgeAlignSummary, EDGE_MIN_SHARP } from './lib/edgealign.mjs';
 import { cutWindow, cutFrames, cutInputArgs, navSpan } from './lib/cut.mjs';
 import { STITCH_SIZES, DEFAULT_STITCH, STITCH_VERSION, EXE, sdkExportName, sdkExportSize, findStitcher, stitch, sdkSearched } from './lib/stitch.mjs';
 
@@ -635,6 +636,43 @@ async function main() {
       log(`  edges for the ruler: ${d.walls} walls, ${d.corners} corners, ${d.openings.length} doors / openings, ${d.lines.length} edges (${(d.ms / 1000).toFixed(1)} s)`);
     } catch (e) { warn(`  edges for the ruler not found (${e.message}): the viewer works them out itself`); rmSync(edgesOut, { force: true }); }
   }
+  // fine heading alignment to the building edges (lib/edgealign.mjs): corners, door frames and wall-floor lines from
+  // edges.json drawn into this run's own frames at 2048 px every 0.5 s and slid sideways to where they sit on the picture's
+  // edges. Measured per frame on every run, never a fixed number; added on top of the heading check above.
+  const alignFile = join(work, 'edgealign.json');
+  if (existsSync(edgesOut)) {
+    const alignKey = `${VERSION}|${yawKey}|${fileSig(edgesOut)}|${N}`, STEP = 15, AW = 2048, AH = 1024;
+    const camOf = f => { const h = heading[f], c = Math.cos(h * Math.PI / 180), s = Math.sin(h * Math.PI / 180);
+      return { x: track.rows[f][0] + cal.dfwd * c - cal.dleft * s, y: track.rows[f][1] + cal.dfwd * s + cal.dleft * c, z: cal.cz, F: fwd[f] + h }; };
+    let ea;
+    if (done('edgealign', alignKey, [alignFile])) { ea = readJson(alignFile); log('  edge alignment already done'); }
+    else {
+      const t0 = Date.now(), lines = readJson(edgesOut).lines, ci = readCloudBin(cloudOut), cloudM = new Float32Array(ci.length), samples = [];
+      for (let i = 0; i < ci.length; i++) cloudM[i] = ci[i] / 100;
+      await grayFrames(pano, AW, AH, (g, n) => { if (n % STEP || n >= N) return;
+        samples.push(...edgeYaw({ lines, cloud: cloudM, frames: [{ f: n, gray: g, cam: camOf(n) }], W: AW, H: AH, maxDeg: 4 })); },
+      { total: N / fps, label: 'edge alignment', fps: fpsStr });
+      ea = { samples: samples.map(s => ({ ...s, deg: +s.deg.toFixed(3), sharp: +s.sharp.toFixed(3), gain: +s.gain.toFixed(3), s0: +s.s0.toFixed(3), s1: +s.s1.toFixed(3) })) };
+      writeJson(alignFile, ea); steps.mark('edgealign', alignKey); log(`  edge alignment: ${samples.length} frames in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    }
+    const ef = smoothYaw(ea.samples, N, fps, { minSharp: EDGE_MIN_SHARP });
+    for (let i = 0; i < N; i++) fwd[i] += ef.corr[i];
+    const sum = edgeAlignSummary(ef.corr, ea.samples, ef.used, yf.corr);
+    log(`  heading fine-aligned to the building edges: ${sum.text}`);
+    check('Picture lined up with the building edges', sum.share >= 0.3 ? 'ok' : 'warn', sum.text,
+      'Corners, door frames and wall-floor lines of the lidar map drawn into the video every half second and slid sideways to where the picture shows them. The correction is measured on this run, frame by frame.');
+    if (ea.samples.length) {
+      const best = ea.samples.filter(s => s.sharp >= EDGE_MIN_SHARP && !s.atEdge).sort((a, b) => Math.abs(ef.corr[b.f]) - Math.abs(ef.corr[a.f]))[0];
+      if (best) {
+        const g = ffBuffer(['-ss', ((best.f + 0.5) / fps).toFixed(4), '-i', pano, '-frames:v', '1', '-vf', `scale=${AW}:${AH}:flags=area,format=gray`, '-f', 'rawvideo']);
+        const lines = readJson(edgesOut).lines, ci = readCloudBin(cloudOut), cloudM = Float32Array.from(ci, v => v / 100), cam = camOf(best.f);
+        saveImage(join(qa, 'edge_align_before.jpg'), AW, AH, edgeOverlay(g, AW, AH, lines, cloudM, { ...cam, F: cam.F - ef.corr[best.f] }), 3);
+        saveImage(join(qa, 'edge_align_after.jpg'), AW, AH, edgeOverlay(g, AW, AH, lines, cloudM, cam, [40, 220, 40]), 3);
+        images.push({ src: 'edge_align_before.jpg', wide: true, caption: `Frame at ${fmtT(best.f / fps)} before the edge alignment: red = building edges from the lidar map.` },
+          { src: 'edge_align_after.jpg', wide: true, caption: `The same frame after it (turned ${ef.corr[best.f] >= 0 ? '+' : ''}${ef.corr[best.f].toFixed(2)} deg): green should sit on the corners, door frames and wall-floor lines.` });
+      }
+    }
+  } else rmSync(alignFile, { force: true });
   const mapName = basename(dirname(map.cloud));
   const cloudInfo = { grid: 0.03, points: statSync(cloudOut).size / 6, full: pcd.n, las: 'data/cloud_full.las', lasBytes: statSync(lasOut).size,
     map: mapName, mapped: mapTime(mapName), from: KIND === 'Mapping' ? 'this mapping run' : 'the mapping run' };

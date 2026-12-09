@@ -41,6 +41,8 @@ How it fits together: docs\HOW_IT_WORKS.md. Robot and camera side: docs\HARDWARE
   lib\bodyshift.mjs      robot-forward direction in every 360 frame
   lib\track.mjs          per-frame position and heading, sync turns, viewer data
   lib\calib.mjs          camera mount fit to the lidar, PCD reading, the viewer's web cloud
+  lib\edges.mjs          structural edges for Snap to edges (data/edges.json), with viewer-template\edges-core.js
+  lib\edgealign.mjs      fine heading alignment of the 360 video to those edges, measured per frame on every run
   lib\las.mjs            LAS 1.2 export of every map point (data\cloud_full.las), with a read-back check
   lib\site.mjs           sites: runs by start time, floors, stops, issues across runs, run reports
   lib\maplib.mjs         map library: save a map folder (checked, never written over), floor.json (map in use),
@@ -60,6 +62,14 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                                            fixtures ROBOT360_FIXTURES_ROUTE2, else <data folder>\fixtures\route2)
   npm test also runs test\cut-route2.mjs     (cut to the route on route2: window, frame-exact cut video, shifted
                                            export check, track, events and robot-camera times; a made-up nav log)
+  npm test also runs test\edgealign-run003.mjs  (edge alignment on run 003's real video, 25-45 s: heading error
+                                           picture vs map with the 7 Dec track, after the heading check and after
+                                           the edge alignment, judged on frames the fit never saw; before / after
+                                           pictures in the out folder; about 35 s)
+  test\edges-synthetic.mjs   (test:quick, no fixtures) the edges the ruler snaps to, in a SYNTHETIC room: corners, a
+                             door, a double door, an opening to the ceiling, a crate's top; door widths within 2 cm (15)
+  test\edgealign-synthetic.mjs  (test:quick, no fixtures, 1 s) the edge alignment on a rendered room with known heading
+                             errors (+1.3, -2.2, +0.4, +3.6 deg) found within 0.1 deg, a blank picture not a match (6)
   npm run test:maps (also in npm test; no fixtures needed, about 10 s)
                              test\maps-synthetic.mjs: map library + alignment on SYNTHETIC maps (13 checks)
   test\lan-share.mjs         network sharing: QR codes, addresses, firewall verdicts, viewer + site viewer on the network
@@ -103,8 +113,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              test\tapecheck-browser.mjs checks the tape check on it: the "mast moved" case (viewer told
                              1.35 m, video at 1.20 m), typing tape lengths, the camera height fit finding 1.20 m, Use,
                              the scale fit, the printed tape sheet and report, CSV, tablet (27)
-                             test\edges-browser.mjs checks the edge-snapping PROTOTYPE (viewer opened with ?edges=1):
-                             off by default, the room's corners found, five edge-to-edge sizes within 2 cm (8)
+                             test\edges-browser.mjs checks Snap to edges on it: the toggle button (on by default, turns
+                             off and stays off), the room's corners found, five edge-to-edge sizes within 2 cm (9)
     test\site-synthetic.mjs  makes a synthetic site from run 003 (labelled SYNTHETIC); test\site-browser.mjs checks it (25)
     test\compare-synthetic.mjs  renders a room as three SYNTHETIC runs (no fixtures needed); test\compare-browser.mjs
                              checks compare playback on it: both sides play, follow, turn, switch dates, tablet / phone, unlinked sides turn alone (26)

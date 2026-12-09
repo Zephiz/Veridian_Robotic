@@ -79,10 +79,41 @@ wall; that is where snapping helps most.
 5. BIM comparison: the same wall lines are what an as-built vs design check needs (wall position and length per
    wall, compared with the IFC walls). That is a separate plan.
 
+## Update, 9 Dec evening: on by default, doors, and alignment
+
+Hafiz asked for a toggle button and the go-ahead covered recommendations 2 and 3 now, plus using the wall edges to
+line the 360 video up with the map.
+- **Toggle.** "Snap to edges" is a button in the ruler bar, on by default, remembered per browser; `?edges=1` is gone.
+- **Edges at processing time.** `lib/edges.mjs` runs the viewer's own code (`viewer-template/edges-core.js`) on the
+  web cloud and writes `viewer/data/edges.json`; older runs without it work the edges out in the browser as before.
+- **Doors and openings.** Collinear wall pieces with a 0.55-2.6 m gap, open floor through it and (for doors) a lintel
+  above give an opening with two jambs (feet and tops snap) and a head line. Clicking jamb to jamb shows
+  "door / opening: X wide, Y high". Synthetic room: 0.9 / 1.8 / 1.2 m openings found as 0.915 / 1.815 / 1.185 m;
+  run 003: 8 doors / openings (the glass office door 0.915 m).
+- **Edge alignment** (`lib/edgealign.mjs`, a processing step after the edges). The ~1 deg mismatch found above is
+  measured per frame on every run, never fixed: the structural edges are drawn into every 15th frame at 2048 px and
+  slid sideways +-4 deg; the shift where the gradient across each line is strongest wins, clear matches (best 15%
+  above the curve's mean) are blended over +-2 s and added to the heading, on top of the existing heading check.
+  Run 003, real video 25-45 s, judged on frames the fit never saw (`test/edgealign-run003.mjs`):
+
+  | heading error, picture vs map | median | rms | worst |
+  |---|---|---|---|
+  | 7 Dec track | 1.75 deg | 2.00 | 4.95 |
+  | + heading check (1024 px depth edges) | 0.56 deg | 0.95 | 2.48 |
+  | + edge alignment | 0.17 deg | 0.71 | 2.65 |
+
+  At 8 m, 0.56 deg is about 8 cm sideways and 0.17 deg about 2 cm. The correction found on this stretch was -0.61 deg
+  median on top of the heading check (+1.75 deg in all from the 7 Dec track). The heading check alone overshoots by
+  about 0.6-1 deg here (it matches rendered depth edges, which include clutter); the edge step brings it back.
+  Not yet seen on a whole real run in the cloud (the cloud copy of run 003 has real video only for 25-45 s).
+
 ## Files
 
-- `Robot360/pipeline/viewer-template/edges.js`: walls, corners, lines, snapping, drawing (prototype).
-- `Robot360/pipeline/viewer-template/measure.js`: the Snap to edges button (only with `?edges=1`), the snap in
-  pickPoint, the labels, `edgeA` / `edgeB` on a snapped measurement.
-- `Robot360/pipeline/test/edges-browser.mjs`: the synthetic room checks above (8).
+- `Robot360/pipeline/viewer-template/edges-core.js`: walls, corners, openings, lines (shared by viewer and pipeline).
+- `Robot360/pipeline/viewer-template/edges.js`: loads `data/edges.json` (or builds), snapping, drawing.
+- `Robot360/pipeline/viewer-template/measure.js`: the Snap to edges button, the snap in pickPoint, the labels and the
+  door size, `edgeA` / `edgeB` on a snapped measurement.
+- `Robot360/pipeline/lib/edges.mjs`, `lib/edgealign.mjs`: edges.json and the edge alignment in processing.
+- Tests: `test/edges-synthetic.mjs` (15), `test/edgealign-synthetic.mjs` (6), `test/edges-browser.mjs` (9),
+  `test/edgealign-run003.mjs` (5, fixtures).
 - The Python exploration (approach A, the fit) was scratch work and is not in the repo; the run 003 numbers are above.
