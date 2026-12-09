@@ -1,6 +1,6 @@
 // Browser check of the Feedback tool's marking bar, + (keep snips from several pages for one note), and editing or
 // deleting a sent item from Sent earlier (Hafiz 9 Dec). Also the two rail / bar fixes from Feedback the same day:
-// fb-20261209-182354-feb9 (the Robot360 bar folds into ‹ Back + one menu over the 360 picture) and
+// fb-20261209-182354-feb9 (the Robot360 bar over the 360 picture; buttons again since UI_SYSTEM.md, a menu on phones) and
 // fb-20261209-182552-b1af (the 360 and the Cloud rails have the same number of buttons).
 // It SENDS, edits and deletes feedback, so point both servers at a scratch data folder (never Robot360_Data). Two
 // viewers on two ports stand for two pages of this PC (the wizard, the site viewer and the 360 view each have their
@@ -112,15 +112,14 @@ try {
   check('delete: gone from Sent earlier, moved to deleted/', !(await page.$(`.fb-item[data-id="${id}"]`)) && !existsSync(join(DIR, id + '.json')) && existsSync(join(DIR, 'deleted', id + '.json')));
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await ctx.close();
 
-  // ---- 6. feb9: the Robot360 bar over the 360 picture is ‹ Back + one "360 ▾" menu, also on a wide screen
+  // ---- 6. feb9, revisited (docs/design/UI_SYSTEM.md, Hafiz 9 Dec: buttons, as planned): the Robot360 bar over the 360
+  // picture is buttons on a wide screen, the run box under it (so it covers no more of the picture than the "360 ▾"
+  // menu did beside the run box); it folds into one menu on a phone (section 8)
   ({ ctx, page } = await open(A, { width: 2048, height: 1064 }));
-  const nav = await page.evaluate(() => { const n = document.getElementById('r360nav'), r = n.getBoundingClientRect(); return { folded: n.classList.contains('folded'), w: r.width, menu: document.getElementById('r360Menu').textContent }; });
-  check('feb9: bar folded into one menu at 2048 px', nav.folded && nav.w < 200, `${Math.round(nav.w)} px wide, menu "${nav.menu}"`);
-  await page.click('#r360Menu'); await page.waitForTimeout(250);
-  const drop = await page.evaluate(() => [...document.querySelectorAll('#r360Drop .r360-i')].map(e => e.textContent));
-  check('feb9: the menu lists the places', drop.includes('Site') && drop.includes('360') && drop.includes('Compare'), drop.join(' · '));
-  await page.screenshot({ path: join(SHOTS, '9_bar_folded_menu.png'), clip: { x: 0, y: 0, width: 700, height: 300 } });
-  await page.keyboard.press('Escape');
+  const nav = await page.evaluate(() => { const n = document.getElementById('r360nav'), r = n.getBoundingClientRect(), p = document.getElementById('lyPill').getBoundingClientRect();
+    return { folded: n.classList.contains('folded'), w: r.width, places: [...n.querySelectorAll('.r360-places .r360-i')].map(e => e.textContent), fb: n.contains(document.getElementById('fbBtn')), under: p.top >= r.bottom - 1 }; });
+  check('feb9: bar as buttons at 2048 px, Feedback in it, the run box under it', !nav.folded && nav.fb && nav.under && nav.places.includes('Site') && nav.places.includes('Compare'), `${Math.round(nav.w)} px wide: ${nav.places.join(' · ')}`);
+  await page.screenshot({ path: join(SHOTS, '9_bar_buttons.png'), clip: { x: 0, y: 0, width: 700, height: 300 } });
 
   // ---- 7. b1af: the same number of rail buttons in 360 and Cloud; the cloud's views and cuts in menus
   const count = () => page.evaluate(() => [...document.querySelectorAll('#lyRail .ly-grp:not(.ly-phoneonly) > .ly-btn, #lyRail .ly-grp > .tl-wrap > .ly-btn, #lyRail .ly-sw > .ly-btn')].filter(e => e.offsetParent).map(e => e.querySelector('.ly-lab').textContent));

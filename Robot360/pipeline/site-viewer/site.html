@@ -11,15 +11,14 @@
 <body class="sv-page">
 <div class="sp-top">
   <span id="navSlot"></span>
-  <h1 id="siteName">Site</h1><span class="dim" id="siteFacts"></span><span data-feedback-slot></span>
+  <h1 id="siteName">Site</h1><span class="dim" id="siteFacts"></span>
   <span class="grow"></span>
-  <span class="dim" id="built"></span>
   <button id="rebuild" title="Look for new or re-processed runs of this site">Look for new runs</button>
   <span class="sp-share"><button id="phoneBtn" title="QR code and link for phones, tablets and laptops on the same Wi-Fi">On a phone</button><div class="sp-phone" id="phoneBox" hidden></div></span>
 </div>
 <div class="sp-main">
   <div>
-    <div class="sp-card"><h2>Inspections <span class="dim" id="visitHint">newest first; runs recorded within 4 hours of each other form one inspection</span></h2><div id="visits"></div></div>
+    <div class="sp-card"><h2 title="Newest first. Runs recorded within 4 hours of each other form one inspection.">Inspections <span class="dim" id="visitHint"></span></h2><div id="visits"></div></div>
     <div class="sp-card" id="skipCard" hidden><h2>Not included</h2><div id="skipped" class="dim"></div></div>
   </div>
   <div>
@@ -27,18 +26,18 @@
       <div class="floorTabs" id="floorTabs"></div>
       <h2><span id="floorTitle"></span><span class="grow"></span><span class="dim" id="floorHint"></span></h2>
       <canvas id="plan"></canvas>
-      <div class="dim" style="margin-top:6px;font-size:12px">Numbered circles are the route's stops (where the robot holds still); dots are issues. Click a stop to compare it across runs; <b>Open 360</b> under its picture opens it in the 360 view.</div>
+      <div class="dim sp-legend" title="Numbered circles are the route's stops (where the robot holds still); dots are issues. Click a stop to compare it across runs; Open 360 under its picture opens it in the 360 view.">Circles: stops (click to compare) · dots: issues</div>
       <div class="stops" id="stops"></div>
     </div>
     <div class="sp-card">
-      <h2>Issues on this floor <span class="grow"></span><span class="dim" id="issueCount"></span></h2>
+      <h2 title="Each run's column shows what a person marked while looking at that run. Only a person closes an issue, and the name is typed every time.">Issues on this floor <span class="grow"></span><span class="dim" id="issueCount"></span></h2>
       <div class="filters" id="issueFilters">
         <button data-f="open" class="on">Open</button><button data-f="closed">Closed</button><button data-f="all">All</button>
         <select id="catFilter"><option value="">All categories</option></select>
         <span class="grow"></span>
       </div>
       <table class="iss" id="issues"></table>
-      <div class="dim" style="margin-top:8px;font-size:12px">Each run's column shows what a person marked while looking at that run. Only a person closes an issue, and the name is typed every time.</div>
+
     </div>
   </div>
 </div>
@@ -115,7 +114,8 @@ async function load(rebuild) {
   document.title = S.name + ' - Robot360 site';
   $('siteName').textContent = S.name;
   $('siteFacts').textContent = `${S.runs.length} run${S.runs.length === 1 ? '' : 's'} · ${S.floors.length} floor${S.floors.length === 1 ? '' : 's'}`;
-  $('built').textContent = 'built ' + new Date(S.built).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  // when the site was last built: the tooltip of "Look for new runs" (UI_SYSTEM.md: say a thing once, labels not sentences)
+  $('rebuild').title = 'Look for new or re-processed runs of this site. Last looked ' + new Date(S.built).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   renderBack(); renderVisits(); renderSkipped(); await selectFloor(floor);
 }
 function renderSkipped() {

@@ -226,28 +226,18 @@ function shoot() {
 
 // ---------------------------------------------------------------- the button
 let btn = null;
-// Out of the way of the controls people use (Hafiz 9 Dec: not beside the important buttons on the right):
-//  - 360 viewer: a small quiet button top left, beside the rail, after "‹ Site"; on a phone the last button of the rail
-//  - pages with a data-feedback-slot (site page, compare page: the left of their top bar) put it there
-//  - other pages (the wizard): a small quiet button in the bottom left corner
+// In the Robot360 bar (nav.js), after a divider, on every page (docs/design/UI_SYSTEM.md, Hafiz 9 Dec: "the feedback
+// button is on the top in one place then another at the bottom in wizard"): the bar is top left on every page, away from
+// the important buttons on the right. On a phone the bar folds into the rail, and the button shows its icon only.
+// A page without the bar can still put an element marked data-feedback-slot where it wants the button; else it goes
+// in the bottom left corner.
 function mount() {
-  const slot = document.querySelector('[data-feedback-slot]'), L = window.__layout;
+  const slot = document.querySelector('.r360nav [data-feedback-slot]') || document.querySelector('[data-feedback-slot]');
   btn = mk('button'); btn.type = 'button'; btn.id = 'fbBtn'; btn.title = 'Feedback: mark something on the screen and tell us about it (a problem, an idea or a question)';
   btn.setAttribute('data-feedback-ignore', '');
   btn.addEventListener('click', ev => { ev.stopPropagation(); start(); });
   shield(btn, true);
-  if (slot) { btn.className = 'fb-quiet-inline fb-btn-slot'; btn.innerHTML = `${ICON}<span>Feedback</span>`; slot.replaceWith(btn); return; }
-  if (L && L.rail) {
-    const place = () => {   // phones (mobile.js sets body.phone, also when the phone turns): in the rail; else the corner
-      const phone = document.body.classList.contains('phone');
-      if (phone && btn.parentElement !== L.rail.lastElementChild) { btn.className = 'ly-btn'; btn.innerHTML = `${ICON}<span class="ly-lab">Feedback</span>`; L.rail.lastElementChild.append(btn); }
-      const home = $('lyTopL') || document.body;   // layout.js's top-left row, after "‹ Site"
-      if (!phone && btn.parentElement !== home) { btn.className = 'fb-quiet fb-tl'; btn.innerHTML = `${ICON}<span>Feedback</span>`; home.append(btn); }
-      paintBtn();   // the kept-snips count, after the button was redrawn
-    };
-    place(); new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    return;
-  }
+  if (slot) { btn.className = 'fb-quiet-inline fb-btn-slot'; btn.innerHTML = `${ICON}<span class="fb-btn-lab">Feedback</span>`; slot.replaceWith(btn); paintBtn(); return; }
   const bg = getComputedStyle(document.body).backgroundColor, m = /(\d+)\D+(\d+)\D+(\d+)/.exec(bg) || [0, 0, 0, 0];
   const light = (0.3 * m[1] + 0.59 * m[2] + 0.11 * m[3]) > 140;
   btn.className = 'fb-quiet fb-bl' + (light ? ' fb-light' : ''); btn.innerHTML = `${ICON}<span>Feedback</span>`; document.body.append(btn);
