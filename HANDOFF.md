@@ -286,3 +286,6 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   (5 new checks: rail, ruler, phone portrait/landscape, tablet; 4 of them fail on main), `viewer-shot.mjs` 10/10,
   `viewer-browser.mjs` 36/38 (the 2 stand-in-video misses, same on main). `test:quick` not run: the Drive fixture copy
   here has no .insv trailer. Stand-in models only (JKR IFC still open).
+- 2026-12-09 (cloud): Compare fix: Unlinked now gives each side its own look (turn, tilt, zoom); before, dragging one
+  side also moved the other (shared azimuth / pitch / zoom). The Unlinked button is readable on bright pictures.
+  `compare-browser.mjs` 26/26 on the synthetic room site (3 new unlinked checks + relink check).
