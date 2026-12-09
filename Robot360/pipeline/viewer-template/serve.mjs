@@ -185,11 +185,16 @@ async function openSite(req, res) {
   if (!S) return page(404, '<h3>This run is not part of a site.</h3><p>Add "site" and "floor" to its session.json, then process it again.</p>');
   // "‹ Back to run" on the site page (Hafiz 9 Dec): the viewer sends where it was (?back=<this page>#view=...); the site
   // page gets it with this run's id (its session folder), to offer the way back to the same moment and direction
-  const q = new URLSearchParams(), back = new URL(req.url, 'http://x').searchParams.get('back');
-  if (S.floor) q.set('floor', S.floor);
-  q.set('run', basename(join(DATA, '..')));
+  // The Robot360 bar (nav.js) also opens this run's Compare (?go=compare&x=&y=&az=: this spot) and Report (?go=report)
+  // here, and its way back (bk, bl: which page, which run and moment) goes along.
+  const Q = new URL(req.url, 'http://x').searchParams, q = new URLSearchParams(), back = Q.get('back'), run = basename(join(DATA, '..'));
+  let path = '/';
+  if (Q.get('go') === 'compare') { path = '/compare.html'; q.set('run', run); for (const k of ['x', 'y', 'az']) if (Number.isFinite(+Q.get(k)) && Q.get(k) !== null) q.set(k, Q.get(k)); }
+  else if (Q.get('go') === 'report') path = `/report/${encodeURIComponent(run)}`;
+  else { if (S.floor) q.set('floor', S.floor); q.set('run', run); }
   if (back) q.set('back', back);
-  const host = String(req.headers.host || '127.0.0.1').replace(/:\d+$/, ''), go = p => { res.writeHead(302, { Location: `http://${host}:${p}/?${q}` }); res.end(); };
+  for (const k of ['bk', 'bl']) if (Q.get(k)) q.set(k, Q.get(k));
+  const host = String(req.headers.host || '127.0.0.1').replace(/:\d+$/, ''), go = p => { res.writeHead(302, { Location: `http://${host}:${p}${path}${q.toString() ? '?' + q : ''}` }); res.end(); };
   let p = await runningSite(S.site); if (p) return go(p);
   const srv = siteServer();
   if (!srv) return page(404, `<h3>The site viewer is not on this computer.</h3><p>Open <b>Open Site.cmd</b> in the Veridian_Robotic folder (site <b>${S.site.replace(/[<&]/g, '')}</b>).</p>`);

@@ -6,10 +6,11 @@
 <title>Compare runs</title>
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="/feedback.css">
+<link rel="stylesheet" href="/nav.css">
 </head>
 <body class="sv-page cp-body">
 <div class="cp-top">
-  <a class="sv-btn" href="./" style="display:inline-flex;align-items:center">‹ Site</a>
+  <span id="navSlot"></span>
   <span class="ttl" id="ttl"></span>
   <span data-feedback-slot></span>
   <span class="cp-grp">
@@ -56,6 +57,7 @@
   <p style="text-align:right;margin:10px 0 0"><button id="helpClose">Close</button></p>
 </div>
 <div class="toast" id="toast"></div>
+<script src="/nav.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -572,7 +574,34 @@ addEventListener('keydown', ev => {
 });
 window.__compare = { view, panes, draw, get runsHere() { return runsHere; }, setMode, setLock, goStop, assign, pick, playPane, pausePane, togglePlay, seekPane,
   state: () => ({ where: view.where, leader: view.leader, locked: view.locked, az: view.az, stop, looks: [0, 1].map(i => { const l = lookOf(i); return { az: l.az, pitch: l.pitch, fov: l.fov }; }), panes: panes.map(p => { const t = trk(p); return { run: p.run, frame: p.frame, vFrame: p.vFrame, playing: playing(p), rate: p.video.playbackRate, miss: p.miss, pos: t && p.frame >= 0 ? posAt(t, p.frame) : null, heading: t && p.frame >= 0 ? headOf(t, p.frame) : null, still: p.stillRun === p.run && p.stillFrame === p.frame }; }) }) };
-init().catch(e => toast('Could not load: ' + e.message));
+// The Robot360 bar (nav.js, Hafiz 9 Dec): ‹ Back · Wizard · Site · 360 · Compare · Report. 360 and Report are for the
+// side you last played or dragged, at its moment and looking the same way; Back to this page returns to these two
+// runs at this stop or spot, looking the same way.
+const lead = () => panes[view.leader] || panes[1];
+function compareHere() {
+  const u = new URL(location.pathname, location.href), q = u.searchParams, L = lead(), t = trk(L);
+  if (panes[0].run) q.set('a', panes[0].run); if (panes[1].run) q.set('run', panes[1].run);
+  if (view.where === 'stop' && stop) q.set('stop', stop);
+  else if (t && L.frame >= 0) { const [x, y] = posAt(t, L.frame); q.set('x', x.toFixed(3)); q.set('y', y.toFixed(3)); }
+  else if (spot) { q.set('x', spot.x); q.set('y', spot.y); }
+  q.set('az', view.az.toFixed(1)); q.set('pitch', view.pitch.toFixed(1)); q.set('fov', view.fov.toFixed(0));
+  if (view.mode === 'reveal') q.set('mode', 'reveal'); if (!view.locked) q.set('link', '0');
+  return u.href;
+}
+const NAV = window.R360Nav ? R360Nav.mount($('navSlot'), { page: 'compare', theme: 'dark', here: compareHere,
+  label: () => { const a = runById(panes[0].run), b = runById(panes[1].run); return a && b ? `${a.label} | ${b.label}` : ''; },
+  fold: () => innerWidth < 900,
+  links: { site: { href: './', tip: 'The site page: every run, the stops, issues across runs' }, '360': { off: 'Loading…' }, report: { off: 'Loading…' } } }) : null;
+function navLinks() {
+  if (!NAV || !S) return; const L = lead(), R = runById(L.run); if (!R) return;
+  NAV.update({
+    site: { href: `./?floor=${encodeURIComponent(R.floor)}&run=${encodeURIComponent(R.id)}`, tip: 'The site page: every run, the stops, issues across runs' },
+    '360': { go: () => { const t = trk(L); let h = ''; if (t && L.frame >= 0) { const [x, y] = posAt(t, L.frame); h = `#at=${x.toFixed(3)},${y.toFixed(3)},${view.az.toFixed(1)},${view.pitch.toFixed(1)},${view.fov.toFixed(0)}`; } return `run/${encodeURIComponent(R.id)}/${h}`; },
+      tip: `${R.label} in the 360 view, at this place, looking the same way (the ${L === panes[0] ? 'left' : 'right'}-hand side, the one you last played or dragged)` },
+    report: { href: `report/${encodeURIComponent(R.id)}`, tip: `The printable report of ${R.label}` },
+  });
+}
+init().then(() => { navLinks(); setInterval(navLinks, 1500); }).catch(e => toast('Could not load: ' + e.message));
 // Feedback (feedback.js): the two runs, the stop and how they are shown; the WebGL view is redrawn for its picture
 window.feedbackDraw = () => draw();
 window.feedbackContext = () => { const c = window.__compare.state(); return { site: S && (S.name || S.id), floor, route, compare: c,

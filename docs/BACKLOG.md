@@ -16,6 +16,32 @@ the icon-rail layout (PR 14), BIM compare (PR 15), the logo (PR 16) and draggabl
 Left from it: floor chevrons, and redrawing an existing room's corners (delete and redraw for now). The full table is in
 git history (this file before 8 Dec).
 
+## Built 9 Dec (were in progress)
+
+- Unified navigation (Hafiz 9 Dec): one standard bar top left on every page (wizard, site, compare, report, 360 view):
+  ‹ Back · Wizard · Site · 360 · Compare · Report, same order, names and place everywhere; Back returns to the page
+  you came from at the same moment and direction; on a phone the places fold into one Pages menu.
+- What's new (Hafiz 9 Dec): a plain-language changelog kept in the repo (`Robot360/WHATS_NEW.md`), shown in the
+  wizard after Update & restart and from a "What's new" link in its bar.
+
+## Parked (Hafiz 9 Dec)
+
+- Explore edge detection (e.g. for measuring: snap the ruler to edges and corners in the 360 view and the cloud).
+- Measurement calibration: Claude measures chosen lengths with the ruler in the 360 view and the point cloud, the
+  team measures the same lengths on site (tape or laser), and the difference calibrates the measuring.
+- Feedback "Sent earlier": click a picture to see it large (the marked part and any attached pictures), and open an
+  item to read its whole note and answer (long answers are cut in the list today). Later, when there are usage
+  credits to spare.
+
+## From Feedback
+
+New Feedback items are listed here as they come in (Hafiz 9 Dec), with their id and when they were sent, as well as
+being answered (/feedback). Struck through once answered.
+
+- ~~fb-20261209-154410-df2a (9 Dec 15:43, 360 viewer, Share menu): "we should not join this after we generate the qr
+  code": the options, the phone QR code and the outside QR code stacked into one long menu that had to be scrolled.~~
+  Fixed 9 Dec: a picked option shows on its own with "‹ All share options"; Share outside is its own entry.
+
 ## After the demo
 
 Towards the north star
@@ -60,10 +86,6 @@ Measuring and as-built
   alignment: prototype done 5 Dec (PR 15), waiting on a JKR model. Still open: drawing (PDF/DXF) overlay and the
   automatic deviation check.
 - Planned vs actual progress by area.
-
-Feedback button (Hafiz 9 Dec: later, when there are usage credits to spare)
-- "Sent earlier": click a picture to see it large (the marked part and any attached pictures), and open an item to
-  read its whole note and answer (long answers are cut in the list today).
 
 Sharing and access
 - JKR-facing outputs without our tools: a static viewer, an index page per site with runs by date (plan 4.8), then hosted.

@@ -1,0 +1,29 @@
+# What's new in Robot360
+
+Newest first. One short line per change, in plain words, for the people who use the wizard and the viewers. Add a line
+with every change people will notice (in the same pull request), under today's date. The capture wizard shows the new
+lines after Update & restart, and all of them under "What's new" at the top.
+
+## 9 Dec 2026
+- One bar on every page, top left: ‹ Back · Wizard · Site · 360 · Compare · Report. Back returns to where you were, at the same moment and looking the same way. On a phone the places fold into one menu.
+- The wizard shows what's new after Update & restart, and the whole list under "What's new" at the top.
+- Share menu in the 360 viewer: a picked option shows on its own (‹ All share options goes back), so QR codes no longer stack up; "Share outside this network" is its own entry.
+- Route runs start just before the robot sets off and end just after it stops.
+- Process reads the robot path on the laptop's Node version too; a stopped stage says why.
+- The wizard can log the robot's navigation state during a run (read-only).
+- The run box sits top left, so its details no longer push the notes list down. Clear all measurements, with Undo.
+- Site page: Back to run returns to the same moment and direction; Open 360 for each run and each stop.
+- Share outside this network: a link people on any network can open, view only or with edit and a password.
+- Feedback button on every page: mark part of the screen, write a note, add pictures; answers show under Sent earlier.
+- Compare: unlinked sides turn, tilt and zoom on their own; both sides can play, each with its own date.
+- Wizard: correct a run's site, floor or route after capture; free-space check for each drive Process writes to.
+- Viewers open to phones and tablets on the same Wi-Fi by default (link and QR code).
+- One ruler in the 360 view, the point cloud and the plan; the measurement stays when you switch.
+- Point cloud mode with its own tools (360 | Cloud switch, Robot, Free and Top views, what is drawn).
+- Map a floor: its own flow in the wizard, with a map library that never overwrites a map.
+
+## 8 Dec 2026
+- Point cloud opens in robot view, moving with the robot as the video plays.
+- Wizard step 5: one list of checks that run by themselves; Process only when they pass; ⚠ badges explain warnings.
+- Wizard starts minimised, with Update & restart and Quit at the top.
+- Measurements: drag a measurement's middle; heights in the 360 view.

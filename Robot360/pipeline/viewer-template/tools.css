@@ -4,6 +4,8 @@
 .tl-menu { max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; } .tl-menu > * { flex-shrink: 0; }   /* Share box with both QR codes (outside-ui.js) on a short screen */
 .tl-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 32px; border: none; background: transparent; text-align: left; }
 .tl-item:hover { background: rgba(255,255,255,.12); }
+.tl-menu.picked > .tl-item:not(.tl-back), .tl-menu:not(.picked) > .tl-back { display: none; }   /* one share option at a time */
+.tl-back { color: var(--acc); border-bottom: 1px solid var(--line) !important; border-radius: 0; margin-bottom: 4px; }
 .tl-item kbd { font: 11px Consolas, monospace; color: var(--warm); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
 .tl-lab { color: var(--dim); font-size: 11px; padding: 4px 4px 2px; }
 .tl-link input { width: 100%; height: 28px; background: rgba(0,0,0,.4); color: var(--fg); border: 1px solid var(--acc); border-radius: 6px; padding: 0 6px; font: 12px Consolas, monospace; user-select: text; }

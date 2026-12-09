@@ -98,8 +98,21 @@ IF THE QA REPORT SHOWS RED OR YELLOW (the wizard's "Try this" under each problem
   Camera direction fit      Check the red-line pictures; dark or featureless places can confuse it.
   Robot body tracking       Something covered the bottom of the 360 picture (cable, hand, bag on the robot).
 
+GETTING AROUND (the same bar on every page)
+  Top left of every page (wizard, site page, compare, run report, 360 view): ‹ Back · Wizard · Site · 360 · Compare ·
+  Report. The page you are on is highlighted; a greyed place does not apply here (hover says why).
+    - ‹ Back returns to the page you came from, at the same moment and looking the same way (it says where it goes).
+    - Wizard shows only on this PC; phones, tablets and outside links never see it.
+    - From a 360 view: Site, Compare (this spot against another run) and Report of this run. From the site page: 360,
+      Compare and Report of the run you came from, else the newest run. From Compare: the side you last played or
+      dragged. From the wizard: the chosen session's pages, in the same browser tab (the wizard starts the viewer or
+      site viewer if needed). The point cloud is the 360 | Cloud switch inside the 360 view.
+    - On a phone (and narrow windows) the places fold into one menu next to ‹ Back.
+  What's new: after Update & restart the wizard lists what changed since your last version; "What's new" at the top
+  of the wizard shows the whole list (Robot360\WHATS_NEW.md).
+
 FEEDBACK (tell us what is wrong, what you wish for, or ask)
-  The Feedback button is small and out of the way: top left of the 360 viewer, after "‹ Site" (on a phone: the
+  The Feedback button is small and out of the way: top left of the 360 viewer, after the bar and the run box (on a phone: the
   last button of the rail, after Help); next to the site's name on the site page and the compare page; bottom left
   in the wizard.
     - Press it: the screen stands still. Drag a box around what you mean (or press Whole screen).

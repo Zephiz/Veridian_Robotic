@@ -14,7 +14,8 @@ Start of a session, and again just before and right after every `git push`: chec
 (`robot360 feedback`; in the cloud /feedback says how), tell Hafiz how many are waiting, and work from them where they
 fit the task (the `push-feedback` hook lists them after a push). Each gets one answer: fixed, improved, explained,
 duplicate (feature exists), hard-to-find (exists, not where they looked), minimal (a basic version covers it for now)
-or too-big (planned separately).
+or too-big (planned separately). Every new item also gets a line in `docs/BACKLOG.md` "From Feedback": its id, when it
+was sent, the page and what it asks (Hafiz 9 Dec); strike it through once answered.
 
 # Commands (Node 22.13+, ffmpeg on PATH; 22.5-22.12 also read the robot's .db3, through --experimental-sqlite)
 - One entry point: `node Robot360/pipeline/robot360.mjs <check|new|process|view|las|site|bim|feedback>` (`Robot360\robot360.cmd`)
@@ -47,4 +48,5 @@ or too-big (planned separately).
   `npm run test:quick` when pipeline code changed and decode-checks new videos; don't finish while it fails.
 - After an encode, decode-check the file (`ffprobe` + one frame), since a damaged mp4 once passed silently.
 - Commit and push work in progress on long tasks; add a dated line to `HANDOFF.md` when a phase ends.
+- A change people will notice gets one plain line in `Robot360/WHATS_NEW.md` (shown in the wizard after Update & restart).
 - `.cmd` files must keep CRLF line endings.

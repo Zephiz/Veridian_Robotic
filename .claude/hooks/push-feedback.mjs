@@ -18,10 +18,10 @@ export async function message() {
       const dir = F.feedbackDir(P.DATA_ROOT), open = F.listFeedback(dir, { status: 'open' });
       if (!open.length) return `Pushed. Feedback: no open items in ${dir}.`;
       const lines = open.slice(0, 8).map(f => `  ${f.id} (${f.kind || 'note'}): ${String(f.note || '').replace(/\s+/g, ' ').slice(0, 90)}`);
-      return `Pushed. Feedback: ${open.length} open item(s) in ${dir}. Tell Hafiz how many are waiting, and take any that fit this task (/feedback):\n${lines.join('\n')}${open.length > 8 ? `\n  ... and ${open.length - 8} more (robot360 feedback)` : ''}`;
+      return `Pushed. Feedback: ${open.length} open item(s) in ${dir}. Tell Hafiz how many are waiting, add any new one to docs/BACKLOG.md "From Feedback" (id, when sent), and take any that fit this task (/feedback):\n${lines.join('\n')}${open.length > 8 ? `\n  ... and ${open.length - 8} more (robot360 feedback)` : ''}`;
     }
   } catch { }
-  return 'Pushed. Now check the open Feedback items (CLAUDE.md): no data folder here, so read Robot360_Data/feedback through Hafiz\'s computer or the Google Drive connector (/feedback step 1), then tell Hafiz how many are waiting.';
+  return 'Pushed. Now check the open Feedback items (CLAUDE.md): no data folder here, so read Robot360_Data/feedback through Hafiz\'s computer or the Google Drive connector (/feedback step 1), then tell Hafiz how many are waiting and add new ones to docs/BACKLOG.md "From Feedback".';
 }
 
 if (process.argv.includes('--self-test')) {

@@ -207,7 +207,7 @@ function listSessions() {
       const robot = join(dir, 'robot'), files = existsSync(robot) ? readdirSync(robot) : [];
       return { name: d.name, dir, title: meta.name || d.name, site: meta.site, floor: meta.floor, route: meta.route,
         created: meta.created || new Date(statSync(dir).mtimeMs).toISOString(),
-        poseLogs: files.filter(f => /^pose_log.*\.jsonl$/.test(f)), maps: files.filter(f => existsSync(join(robot, f)) && statSync(join(robot, f)).isDirectory()) };
+        viewer: existsSync(join(dir, 'viewer', 'data', 'track.js')), poseLogs: files.filter(f => /^pose_log.*\.jsonl$/.test(f)), maps: files.filter(f => existsSync(join(robot, f)) && statSync(join(robot, f)).isDirectory()) };
     })
     .sort((a, b) => Date.parse(b.created) - Date.parse(a.created)).slice(0, 12);
 }
@@ -937,19 +937,37 @@ const actions = {
     return { ok: true, outside: await r.json() };
   },
   async lastResult({ session }) { return { ok: true, result: lastResult(sessionDir(session)) }; },
+  // The Robot360 bar (viewer-template/nav.js, Hafiz 9 Dec) in the wizard: Site, 360, Compare and Report of the chosen
+  // session open in this same browser tab (their ‹ Back returns here). The viewer or site viewer is started if it is
+  // not running yet (a minimised window, like Open 360 viewer / Open site, but without opening another tab).
+  async navOpen({ session, what }) {
+    if (!session) throw new Error('Pick the session first.');
+    const dir = sessionDir(session), v = join(dir, 'viewer'), meta = readJson(join(dir, 'session.json')) || {}, run = basename(dir), e = encodeURIComponent;
+    if (!existsSync(join(v, 'data', 'track.js'))) throw new Error('No viewer yet: process this session first.');
+    const wait = async kind => { for (let i = 0; i < 40; i++) { const p = await viewerPort(session, kind); if (p) return p; await new Promise(r => setTimeout(r, 750)); } return 0; };
+    const bg = (title, cwd, args) => process.platform === 'win32'
+      ? spawn('cmd', ['/c', 'start', title, '/min', process.execPath, ...args], { cwd, detached: true, stdio: 'ignore', windowsHide: true }).unref()
+      : spawn(process.execPath, args, { cwd, detached: true, stdio: 'ignore' }).unref();
+    if (what === '360') {
+      let p = await viewerPort(session, 'viewer');
+      if (!p) { freshViewer(v); bg('360 viewer', v, [join(v, 'serve.mjs')]); p = await wait('viewer'); }
+      if (!p) throw new Error('The 360 viewer did not start: use Open 360 viewer in step 5.');
+      return { ok: true, url: `http://127.0.0.1:${p}/` };
+    }
+    if (!meta.site) throw new Error('This session is not part of a site: pick its site and floor first.');
+    let p = await viewerPort(session, 'site');
+    if (!p) { bg('Robot360 - site viewer', PIPE, [join(PIPE, 'robot360.mjs'), 'view', '--site', String(meta.site)]); p = await wait('site'); }
+    if (!p) throw new Error('The site viewer did not start: use Open site in step 5.');
+    const path = what === 'compare' ? `compare.html?run=${e(run)}` : what === 'report' ? `report/${e(run)}` : `?${meta.floor ? `floor=${e(meta.floor)}&` : ''}run=${e(run)}`;
+    return { ok: true, url: `http://127.0.0.1:${p}/${path}` };
+  },
   async openResult({ session, what }) {
     const dir = sessionDir(session), r = lastResult(dir), meta = readJson(join(dir, 'session.json')) || {};
     const start = (...a) => spawn('cmd', ['/c', 'start', '', ...a], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     if (what === 'report') { const f = join(dir, 'qa', 'report.html'); if (!existsSync(f)) throw new Error('No QA report yet: process first.'); start(f); }
     else if (what === 'viewer') {
       const v = join(dir, 'viewer'), f = join(v, 'Open 360 Viewer.cmd'); if (!existsSync(f)) throw new Error('No viewer yet: process first.');
-      // a processed session keeps its own copy of the viewer's code, from the day it was processed: bring the page,
-      // scripts and server up to this code's version first, so fixes reach old runs without processing them again
-      // (Hafiz 9 Dec: Feedback still closed menus on a run processed that morning). Only the code files Process
-      // copies (VIEWER_FILES); the data and recordings are not touched.
-      const stale = VIEWER_FILES.filter(n => { try { return !readFileSync(join(v, n)).equals(readFileSync(join(PIPE, 'viewer-template', n))); } catch { return true; } });
-      for (const n of stale) copyFileSync(join(PIPE, 'viewer-template', n), join(v, n));
-      if (stale.length) console.log(`viewer code brought up to date in ${v}: ${stale.join(', ')}`);
+      freshViewer(v);   // the session's copy of the viewer code brought up to date first
       start(f);
     }
     else if (what === 'site') { if (!meta.site) throw new Error('session.json has no "site".'); start(join(PIPE, '..', 'Open Site.cmd'), meta.site); }
@@ -1120,7 +1138,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/logo.svg') {
       const f = join(PIPE, '..', 'brand', 'veridian-mark.svg'); return existsSync(f) ? send(200, readFileSync(f), 'image/svg+xml') : send(404, {});
     }
-    if (req.method === 'GET' && (url.pathname === '/feedback.js' || url.pathname === '/feedback.css'))   // the Feedback button
+    if (req.method === 'GET' && ['/feedback.js', '/feedback.css', '/nav.js', '/nav.css'].includes(url.pathname))   // the Feedback button, the Robot360 bar
       return send(200, readFileSync(join(PIPE, 'viewer-template', url.pathname.slice(1))), url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8');
     // Feedback: <data folder>/feedback (not while the data folder is still to be chosen: nothing would find it there)
     if (await feedbackApi(req, res, url, { dir: () => (DATA_SOURCE === 'none' || DATA_SOURCE === 'choose' ? process.env.ROBOT360_FEEDBACK || null : feedbackDir(DATA_ROOT)),
@@ -1129,7 +1147,7 @@ const server = http.createServer(async (req, res) => {
     if (!m || !actions[m[1]]) return send(404, { error: 'not found' });
     let body = '';
     for await (const c of req) body += c;
-    const quiet = ['status', 'restart', 'quit'].includes(m[1]);    // everything else counts as the wizard being busy
+    const quiet = ['status', 'restart', 'quit', 'navOpen', 'whatsNew'].includes(m[1]);    // everything else counts as the wizard being busy
     if (!quiet) inflight++;
     let r; try { r = await actions[m[1]](body ? JSON.parse(body) : {}); } finally { if (!quiet) inflight--; }
     send(200, r);
@@ -1158,7 +1176,22 @@ actions.restart = async () => {
   if (pull.code !== 0) return { ok: false, error: `Update failed, nothing was changed and the wizard was not restarted:\n${pull.out.trim()}` };
   const h1 = (await git(['rev-parse', 'HEAD'])).out.trim(), last = (await git(['log', '-1', '--format=%h  %s  (%cr)'])).out.trim();
   setTimeout(restartNow, 400);
-  return { ok: true, changed: h0 !== h1, out: `${h0 !== h1 ? 'Updated to' : 'Already up to date:'} ${last}` };
+  return { ok: true, changed: h0 !== h1, from: h0, out: `${h0 !== h1 ? 'Updated to' : 'Already up to date:'} ${last}` };
+};
+
+// What's new (Hafiz 9 Dec): Robot360/WHATS_NEW.md, one plain line per change under a date heading. After Update &
+// restart the page asks for the lines that were not there in the code it updated from (since = that commit); without
+// one (an update from before this existed) the latest day's lines. "What's new" at the top shows all of them.
+const parseNews = t => { const out = []; let date = ''; for (const l of String(t || '').split(/\r?\n/)) { const h = /^##\s+(.+)/.exec(l); if (h) { date = h[1].trim(); continue; } const b = /^-\s+(.+)/.exec(l); if (b && date) out.push({ date, text: b[1].trim() }); } return out; };
+actions.whatsNew = async ({ since } = {}) => {
+  const f = join(PIPE, '..', 'WHATS_NEW.md'), items = parseNews(existsSync(f) ? readFileSync(f, 'utf8') : '');
+  let fresh = null;
+  if (since !== undefined) {
+    const old = /^[0-9a-f]{7,40}$/.test(String(since || '')) ? await run('git', ['show', `${since}:Robot360/WHATS_NEW.md`], { cwd: resolve(PIPE, '..', '..'), timeoutMs: 15000 }) : { code: 1 };
+    if (old.code === 0) { const seen = new Set(parseNews(old.out).map(x => x.text)); fresh = items.filter(x => !seen.has(x.text)); }
+    else fresh = items.filter(x => x.date === (items[0] || {}).date);
+  }
+  return { ok: true, items, fresh };
 };
 
 // Quit (Hafiz 8 Dec): the server stops and its minimised window closes. Start it again with Capture Wizard.cmd.
@@ -1170,6 +1203,15 @@ actions.quit = async () => {
   return { ok: true };
 };
 
+// a processed session keeps its own copy of the viewer's code, from the day it was processed: bring the page, scripts
+// and server up to this code's version first, so fixes reach old runs without processing them again (Hafiz 9 Dec:
+// Feedback still closed menus on a run processed that morning). Only the code files Process copies (VIEWER_FILES);
+// the data and recordings are not touched.
+function freshViewer(v) {
+  const stale = VIEWER_FILES.filter(n => { try { return !readFileSync(join(v, n)).equals(readFileSync(join(PIPE, 'viewer-template', n))); } catch { return true; } });
+  for (const n of stale) copyFileSync(join(PIPE, 'viewer-template', n), join(v, n));
+  if (stale.length) console.log(`viewer code brought up to date in ${v}: ${stale.join(', ')}`);
+}
 // The port of the viewer of this session (8360-8369) or the site viewer of its site (8370-8379) that is open, or 0
 async function viewerPort(session, what) {
   const dir = sessionDir(session), meta = readJson(join(dir, 'session.json')) || {}, want = resolve(dir, 'viewer').toLowerCase();

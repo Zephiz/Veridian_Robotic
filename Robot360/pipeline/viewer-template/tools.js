@@ -70,6 +70,9 @@ $('mute').before(share.wrap, disp.wrap, fsBtn);
 if ($('cloudBtn')) $('ahead').after($('cloudBtn'));   // the point cloud is a way of viewing: it sits with the view buttons
 
 item(share.menu, 'Open on a phone or tablet', '', showPhone, 'QR code and link for phones, tablets and laptops on the same Wi-Fi: it opens this moment, looking this way');
+// Share outside this network has its own entry (feedback fb-20261209-154410-df2a, Hafiz 9 Dec: it was joined under
+// the phone QR code); shown once the server says it can (not through an outside link, not on an older server)
+const outItem = item(share.menu, 'Share outside this network', '', showOutside, 'A link people on other networks can open (JKR, someone at home), through Cloudflare: view only, or edit with a password');
 item(share.menu, 'Copy link to this view', '', copyLink, 'A link that opens this run at this moment, looking this way');
 item(share.menu, 'Save picture of the view', 'S', savePicture, 'JPG of what you see, stamped with the run, time, position and direction');
 item(share.menu, 'Save full 360 frame', '', save360, 'The whole 360 picture of this moment (8K when the export is there)');
@@ -77,7 +80,14 @@ item(share.menu, 'One-page PDF of this view', '', printView, 'Picture, floor pla
 const linkBox = mk('div', 'tl-link hidden'), linkIn = mk('input'); linkIn.readOnly = true; linkIn.type = 'text';
 linkBox.append(mk('div', 'tl-lab', 'Link to this view'), linkIn); share.menu.append(linkBox);
 const phoneBox = mk('div', 'tl-phone hidden'); share.menu.append(phoneBox);
-share.menu.onopen = () => { linkBox.classList.add('hidden'); phoneBox.classList.add('hidden'); };
+const outBox = mk('div', 'tl-phone hidden'); outBox.id = 'outBox'; share.menu.append(outBox);
+// Once an option is picked, the menu shows only that one, with "‹ All share options" at the top (Hafiz 9 Dec: the
+// options, the phone QR code and the outside QR code made one long menu that had to be scrolled)
+const shareBack = mk('button', 'tl-item tl-back'); shareBack.type = 'button'; shareBack.append(mk('span', '', '‹ All share options')); shareBack.id = 'shareBack';
+shareBack.onclick = ev => { ev.stopPropagation(); share.menu.classList.remove('picked'); for (const b of [linkBox, phoneBox, outBox]) b.classList.add('hidden'); placeMenu(share.menu); };
+share.menu.prepend(shareBack);
+const picked = () => share.menu.classList.add('picked');
+share.menu.onopen = () => { share.menu.classList.remove('picked'); linkBox.classList.add('hidden'); phoneBox.classList.add('hidden'); outBox.classList.add('hidden'); };
 
 // ---------------- 1. link to the exact view ----------------
 // #view=<video s>,<direction in the building, deg>,<pitch>,<fov>,<f|b> - the direction is on the floor plan, so the link
@@ -90,7 +100,7 @@ function viewLink() { return netOrigin() + location.pathname + location.search +
 // (--local-only, no network, Windows Firewall). Opened on this PC as 127.0.0.1, links use the network address instead,
 // so a copied link or the QR code works on a phone.
 let net = null;
-const loadNet = () => (location.protocol.startsWith('http') ? fetch('/api/share', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null)).then(j => (net = j));
+const loadNet = () => (location.protocol.startsWith('http') ? fetch('/api/share', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null)).then(j => { net = j; outItem.classList.toggle('hidden', !(net && net.outside && net.visitor !== 'outside')); return j; });
 loadNet();
 const onThisPc = () => /^(127\.|localhost$|\[::1\]$)/.test(location.hostname);
 function netOrigin() {
@@ -98,15 +108,15 @@ function netOrigin() {
   return location.origin;
 }
 async function showPhone() {
-  share.menu.classList.remove('hidden'); share.b.classList.add('on'); linkBox.classList.add('hidden');
+  share.menu.classList.remove('hidden'); share.b.classList.add('on'); linkBox.classList.add('hidden'); outBox.classList.add('hidden'); picked();
   phoneBox.replaceChildren(mk('div', 'tl-lab', 'Looking for this computer\'s network address…')); phoneBox.classList.remove('hidden'); placeMenu(share.menu);
   await loadNet(); setTimeout(() => placeMenu(share.menu));
   const shareable = net && net.lan && net.urls && net.urls.length || (!onThisPc() && location.protocol.startsWith('http'));
-  const outside = () => window.R360Outside && R360Outside.mount(phoneBox, net, { link: origin => origin + location.pathname + location.search + '#' + viewHash(), onLayout: () => placeMenu(share.menu) });
   phoneBox.replaceChildren(mk('div', 'tl-lab', net && net.visitor === 'outside' ? 'On another phone, tablet or laptop' : 'On a phone, tablet or laptop on the same Wi-Fi'));
   if (!shareable) {
     phoneBox.append(mk('div', 'tl-phone-warn', net && net.text ? net.text : 'Others can only open the viewer when it runs from its server (Open 360 Viewer.cmd).'));
-    outside(); return;   // the outside link goes through Cloudflare, so the firewall does not stop it
+    if (net && net.outside && net.visitor !== 'outside') phoneBox.append(mk('div', 'tl-phone-hint', 'Share outside this network (in this menu) still works: it goes through Cloudflare, so the firewall does not stop it.'));
+    return;
   }
   const url = viewLink(), code = mk('div', 'tl-qr'), inp = mk('input');
   try { code.innerHTML = window.QR ? window.QR.svg(url, { level: 'M' }) : ''; } catch { }
@@ -114,14 +124,21 @@ async function showPhone() {
   phoneBox.append(code, mk('div', 'tl-phone-hint', 'Scan with the camera, or type the address. It opens this moment, looking this way.'), inp);
   if (net && net.urls && net.urls.length > 1) phoneBox.append(mk('div', 'tl-phone-hint', `Other addresses of this computer: ${net.urls.slice(1).map(u => u.replace(/^http:\/\/|\/$/g, '')).join(', ')}`));
   if (net && net.text) phoneBox.append(mk('div', 'tl-phone-warn', net.text));
-  outside();
+}
+async function showOutside() {
+  share.menu.classList.remove('hidden'); share.b.classList.add('on'); linkBox.classList.add('hidden'); phoneBox.classList.add('hidden'); picked();
+  outBox.replaceChildren(mk('div', 'tl-lab', 'Checking…')); outBox.classList.remove('hidden'); placeMenu(share.menu);
+  await loadNet(); outBox.replaceChildren();
+  if (window.R360Outside) R360Outside.mount(outBox, net, { link: origin => origin + location.pathname + location.search + '#' + viewHash(), onLayout: () => placeMenu(share.menu) });
+  if (!outBox.childElementCount) outBox.append(mk('div', 'tl-phone-warn', 'Sharing outside this network is switched on and off on the computer that runs the viewer.'));
+  setTimeout(() => placeMenu(share.menu));
 }
 async function copyLink() {
   const url = viewLink(); let ok = false;
   try { await navigator.clipboard.writeText(url); ok = true; } catch { }
   if (!ok) { const ta = mk('textarea'); ta.value = url; ta.style.cssText = 'position:fixed;opacity:0'; document.body.append(ta); ta.select(); try { ok = document.execCommand('copy'); } catch { } ta.remove(); }
   history.replaceState(null, '', '#' + viewHash());
-  linkIn.value = url; share.menu.classList.remove('hidden'); share.b.classList.add('on'); phoneBox.classList.add('hidden'); linkBox.classList.remove('hidden'); placeMenu(share.menu); linkIn.focus(); linkIn.select();
+  linkIn.value = url; share.menu.classList.remove('hidden'); share.b.classList.add('on'); phoneBox.classList.add('hidden'); outBox.classList.add('hidden'); picked(); linkBox.classList.remove('hidden'); placeMenu(share.menu); linkIn.focus(); linkIn.select();
   toast(ok ? 'Link copied: it opens this run at this moment, looking this way' : 'Copy the link from the box (select it and copy)');
 }
 function applyHash() {

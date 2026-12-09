@@ -6,10 +6,11 @@
 <title>Site</title>
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="/feedback.css">
+<link rel="stylesheet" href="/nav.css">
 </head>
 <body class="sv-page">
 <div class="sp-top">
-  <a id="backRun" class="sv-btn sp-back" hidden></a>
+  <span id="navSlot"></span>
   <h1 id="siteName">Site</h1><span class="dim" id="siteFacts"></span><span data-feedback-slot></span>
   <span class="grow"></span>
   <span class="dim" id="built"></span>
@@ -44,6 +45,7 @@
 <div class="toast" id="toast"></div>
 <script src="/qr.js"></script>
 <script src="/outside-ui.js"></script>
+<script src="/nav.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -78,20 +80,29 @@ $('phoneBtn').onclick = async ev => {
 };
 document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.sp-share')) { $('phoneBox').hidden = true; $('phoneBtn').classList.remove('on'); } });
 
-// "‹ Back to run" (Hafiz 9 Dec): the 360 view whose "‹ Site" opened this page says where it was (?run=<id>&back=<that
-// page>#view=<moment, direction>), either a run's own viewer or this site viewer's /run/<id>/. Only pages on this same
-// computer. Kept for this tab, so the way back is still there after Compare and its "‹ Site".
-const safeBack = b => { if (!b) return null; try { const u = new URL(b, location.href); return /^https?:$/.test(u.protocol) && u.hostname === location.hostname ? u.href : null; } catch { return null; } };
+// The Robot360 bar (nav.js, Hafiz 9 Dec): ‹ Back · Wizard · Site · 360 · Compare · Report, top left. Its ‹ Back
+// returns to the page that opened this one, at the same moment and direction (a 360 view's "Site" sends where it was).
+// The run you came from (?run=<id>) is marked on its card, and 360 / Compare / Report open that run (else the newest);
+// kept for this tab, so it is still there after Compare and its Back.
 let came = null;
-{ const q = new URLSearchParams(location.search), b = safeBack(q.get('back') || '');
-  if (b) { came = { back: b, run: q.get('run') || '' }; try { sessionStorage.setItem('robot360.site.came', JSON.stringify(came)); } catch { } }
-  else try { const j = JSON.parse(sessionStorage.getItem('robot360.site.came') || 'null'); if (j && safeBack(j.back)) came = { back: safeBack(j.back), run: j.run || '' }; } catch { } }
-function renderBack() {
-  const a = $('backRun'); a.hidden = !came; if (!came) return;
-  const R = came.run ? runById(came.run) : null;
-  a.href = came.back; a.replaceChildren(mk('span', '', '‹ Back to run'));
-  if (R) a.append(mk('span', 'sub', R.label));
-  a.title = `Back to ${R ? R.label : 'the run'} in the 360 view, at the moment you left it, looking the same way`;
+{ const q = new URLSearchParams(location.search), run = q.get('run');
+  if (run && window.R360Nav && R360Nav.came) { came = { run }; try { sessionStorage.setItem('robot360.site.came', JSON.stringify(came)); } catch { } }
+  else try { const j = JSON.parse(sessionStorage.getItem('robot360.site.came') || 'null'); if (j && j.run) came = { run: j.run }; } catch { } }
+const NAV = window.R360Nav ? R360Nav.mount($('navSlot'), { page: 'site', theme: 'dark',
+  label: () => S ? S.name : '', fold: () => innerWidth < 760,
+  links: { '360': { off: 'Loading the site…' }, compare: { off: 'Loading the site…' }, report: { off: 'Loading the site…' } } }) : null;
+function renderBack() {   // the places of the bar for the run you came from, else the newest run
+  if (!NAV) return;
+  const R = (came && came.run && runById(came.run)) || S.runs.at(-1);
+  if (!R) { const none = { off: 'No processed runs in this site yet' }; NAV.update({ '360': none, compare: none, report: none }); return; }
+  const which = came && came.run === R.id ? 'the run you came from' : 'the newest run';
+  const same = S.runs.filter(r => r.floor === R.floor && r.route === R.route);
+  NAV.update({
+    '360': { href: `run/${encodeURIComponent(R.id)}/`, tip: `${R.label} (${which}) in the 360 view` },
+    compare: same.length > 1 && R.stops.length ? { href: `compare.html?run=${encodeURIComponent(R.id)}&stop=${R.stops[0].n}`, tip: `${R.label} (${which}) side by side with another run, at its first stop` }
+      : { off: `Only one run of ${R.label.replace(/^\S+ /, '')}'s route so far: nothing to compare yet` },
+    report: { href: `report/${encodeURIComponent(R.id)}`, tip: `The printable report of ${R.label} (${which})` },
+  });
 }
 
 let S = null, floor = new URLSearchParams(location.search).get('floor') || localStorage.getItem('robot360.site.floor') || null, issues = { items: [], categories: [] }, ifilter = 'open';

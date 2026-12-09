@@ -263,6 +263,22 @@ async function runRoute(req, res, url, id, rest) {
   return sendFile(req, res, f);
 }
 
+// The Robot360 bar (viewer-template/nav.js) on a served run report: ‹ Back · Wizard · Site · 360 · Compare · Report,
+// top left like every other page. The saved copy in sites\<site>\reports keeps its own row of links instead.
+function withNav(page, id) {
+  const R = site.runs.find(r => r.id === id); if (!R) return page;
+  const same = site.runs.filter(r => r.floor === R.floor && r.route === R.route), e = encodeURIComponent;
+  const links = {
+    site: { href: `/?floor=${e(R.floor)}&run=${e(R.id)}`, tip: `${site.name}: every run, compare at the stops, issues across runs` },
+    '360': { href: `/run/${e(R.id)}/`, tip: `${R.label} in the 360 view` },
+    compare: same.length > 1 && R.stops.length ? { href: `/compare.html?run=${e(R.id)}&stop=${R.stops[0].n}`, tip: `${R.label} side by side with another run, at its first stop` } : { off: 'Only one run of this route so far: nothing to compare yet' },
+  };
+  const js = `<script src="/nav.js"></script><script>(() => { if (!window.R360Nav) return; const slot = document.createElement('div'); slot.className = 'navrow'; document.body.prepend(slot);
+  R360Nav.mount(slot, { page: 'report', theme: 'light', label: () => ${JSON.stringify(R.label)}, links: ${JSON.stringify(links).replace(/</g, '\\u003c')} }); document.body.classList.add('has-nav'); })();</script>`;
+  const css = '<link rel="stylesheet" href="/nav.css"><style>.navrow { margin: -12px 0 14px; } .has-nav .bar a:not([href^="javascript"]) { display: none; } @media print { .navrow { display: none; } }</style>';
+  return page.replace('</head>', css + '</head>').replace('</body>', js + '</body>');
+}
+
 const server = http.createServer(async (req, res) => {
   if (refuseOutsideWrite(req, res)) return;
   const url = new URL(req.url, 'http://x');
@@ -272,12 +288,12 @@ const server = http.createServer(async (req, res) => {
     let m = /^\/run\/([^/]+)\/?(.*)$/.exec(p);
     if (m) { if (!p.endsWith('/') && m[2] === '') { res.writeHead(302, { Location: p + '/' + url.search + url.hash }); return res.end(); } return await runRoute(req, res, url, m[1], m[2]); }
     m = /^\/report\/([^/]+?)(?:\.html)?$/.exec(p);
-    if (m) { const page = renderReport(site, loadIssues(SDIR), m[1]); return page ? html(res, 200, page) : html(res, 404, 'unknown run'); }
+    if (m) { const page = renderReport(site, loadIssues(SDIR), m[1]); return page ? html(res, 200, withNav(page, m[1])) : html(res, 404, 'unknown run'); }
     m = /^\/thumb\/([^/]+)\/(\d+)\.jpg$/.exec(p);
     if (m && runs.has(m[1])) { try { return sendFile(req, res, await extract(m[1], Math.min(+m[2], runs.get(m[1]).T.frames - 1), 480), 'image/jpeg'); } catch (e) { res.writeHead(500); return res.end(String(e.message)); } }
     if (p === '/viewer/id') return json(res, 200, { root: SDIR, title: site.name });
     if (p === '/qr.js' || p === '/outside-ui.js') return sendFile(req, res, join(TEMPLATE, p.slice(1)));   // the network link as a QR code, Share outside
-    if (p === '/feedback.js' || p === '/feedback.css') return sendFile(req, res, join(TEMPLATE, p.slice(1)));   // the Feedback button
+    if (['/feedback.js', '/feedback.css', '/nav.js', '/nav.css'].includes(p)) return sendFile(req, res, join(TEMPLATE, p.slice(1)));   // the Feedback button, the Robot360 bar
     const rel = p === '/' ? 'site.html' : p.slice(1), f = inside(HERE, rel);
     if (!f || f.endsWith('.mjs')) { res.writeHead(404); return res.end('not found'); }
     return sendFile(req, res, f);
