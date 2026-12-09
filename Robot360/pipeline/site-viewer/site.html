@@ -9,6 +9,7 @@
 </head>
 <body class="sv-page">
 <div class="sp-top">
+  <a id="backRun" class="sv-btn sp-back" hidden></a>
   <h1 id="siteName">Site</h1><span class="dim" id="siteFacts"></span><span data-feedback-slot></span>
   <span class="grow"></span>
   <span class="dim" id="built"></span>
@@ -25,7 +26,7 @@
       <div class="floorTabs" id="floorTabs"></div>
       <h2><span id="floorTitle"></span><span class="grow"></span><span class="dim" id="floorHint"></span></h2>
       <canvas id="plan"></canvas>
-      <div class="dim" style="margin-top:6px;font-size:12px">Numbered circles are the route's stops (where the robot holds still); dots are issues. Click a stop to compare it across runs.</div>
+      <div class="dim" style="margin-top:6px;font-size:12px">Numbered circles are the route's stops (where the robot holds still); dots are issues. Click a stop to compare it across runs; <b>Open 360</b> under its picture opens it in the 360 view.</div>
       <div class="stops" id="stops"></div>
     </div>
     <div class="sp-card">
@@ -77,6 +78,22 @@ $('phoneBtn').onclick = async ev => {
 };
 document.addEventListener('pointerdown', ev => { if (!ev.target.closest('.sp-share')) { $('phoneBox').hidden = true; $('phoneBtn').classList.remove('on'); } });
 
+// "‹ Back to run" (Hafiz 9 Dec): the 360 view whose "‹ Site" opened this page says where it was (?run=<id>&back=<that
+// page>#view=<moment, direction>), either a run's own viewer or this site viewer's /run/<id>/. Only pages on this same
+// computer. Kept for this tab, so the way back is still there after Compare and its "‹ Site".
+const safeBack = b => { if (!b) return null; try { const u = new URL(b, location.href); return /^https?:$/.test(u.protocol) && u.hostname === location.hostname ? u.href : null; } catch { return null; } };
+let came = null;
+{ const q = new URLSearchParams(location.search), b = safeBack(q.get('back') || '');
+  if (b) { came = { back: b, run: q.get('run') || '' }; try { sessionStorage.setItem('robot360.site.came', JSON.stringify(came)); } catch { } }
+  else try { const j = JSON.parse(sessionStorage.getItem('robot360.site.came') || 'null'); if (j && safeBack(j.back)) came = { back: safeBack(j.back), run: j.run || '' }; } catch { } }
+function renderBack() {
+  const a = $('backRun'); a.hidden = !came; if (!came) return;
+  const R = came.run ? runById(came.run) : null;
+  a.href = came.back; a.replaceChildren(mk('span', '', '‹ Back to run'));
+  if (R) a.append(mk('span', 'sub', R.label));
+  a.title = `Back to ${R ? R.label : 'the run'} in the 360 view, at the moment you left it, looking the same way`;
+}
+
 let S = null, floor = new URLSearchParams(location.search).get('floor') || localStorage.getItem('robot360.site.floor') || null, issues = { items: [], categories: [] }, ifilter = 'open';
 const runById = id => S.runs.find(r => r.id === id);
 const floorOf = id => S.floors.find(f => f.id === id);
@@ -88,7 +105,7 @@ async function load(rebuild) {
   $('siteName').textContent = S.name;
   $('siteFacts').textContent = `${S.runs.length} run${S.runs.length === 1 ? '' : 's'} · ${S.floors.length} floor${S.floors.length === 1 ? '' : 's'}`;
   $('built').textContent = 'built ' + new Date(S.built).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  renderVisits(); renderSkipped(); await selectFloor(floor);
+  renderBack(); renderVisits(); renderSkipped(); await selectFloor(floor);
 }
 function renderSkipped() {
   $('skipCard').hidden = !S.skipped.length; $('skipped').innerHTML = '';
@@ -107,10 +124,12 @@ function renderVisits() {
       facts.innerHTML = `<b>${F.name}</b> · ${Rt.name} · ${R.kind} run · ${fmtDur(R.duration)}<br>` +
         `Stops <b>${R.stopsReached}/${R.stopsTotal}</b> · issues: <b>${I.new}</b> new, <b>${I.open}</b> open` + (I.unchecked ? ` (<span style="color:#ffa99f">${I.unchecked} not checked</span>)` : '') + `, <b>${I.closed}</b> closed`;
       if (/synthetic/i.test(R.title + ' ' + (R.verdict || ''))) facts.append(' ', mk('span', 'chip synth', 'synthetic test run'));
+      if (came && came.run === R.id) { row.classList.add('here'); facts.append(' ', mk('span', 'chip here', 'you came from this run')); }
       const sameRoute = S.runs.filter(r => r.floor === R.floor && r.route === R.route);
       const acts = mk('div', 'acts');
       const a = (text, href, title) => { const e = mk('a', 'sv-btn small', text); e.href = href; if (title) e.title = title; e.style.display = 'inline-flex'; e.style.alignItems = 'center'; return e; };
-      acts.append(a('360 view', `run/${R.id}/`, 'Open this run in the 360 viewer'));
+      const open = a('Open 360', `run/${R.id}/`, 'Open this run in the 360 viewer, from its start (the run bar at the top switches to another run at the same spot)'); open.classList.add('pri');
+      acts.append(open);
       if (sameRoute.length > 1 && R.stops.length) acts.append(a('Compare', `compare.html?run=${encodeURIComponent(R.id)}&stop=${R.stops[0].n}`, 'Stand at a stop and compare with another run'));
       acts.append(a('Report', `report/${R.id}`, 'Printable one-page report of this run'));
       row.append(when, facts, acts); card.append(row);
@@ -195,7 +214,15 @@ function renderStops() {
     const l = mk('div', 'lbl'); l.append(mk('b', '', `${F.routes.length > 1 ? Rt.name + ' ' : ''}${s.n}`));
     const inp = mk('input'); inp.type = 'text'; inp.placeholder = 'Name this stop'; inp.value = s.name || ''; inp.title = 'Typed once, shown on every run (for example: plant room door)';
     inp.onchange = async () => { try { await post('/api/stop-name', { floor, route: Rt.id, stop: s.n, name: inp.value }); s.name = inp.value.trim(); toast(`Stop ${s.n} named`); } catch (e) { toast('Could not save: ' + e.message); } };
-    l.append(inp); el.append(l); box.append(el);
+    l.append(inp); el.append(l);
+    if (R) {   // open the latest run that reached this stop in the 360 view there, looking where the robot faced; or compare
+      const q = R.stops.find(q => q.n === s.n), acts = mk('div', 'sacts');
+      const o = mk('a', 'sv-btn small pri', 'Open 360'); o.href = `run/${encodeURIComponent(R.id)}/#view=${q.t.toFixed(2)},${q.heading},-5,90,f`; o.title = `Open ${R.label} in the 360 view at stop ${s.n} (the run bar at the top switches to another run at the same spot)`;
+      acts.append(o, mk('span', 'dim', R.label));
+      if (S.runs.filter(r => r.floor === floor && r.route === Rt.id && r.stops.some(q => q.n === s.n)).length > 1) { const c = mk('a', 'sv-btn small', 'Compare'); c.href = `compare.html?run=${encodeURIComponent(R.id)}&stop=${s.n}`; c.title = `Stop ${s.n} side by side with another run`; acts.append(c); }
+      el.append(acts);
+    }
+    box.append(el);
   }
   if (!box.children.length) box.append(mk('div', 'empty', 'No stops found yet (the robot never held still for 2 s).'));
 }

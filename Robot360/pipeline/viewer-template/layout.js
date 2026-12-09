@@ -108,7 +108,14 @@ const topL = mk('div', 'ly-topl'); topL.id = 'lyTopL'; document.body.append(topL
 if (!/^\/run\//.test(location.pathname)) fetch('api/site-link').then(r => r.ok ? r.json() : {}).then(S => {
   if (!S || !S.site) return;
   const tip = `Back to the site: every run of ${S.site}${S.floor ? ' · ' + S.floor : ''}, compare at the stops, issues across runs, run reports`;
-  const opening = el => el.addEventListener('click', () => { el.classList.add('on'); topL.classList.add('opening'); });
+  // the site page offers "‹ Back to run" to this page at this moment, looking this way (Hafiz 9 Dec); the moment also
+  // goes into this page's own address, so the browser's Back returns to it too
+  const here = () => { const h = window.__tools ? window.__tools.viewHash() : ''; return { h, url: location.origin + location.pathname + location.search + (h ? '#' + h : '') }; };
+  const aim = el => { const { url } = here(); el.href = 'site?back=' + encodeURIComponent(url); };
+  const opening = el => {
+    el.addEventListener('pointerdown', () => aim(el)); el.addEventListener('focus', () => aim(el));
+    el.addEventListener('click', () => { aim(el); const { h } = here(); if (h) history.replaceState(null, '', '#' + h); el.classList.add('on'); topL.classList.add('opening'); });
+  };
   const back = mk('a', 'ly-back', '‹ Site'); back.id = 'lySite'; back.href = 'site'; back.title = tip; opening(back);
   const bar = mk('div', 'ly-sitebar'); bar.append(back, mk('span', 'ly-sitename', `${S.site}${S.floor ? ' · ' + S.floor : ''}`)); topL.prepend(bar);
   const a = dress(mk('a'), 'back', 'Site', tip); a.id = 'lyRuns'; a.href = 'site'; opening(a);

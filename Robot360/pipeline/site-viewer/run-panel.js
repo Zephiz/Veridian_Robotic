@@ -1,5 +1,5 @@
 // run-panel.js - added by the site viewer (site-viewer/serve.mjs) to a run's 360 viewer. Not part of single-run viewers.
-//  - run bar: back to the site, the floor, one chip per run on this floor (labelled by start time). Choosing a run
+//  - run bar: back to the site (which then offers "‹ Back to run" to this moment), the floor, one chip per run on this floor (labelled by start time). Choosing a run
 //    opens it at the same spot looking the same way in the building (#at=x,y,az,pitch,fov); PageUp / PageDown step runs.
 //  - "Compare" opens the split view at the nearest stop (or at this spot)
 //  - inspection panel: the floor's issues as of this run; mark each still there / gone / not visible, close or reopen,
@@ -23,7 +23,12 @@ const bar = mk('div', 'panel'); bar.id = 'rpBar'; document.body.append(bar);
 function renderBar() {
   bar.innerHTML = '';
   const F = S.floors.find(f => f.id === R.floor);
-  const site = mk('a', 'sv-btn', '‹ Site'); site.href = '/'; site.title = S.name;
+  const site = mk('a', 'sv-btn', '‹ Site'); site.title = S.name; site.id = 'rpSite';
+  // the site page offers "‹ Back to run" to this run at this moment, looking this way (Hafiz 9 Dec); the moment also
+  // goes into this page's address, so the browser's Back returns to it too
+  const aim = () => { const h = window.__tools ? window.__tools.viewHash() : ''; site.href = `/?floor=${encodeURIComponent(R.floor)}&run=${encodeURIComponent(R.id)}&back=${encodeURIComponent(location.pathname + (h ? '#' + h : ''))}`; return h; };
+  aim(); site.addEventListener('pointerdown', aim); site.addEventListener('focus', aim);
+  site.addEventListener('click', () => { const h = aim(); if (h) history.replaceState(null, '', '#' + h); });
   bar.append(site, mk('span', 'lvl', F.name), mk('span', 'sep'));
   if (floorRuns.length < 2) bar.append(mk('span', 'dim', 'Only run on this floor so far'));
   else for (const r of floorRuns) {

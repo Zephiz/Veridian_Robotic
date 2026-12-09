@@ -11,7 +11,8 @@
 //   sessions folder, or the one given with --session <name or folder> (env PREVIEW_SESSION).
 // - /api/rooms stores named rooms drawn on the floor plan in data/rooms.json; /thumb?s=<second> is a small 360 frame
 //   for the floor-plan hover preview when the pipeline has not written data/thumbs
-// - /site opens this run's site in the site viewer ("‹ Site" top left; /api/site-link says whether it can)
+// - /site opens this run's site in the site viewer ("‹ Site" top left; /api/site-link says whether it can); ?back=
+//   (the page and moment it left) goes on to the site page, whose "‹ Back to run" returns there
 // - data/bim/* is the design model for BIM compare (bim.js): this session's own (data/bim/model.json, from
 //   "robot360 bim import --session") or else its floor's, shared by every run on it
 //   (<data>/sites/<site>/bim/<floor>/, from session.json "site" and "floor"); /api/bim/align and
@@ -181,7 +182,13 @@ async function runningSite(site) {      // the port of a site viewer already sho
 async function openSite(req, res) {
   const S = siteOf(), page = (code, msg) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><meta charset="utf-8"><title>Site</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:560px;margin:60px auto">${msg}<p><a href="/">Back to the 360 view</a></p>`); };
   if (!S) return page(404, '<h3>This run is not part of a site.</h3><p>Add "site" and "floor" to its session.json, then process it again.</p>');
-  const host = String(req.headers.host || '127.0.0.1').replace(/:\d+$/, ''), go = p => { res.writeHead(302, { Location: `http://${host}:${p}/${S.floor ? '?floor=' + encodeURIComponent(S.floor) : ''}` }); res.end(); };
+  // "‹ Back to run" on the site page (Hafiz 9 Dec): the viewer sends where it was (?back=<this page>#view=...); the site
+  // page gets it with this run's id (its session folder), to offer the way back to the same moment and direction
+  const q = new URLSearchParams(), back = new URL(req.url, 'http://x').searchParams.get('back');
+  if (S.floor) q.set('floor', S.floor);
+  q.set('run', basename(join(DATA, '..')));
+  if (back) q.set('back', back);
+  const host = String(req.headers.host || '127.0.0.1').replace(/:\d+$/, ''), go = p => { res.writeHead(302, { Location: `http://${host}:${p}/?${q}` }); res.end(); };
   let p = await runningSite(S.site); if (p) return go(p);
   const srv = siteServer();
   if (!srv) return page(404, `<h3>The site viewer is not on this computer.</h3><p>Open <b>Open Site.cmd</b> in the Veridian_Robotic folder (site <b>${S.site.replace(/[<&]/g, '')}</b>).</p>`);
