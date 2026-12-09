@@ -23,8 +23,10 @@ Before and after screenshots: project files `ui-overhaul/`.
    right, level with their button, and move up if they would reach the bar; if they are taller than the space,
    they scroll inside. Bottom-bar menus open upwards. The page menu opens under its button. One menu at a time;
    a click elsewhere or Esc closes it.
-3. **Contextual bars appear where the tool is.** Measuring: its bar sits at the bottom centre, above the player,
-   near the ruler button, not over the app bar at the top.
+3. **Bars that come and go never cover the app bar.** The measuring bar, the note-drawing banner and the BIM bar
+   sit at the top, centred in the free space between the top-left rows and the floor plan; when they don't fit
+   there, under the rows. (A bottom-centre measuring bar was tried on paper first: it would sit on the robot camera
+   panel and the measurements list, so it stays at the top, where people already look for it.)
 4. **Say a thing once.** Labels are names, not sentences. The time is in the player, not also in the run box.
    Hints that explain a control live in its tooltip and in Help, not on the screen.
 5. **One set of sizes.** Controls 32 px high (40 px on touch screens), 8 px corner radius on controls, 12 px on
@@ -66,8 +68,8 @@ Legend: **keep** (stays where it is), **move** (to where it says), **cut** (remo
 | Floor plan title "Floor plan" and the hint "click the path" | plan header | **cut**: the plan says what it is. The header keeps Rooms and the + − ⟲ ⤢ buttons, right-aligned. |
 | Front / rear camera panel | bottom left on the bar | **keep**. |
 | Speed, sound, hide controls (▾) | player | **keep**. |
-| Measuring bar (Free/Level/Vertical, Snap to ends, Snap to edges, Undo point, Done) | top centre (covered the Feedback button at 1366 px) | **move** to bottom centre above the player. |
-| Note banner (while drawing a note) | top centre | **keep** at the top centre: the app bar and run box are on the left, so it no longer meets them. |
+| Measuring bar (Free/Level/Vertical, Snap to ends, Snap to edges, Undo point, Done) | top centre of the screen (covered the Feedback button at 1366 px) | **move**: top, centred in the free space between the top-left rows and the plan (layout.js `fitTop`). |
+| Note banner (while drawing a note), BIM bar | top centre | **same as the measuring bar**. |
 | Notes list, Measurements list | beside the rail / bottom right | **keep**. |
 | Help box | centre | **keep**; its Feedback line says where the button is now. |
 
@@ -113,8 +115,8 @@ Legend: **keep** (stays where it is), **move** (to where it says), **cut** (remo
   picture's centre. Phones keep the dropdown.
 - *Full screen and Help in the player: will people find Help?* It sits where video players put their controls,
   and `H` still opens it. The rail had 11 buttons and scrolled on 700 px laptops; it now has 7 to 8.
-- *Measuring bar at the bottom: is the instruction still seen?* It is next to the ruler button you just pressed and
-  above the timeline your eyes are already near; it stays yellow-edged.
+- *Measuring bar: bottom (near the ruler) or top?* Bottom centre would sit on the front-camera panel and the
+  measurements list on real runs, so it stays at the top, moved into the free space so it never covers the bar.
 - *Moving the site run bar under the app bar:* in a site run the top centre is now free, so the picture's middle is
   clear, which is where people look.
 - *Not changed on purpose:* colours (blue on dark pages, green on the wizard and report) and the wizard's steps.
