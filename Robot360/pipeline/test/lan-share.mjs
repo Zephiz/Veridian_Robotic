@@ -65,6 +65,10 @@ check('firewall: no rule yet -> ask', fw(['Private'], []) === 'ask');
 check('firewall: off for this network -> ok', fw(['Public'], [{ a: 'Block', p: 'Public' }], ['Public']) === 'ok');
 check('firewall: Any / "Domain, Private" profiles, DomainAuthenticated network', fw(['DomainAuthenticated'], [{ a: 'Allow', p: 'Domain, Private' }]) === 'ok' && fw([1], { a: 'Allow', p: 'Any' }) === 'ok');
 check('firewall: says how to fix it', /Allow an app through Windows Firewall/.test(judgeFirewall({ prof: 'Private', rules: [{ a: 'Block', p: 'Any' }] }).text));
+{ // the gaming PC, 9 Dec: Ethernet set to Public, no Node.js rule yet -> say to make the network Private first
+  const pub = judgeFirewall({ prof: 'Public', rules: [] }), priv = judgeFirewall({ prof: 'Private', rules: [] });
+  check('firewall: no rule on a Public network says to set it to Private first', pub.state === 'ask' && /set to Public/.test(pub.text) && /Ethernet/.test(pub.text) && !/set to Public/.test(priv.text));
+}
 
 // ---------------------------------------------------------------- the servers
 const myIp = lanAddresses()[0]?.address;

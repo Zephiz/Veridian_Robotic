@@ -89,8 +89,11 @@ export function judgeFirewall(j) {
   const text = {
     ok: '',
     blocked: 'Windows Firewall blocks Node.js on this network, so other devices can\'t open this. Fix it once (Robot360\\README.txt, "Others can\'t open the viewer"): Start > "Allow an app through Windows Firewall" > Change settings > tick Private on every "Node.js JavaScript Runtime" line.',
-    public: 'This Wi-Fi is set to Public in Windows, and Windows Firewall only lets Node.js through on Private networks. Fix: Settings > Network & internet > Wi-Fi > this network > Network profile type: Private.',
-    ask: 'Windows has not allowed Node.js on this network yet: if a Windows Security box asks, tick "Private networks" and click "Allow access".',
+    public: 'This network is set to Public in Windows, and Windows Firewall only lets Node.js through on Private networks. Fix: Settings > Network & internet > Wi-Fi or Ethernet > this network > Network profile type: Private (only on a network you trust).',
+    // 9 Dec, gaming PC on office Ethernet set to Public: ticking only "Private networks" would still leave it blocked
+    ask: nets.every(n => n === 'Public')
+      ? 'Windows has not allowed Node.js on this network yet, and this network is set to Public. If it is a network you trust (office, robot Wi-Fi): Settings > Network & internet > Wi-Fi or Ethernet > this network > Network profile type: Private, then when a Windows Security box asks, tick "Private networks" and click "Allow access".'
+      : 'Windows has not allowed Node.js on this network yet: if a Windows Security box asks, tick "Private networks" and click "Allow access".',
   }[state];
   return { state, nets, text };
 }

@@ -12,6 +12,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync, linkSync, readdirSync, rmSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { camAt } from '../lib/site.mjs';
 
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
 const pos = argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--'));
@@ -41,7 +42,8 @@ function session(id, meta, tour, { video, notes } = {}) {
   if (opt('--cloud')) link(opt('--cloud'), join(v, 'data', 'cloud.bin'));
   if (existsSync(join(FIX, 'reference', 'report.html'))) copyFileSync(join(FIX, 'reference', 'report.html'), join(dir, 'qa', 'report.html'));
   if (video) link(video, join(v, 'media', 'pano_4k.mp4'));
-  if (notes) {
+  if (notes && typeof notes === 'object') writeFileSync(join(v, 'data', 'annotations.json'), JSON.stringify(notes, null, 1));
+  else if (notes) {
     copyFileSync(notes, join(v, 'data', 'annotations.json'));
     const snaps = join(dirname(notes), 'snapshots');
     if (existsSync(snaps)) for (const f of readdirSync(snaps)) link(join(snaps, f), join(v, 'data', 'snapshots', f));
@@ -69,9 +71,29 @@ const FPS = T0.fps, STOP3 = [37.8, 43.2];   // run 003's third hold (robot stand
 // task-point events where run 003 held still, as a route run's pose log would report them
 const TP = [{ t: 7.5, label: 'Task point 1 reached' }, { t: 24.2, label: 'Task point 2 reached' }, { t: 40.5, label: 'Task point 3 reached' }];
 
-console.log('Run 003 (real, level 3)');
+// Without --notes: three SYNTHETIC notes on run 003, pinned to the building 2.5 m from the camera at its three holds, so
+// the site has issues to import and show in the later runs, and site-browser.mjs runs from the fixtures alone. Their
+// places are made up, not surfaces from the cloud. No author or assignee: names are typed by people, never filled in.
+function synthNotes() {
+  const r3 = v => +v.toFixed(3);
+  const at = (num, t, category, severity, lon) => {
+    const f = Math.round(t * FPS), cam = camAt(T0, f), az = (cam.K - lon) * Math.PI / 180, dist = 2.5, z = 1.2, h = 0.15;
+    const ux = Math.cos(az), uy = Math.sin(az), cx = cam.x + dist * ux, cy = cam.y + dist * uy;   // centre; the square faces the camera
+    const pts = [[-h, h], [h, h], [h, -h], [-h, -h]].map(([s, dz]) => [r3(cx - s * uy), r3(cy + s * ux), r3(z + dz)]);
+    const pitch = r3(Math.atan2(z - cam.z, dist) * 180 / Math.PI);
+    return { status: 'Open', severity, notes: `SYNTHETIC test note ${num} (site-synthetic.mjs)`, author: '', assignee: '', due: '', category, anchor: 'world',
+      snapshot: null, id: `synth00${num}`, num, created: `2026-12-03T08:3${num}:00.000Z`, updated: `2026-12-03T08:3${num}:00.000Z`, frame: f, t: r3(f / FPS),
+      view: { lon, pitch, fov: 90 }, dirs: [[lon - 3, pitch + 3], [lon + 3, pitch + 3], [lon + 3, pitch - 3], [lon - 3, pitch - 3]],
+      world: { pts, c: [r3(cx), r3(cy), z], normal: [r3(-ux), r3(-uy), 0], cam: [r3(cam.x), r3(cam.y), r3(cam.z)], dist, src: 'synthetic' },
+      robot: { x: T0.rows[4 * f] / 100, y: T0.rows[4 * f + 1] / 100, heading: T0.rows[4 * f + 2] / 10 } };
+  };
+  return { version: 1, title: 'Hallway mapping run 003 - 3 Dec 2026', video: 'media/pano_4k.mp4',
+    items: [at(1, 8.0, 'Damage', 3, 30), at(2, 25.0, 'Cleaning needed', 2, -40), at(3, 40.0, 'Observation', 1, 90)], updated: '2026-12-03T08:40:00.000Z' };
+}
+
+console.log('Run 003 (real, level 3)' + (opt('--notes') ? '' : ', with 3 SYNTHETIC notes (no --notes given)'));
 session('2026-12-03_run003', { name: 'Hallway mapping run 003', site: SITE, floor: 'L3', route: 'hallway', start: '2026-12-03T16:22:52',
-  inputs: { map: 'robot/map-20261203-162418' } }, { ...T0, controller: null, title: 'Hallway mapping run 003 - 3 Dec 2026' }, { video: PANO, notes: opt('--notes') });
+  inputs: { map: 'robot/map-20261203-162418' } }, { ...T0, controller: null, title: 'Hallway mapping run 003 - 3 Dec 2026' }, { video: PANO, notes: opt('--notes') || synthNotes() });
 
 console.log('Synthetic route run, 7 Dec 10:15 (staged change at stop 3)');
 const v2 = join(media, 'synth_0715.mp4');

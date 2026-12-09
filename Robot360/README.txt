@@ -109,8 +109,9 @@ SHARING
       box and the Share box say so if Windows is still blocking it.
     - Clicked Cancel by mistake: Start > "Allow an app through Windows Firewall" > Change settings > tick Private on
       every "Node.js JavaScript Runtime" line > OK. Then close the viewer window and open it again.
-    - The Wi-Fi is set to Public in Windows (Windows blocks others there): Settings > Network & internet > Wi-Fi >
-      this network > Network profile type: Private. Only on networks you trust (office, robot Wi-Fi).
+    - The Wi-Fi or cable network is set to Public in Windows (Windows blocks others there, even after "Private
+      networks" was ticked): Settings > Network & internet > Wi-Fi or Ethernet > this network > Network profile
+      type: Private. Only on networks you trust (office, robot Wi-Fi).
     - Or, for the viewer ports only, in an administrator PowerShell:
         netsh advfirewall firewall add rule name="Robot360 viewer" dir=in action=allow protocol=TCP localport=8360-8379 profile=private
     - Still nothing: some guest / company Wi-Fi keeps devices apart ("client isolation"); use another Wi-Fi or the
