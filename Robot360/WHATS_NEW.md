@@ -4,6 +4,9 @@ Newest first. One short line per change, in plain words, for the people who use 
 with every change people will notice (in the same pull request), under today's date. The capture wizard shows the new
 lines after Update & restart, and all of them under "What's new" at the top.
 
+## 10 Dec 2026
+- Feedback: + keeps snips in the wizard even when its data folder is not set yet (sending the note still needs it, and the message says where to set it). No empty gap in the Feedback bar before anything is kept.
+
 ## 9 Dec 2026
 - Site page, Compare, run report and the wizard's top bar redesigned: the site page shows the floor (plan, stops, issues) first with the inspections beside it; Compare has Play and speed in the bottom bar; the run report has summary tiles and a Print button at the top; the wizard's top bar is two tidy rows (pages and actions, then capture mode, session and status). "On a phone" on the site page is now called Share.
 - 360 clicks, notes and measurements land more steadily: the small sideways wobble of the camera direction with each step is smoothed out in processing (runs processed from now on).

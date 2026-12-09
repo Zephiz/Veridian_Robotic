@@ -344,7 +344,8 @@ function choose() {
   const earlier = barBtn('fb-earlier', 'earlier', 'Sent earlier: what was sent from here, with the answers; edit or delete one');   // right-most (Hafiz 9 Dec)
   const badge = mk('span', 'fb-badge'); add.append(badge);
   const sep = () => mk('span', 'fb-sep');
-  bar.append(snip, add, whole, sep(), note, sep(), cancel, earlier);
+  const noteSep = sep();   // shown with Note only: no empty gap between two dividers while nothing is kept
+  bar.append(snip, add, whole, noteSep, note, sep(), cancel, earlier);
   const hint = mk('div', 'fb-hint');
   const tray = mk('div', 'fb-tray');   // the kept snips, small, under the bar
   top.append(bar, hint, tray); ov.append(top);
@@ -352,7 +353,7 @@ function choose() {
     const n = kept.length;
     snip.classList.toggle('cur', !addOn); add.classList.toggle('cur', addOn);
     badge.textContent = n || ''; badge.hidden = !n;
-    note.hidden = !n; note.querySelector('.fb-iblab').textContent = `Note (${n})`;
+    note.hidden = !n; noteSep.hidden = !n; note.querySelector('.fb-iblab').textContent = `Note (${n})`;
     hint.textContent = addOn ? (n ? `${n} kept · drag to keep another, or open another page and press Feedback · Note when done` : 'Drag a box to keep it · snip more here or on other pages · then Note')
       : 'Drag around what you mean';
     tray.replaceChildren(...kept.map(s => {
