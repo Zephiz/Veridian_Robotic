@@ -56,8 +56,11 @@ const dirToC = ([lon, lat]) => { const a = lon * D2R, b = lat * D2R; return [Mat
 const c2w = (cam, d) => { const s = Math.sin(cam.K), c = Math.cos(cam.K); return [s * d[0] + c * d[2], -c * d[0] + s * d[2], d[1]]; };
 const w2c = (cam, v) => { const s = Math.sin(cam.K), c = Math.cos(cam.K); return [s * v[0] - c * v[1], v[2], c * v[0] + s * v[1]]; };
 // a click on the 360 view -> a point on the lidar surface: { p, src, err } or null if the ray hits nothing
-function hit360(x, y, first = null) {
-  const cam = NT.camAt(st.frame), u = c2w(cam, dirToC(NT.screenToDir(x, y))), h = NT.raycast(cam, u);
+function hit360(x, y, first = null) { const dir = NT.screenToDir(x, y), h = hitDir(st.frame, dir, first); return h ? { ...h, dir } : null; }
+// the same for a direction seen from the camera at frame f ([lon, lat] on the 360 picture). The tape check (tapecheck.js)
+// casts the clicks of a measurement again with another camera height.
+function hitDir(f, dir, first = null) {
+  const cam = NT.camAt(f), u = c2w(cam, dirToC(dir)), h = NT.raycast(cam, u);
   const snap = first && first.src === 'lidar' ? onSameWall(cam, u, h, first) : null;
   if (snap) return snap;
   if (!h) return null;
@@ -150,7 +153,11 @@ function grazes(cam, u, t) {
 }
 function hitCloud(x, y) { const h = C && C.pick(x, y); return h ? { p: h.p.map(r3), src: 'cloud', err: r3(GRID / 2) } : null; }
 const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-const parts = (a, b) => ({ d: dist(a, b), h: Math.hypot(b[0] - a[0], b[1] - a[1]), v: Math.abs(b[2] - a[2]) });
+// Tape-check scale (tapecheck.js): when it is switched on, every length the ruler shows is multiplied by it. The ends
+// stay where they are on the map; rawParts is what the map itself says.
+const K = () => doc.calib && doc.calib.on && Number.isFinite(doc.calib.scale) ? doc.calib.scale : 1;
+const rawParts = (a, b) => ({ d: dist(a, b), h: Math.hypot(b[0] - a[0], b[1] - a[1]), v: Math.abs(b[2] - a[2]) });
+const parts = (a, b) => { const p = rawParts(a, b), k = K(); return k === 1 ? p : { d: p.d * k, h: p.h * k, v: p.v * k }; };
 const cm = m => `${Math.round(m * 100)} cm`;
 const fmtLen = m => m < 1 ? cm(m) : `${m.toFixed(2)} m`;
 const errAB = (ea, eb) => Math.max(GRID, Math.hypot(ea, eb));   // the two ends' errors are independent
@@ -204,7 +211,7 @@ function pickPoint(x, y, view, ev, other, skip) {
   const v = vertAt(x, y, other.p, view); if (!v) return raw;
   const z = Math.max(CAM.floorZ - 0.5, Math.min(CAM.ceilZ + 1, v.z));
   const eye = r3(Math.hypot(GRID / 2, Math.max(0.02, v.range * 0.0015)));
-  return { p: [other.p[0], other.p[1], r3(z)], err: Math.max(other.err || GRID / 2, eye), src: other.src, lock: 'vertical', range: r3(v.range) };
+  return { p: [other.p[0], other.p[1], r3(z)], err: Math.max(other.err || GRID / 2, eye), src: other.src, lock: 'vertical', range: r3(v.range), ...(view === '360' ? { dir: NT.screenToDir(x, y) } : {}) };
 }
 
 // ---------------- page elements ----------------
@@ -234,7 +241,7 @@ function paintBar() {
   barStep.textContent = mode.a ? '2' : '1';
   if (!mode.a) { barText.textContent = `${verb} the first point ${where}`; return; }
   const h = hoverPt, lock = h && h.lock ? ` · ${h.lock}` : opts.lock !== 'free' ? ` · ${opts.lock}` : '';
-  barText.textContent = h ? `${fmtLen(dist(mode.a.p, h.p))} ±${Math.round(errAB(mode.a.err, h.err) * 100)} cm${lock}${h.snapped ? ` · on #${h.ref}'s end` : ''} · ${verb.toLowerCase()} to finish`
+  barText.textContent = h ? `${fmtLen(dist(mode.a.p, h.p) * K())} ±${Math.round(errAB(mode.a.err, h.err) * 100)} cm${lock}${h.snapped ? ` · on #${h.ref}'s end` : ''} · ${verb.toLowerCase()} to finish`
     : `${verb} the second point${opts.lock !== 'free' ? ` (${opts.lock} with the first)` : ''}`;
 }
 function toast(text, ms = 2800, action = null) {
@@ -279,13 +286,16 @@ async function clickAt(x, y, view, ev) {
   if (!h) { toast(view === 'cloud' ? 'No point there: click on the cloud itself' : 'No lidar surface there: try a wall, floor or object edge (glass and open air have no points)'); return; }
   if (h.src === 'plane') toast('No lidar points there: that point is on the floor or ceiling height of the map, so it is less certain', 3500);
   if (!mode.a) { mode.a = { ...h, view, frame: st.frame }; hoverPt = null; paintBar(); redraw(); return; }
-  const a = mode.a;
+  const a = mode.a, ray = (q, f) => q.view === '360' && q.dir && q.snapped !== 'end' ? { f, dir: q.dir.map(v => Math.round(v * 1e4) / 1e4), p: q.p } : null;
   remember('new measurement');
   const m = {
     id: Math.random().toString(36).slice(2, 10), num: (doc.items.reduce((s, q) => Math.max(s, q.num || 0), 0) + 1),
     a: a.p, b: h.p, ea: a.err, eb: h.err, srcA: a.src, srcB: h.src, view: a.view === view ? view : 'both', frame: a.view === '360' ? a.frame : st.frame,
     label: '', created: new Date().toISOString(), ...(h.snapped === true ? { snapB: 'wall' } : {}), ...(h.lock ? { lock: h.lock } : {}),
   };
+  // the clicks on the 360 view (frame, direction, the point they gave): the tape check casts them again with another
+  // camera height. A moved end no longer matches its point, so it is left out there.
+  const ra = ray(a, a.frame), rb = ray({ ...h, view }, st.frame); if (ra || rb) m.rays = { a: ra, b: rb };
   if (m.view === 'cloud') m.frame = viewFrame(m);   // made in the cloud only: the 360 moment that sees it best
   doc.items.push(m); selected = m.id; save();
   mode.a = null; hoverPt = null; paintBar(); openPanel(); refreshList(); redraw();
@@ -398,7 +408,7 @@ function drawAll(ctx, view, P, line) {
     const pts = line(mode.a.p, hv.p), S = P(hv.p);
     if (pts) poly(ctx, pts, lockCol, 2, [6, 4]);
     if (S) { dot(ctx, S, lockCol, 4); if (hv.snapped === 'end') ring(ctx, S, 9, COL_LOCK);
-      label(ctx, S, [`${fmtLen(dist(mode.a.p, hv.p))} ±${Math.round(errAB(mode.a.err, hv.err) * 100)} cm`, ...(hv.lock ? [hv.lock] : hv.snapped === 'end' ? [`on #${hv.ref}'s end`] : [])], lockCol); }
+      label(ctx, S, [`${fmtLen(dist(mode.a.p, hv.p) * K())} ±${Math.round(errAB(mode.a.err, hv.err) * 100)} cm`, ...(hv.lock ? [hv.lock] : hv.snapped === 'end' ? [`on #${hv.ref}'s end`] : [])], lockCol); }
   }
 }
 // which measurements a view draws: all of them (Show: all) or only the selected one; the 360 view leaves out far ones
@@ -608,8 +618,9 @@ function endDrag(done, onClick) {
 }
 
 // in the 360 view: the height where the pointer's ray passes the vertical line through xy (a spot on the plan)
-function heightAt(x, y, xy) {
-  const cam = NT.camAt(st.frame), u = c2w(cam, dirToC(NT.screenToDir(x, y)));
+function heightAt(x, y, xy) { return heightDir(st.frame, NT.screenToDir(x, y), xy); }
+function heightDir(f, dir, xy) {
+  const cam = NT.camAt(f), u = c2w(cam, dirToC(dir));
   const dx = xy[0] - cam.x, dy = xy[1] - cam.y, L = Math.hypot(dx, dy); if (L < 0.15) return null;   // straight above or below the camera
   const nu = (dx * u[0] + dy * u[1]) / L; if (nu < 0.03) return null;                              // pointing away from it
   const t = L / nu; return { z: cam.z + u[2] * t, range: Math.hypot(L, u[2] * t) };
@@ -760,16 +771,19 @@ function refreshList() {
       lab.onclick = e => e.stopPropagation();
       row.append(lab, mk('div', 'ms-det', detText(m)));
       if (m.picked) { const rs = mk('button', 'ms-small ms-reset', 'Reset ends'); rs.title = 'Put the ends back where they were clicked'; rs.onclick = e => { e.stopPropagation(); resetEnds(m); }; row.append(rs); }
-    } else row.append(mk('div', 'ms-det ms-det1', `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)}`));
+    } else row.append(mk('div', 'ms-det ms-det1', `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)}${tapeText(m)}`));
     row.onclick = () => jump(m);
     list.append(row);
   }
 }
+// the tape length typed in the tape check (tapecheck.js) and how far the viewer is off from it
+const offCm = m => Math.round((parts(m.a, m.b).d - m.tape_m) * 1000) / 10;
+const tapeText = m => Number.isFinite(m.tape_m) ? ` · tape ${fmtLen(m.tape_m)}, viewer ${offCm(m) > 0 ? '+' : offCm(m) < 0 ? '−' : '±'}${Math.abs(offCm(m)).toFixed(1)} cm` : '';
 const howMade = m => m.view === 'cloud' ? 'measured on the cloud' : m.view === 'both' ? 'measured on the 360 view and the cloud' : `measured on the 360 view at ${fmt(m.frame / FPS)}`;
 function detText(m) {
   const p = parts(m.a, m.b);
   return `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)} · ends ${above(m.a).toFixed(2)} m and ${above(m.b).toFixed(2)} m above the floor · ${howMade(m)}` +
-    (m.lock ? ` · ${m.lock}` : '') +
+    (m.lock ? ` · ${m.lock}` : '') + tapeText(m) +
     (m.srcA === 'plane' || m.srcB === 'plane' ? ' · one end on the floor/ceiling height, not on lidar points' : '') +
     (/plan/.test(m.srcA) || /plan/.test(m.srcB) ? ' · moved on the floor plan' : '') +
     (/height/.test(m.srcA) || /height/.test(m.srcB) ? ' · height set in the 360 view' : '');
@@ -778,14 +792,15 @@ function liveRow(m) {   // while dragging: just the numbers of that row, so the 
   const row = list.querySelector(`.ms-item[data-id="${m.id}"]`); if (!row) return;
   const p = parts(m.a, m.b), det = row.querySelector('.ms-det');
   row.querySelector('.ms-d').textContent = fmtLen(p.d); row.querySelector('.ms-pm').textContent = plusMinus(m);
-  if (det) det.textContent = det.classList.contains('ms-det1') ? `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)}` : detText(m);
+  if (det) det.textContent = det.classList.contains('ms-det1') ? `across ${fmtLen(p.h)} · up/down ${fmtLen(p.v)}${tapeText(m)}` : detText(m);
 }
 bShow.onclick = () => { showAll = !showAll; refreshList(); redraw(); };
 bClose.onclick = () => panel.classList.add('hidden');
 bCsv.onclick = () => {
   const q = s => `"${String(s).replace(/"/g, '""')}"`, rows = [['number', 'label', 'distance_m', 'plus_minus_m', 'horizontal_m', 'vertical_m', 'video_time', 'frame', 'measured_in',
-    'ax', 'ay', 'az', 'bx', 'by', 'bz', 'a_on', 'b_on', 'created', 'cloud_source']];
-  for (const m of doc.items) { const p = parts(m.a, m.b); rows.push([m.num, q(m.label || ''), p.d.toFixed(3), errOf(m).toFixed(3), p.h.toFixed(3), p.v.toFixed(3), fmt(m.frame / FPS), m.frame, m.view, ...m.a, ...m.b, m.srcA, m.srcB, m.created, q(SOURCE)]); }
+    'ax', 'ay', 'az', 'bx', 'by', 'bz', 'a_on', 'b_on', 'created', 'cloud_source', 'tape_m', 'viewer_minus_tape_m', 'map_distance_m', 'scale_applied']];
+  for (const m of doc.items) { const p = parts(m.a, m.b), t = Number.isFinite(m.tape_m); rows.push([m.num, q(m.label || ''), p.d.toFixed(3), errOf(m).toFixed(3), p.h.toFixed(3), p.v.toFixed(3), fmt(m.frame / FPS), m.frame, m.view, ...m.a, ...m.b, m.srcA, m.srcB, m.created, q(SOURCE),
+    t ? m.tape_m.toFixed(3) : '', t ? (p.d - m.tape_m).toFixed(3) : '', dist(m.a, m.b).toFixed(3), K()]); }
   const a = mk('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\r\n')], { type: 'text/csv' }));
   a.download = `${T.id || 'session'}_measurements.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
@@ -843,6 +858,6 @@ addEventListener('pagehide', () => { if (storage === 'file' && saveTimer) { clea
 window.__measure = { get doc() { return doc; }, get mode() { return mode; }, get storage() { return storage; }, get selected() { return selected; }, get dragging() { return !!drag; }, get drag() { return drag; },
   get opts() { return opts; }, setLock(v) { opts.lock = v; saveOpts(); paintBar(); }, setSnap(v) { opts.snap = !!v; saveOpts(); paintBar(); }, get hover() { return hoverPt; },
   start, stop, clickAt, jump, select: id => select(byId(id)), remove: id => remove(byId(id)), clearAll, undo, get undoDepth() { return undoStack.length; },
-  hit360, hitCloud, pickPoint, parts, resetEnds, endAt, grabPlan, grab360, grabCloud, heightAt, vertAt, wallAt, onSameWall, grazes, frameInCloud };
+  hit360, hitCloud, pickPoint, parts, rawParts, resetEnds, hitDir, heightDir, fmtLen, errOf, howMade, remember, toast, save, refreshList, redraw, byId, setDoc(d) { doc = d; }, endAt, grabPlan, grab360, grabCloud, heightAt, vertAt, wallAt, onSameWall, grazes, frameInCloud };
 load();
 })();
