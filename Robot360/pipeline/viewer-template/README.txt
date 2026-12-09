@@ -51,7 +51,7 @@ data\ and media\ are written for that run).
                  zoom buttons go), menus and lists open as sheets, the robot camera starts hidden, notch and home bar
                  kept clear. Turning the phone keeps the zoom. A portrait screen opens with 90 deg up and down.
                  Point cloud on touch: pinch zooms, two fingers move. Desktop and tablet layouts are unchanged.
-  feedback.js/css  the Feedback button (play bar, before ▾; also on the site viewer's pages and in the wizard): the
+  feedback.js/css  the Feedback button (small, top left beside the rail; phone: last in the rail; also on the site viewer's pages and in the wizard): the
                  screen is drawn into a picture at once (WebGL views redrawn in the same frame), the person drags a
                  box, picks problem / idea / question, writes a note (name optional, typed), and it goes to
                  /api/feedback with the run, moment, mode, view, a #view= link back and the device. Saved by

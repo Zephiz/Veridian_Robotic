@@ -3,7 +3,7 @@
 //   ROBOT360_DATA=<scratch data> node Robot360/pipeline/viewer-template/serve.mjs --session <run>   (another window)
 //   node Robot360/pipeline/test/feedback-browser.mjs http://127.0.0.1:8360/ --dir <scratch data>/feedback --shots <folder>
 //        [--site http://127.0.0.1:8370/] [--wizard http://127.0.0.1:5173/]
-// Checks: the button is in the play bar; the screen picture is not blank (360 and point cloud: the WebGL views are
+// Checks: the button is small and out of the way (top left; phone: last in the rail); the screen picture is not blank (360 and point cloud: the WebGL views are
 // redrawn for it); drag a box -> the note box with the cropped picture; Send saves <id>.json + .jpg with the run,
 // video time, mode, view and a link back; "Sent earlier" shows it, and the answer once "robot360 feedback answer"
 // wrote one; Esc cancels; phone portrait (sheet from the bottom) and tablet. Exit 0 = all PASS.
@@ -70,8 +70,9 @@ try {
   const { ctx, page, errors } = await open(BASE, { width: 1600, height: 900 });
   await page.evaluate(() => { const V = window.__viewer; V.pv.pause(); V.seekTime(V.pv.duration * 0.5); });
   await page.waitForFunction(() => !window.__viewer.pv.seeking); await page.waitForTimeout(800);
-  const onBar = await page.evaluate(() => { const b = document.getElementById('fbBtn'), r = document.getElementById('lyRail'); return !!(b && document.getElementById('bar').contains(b) && b.getBoundingClientRect().width > 0) && r.scrollHeight <= r.clientHeight + 1; });
-  check('Feedback button in the play bar', onBar, 'rail not made to scroll');
+  const corner = await page.evaluate(() => { const b = document.getElementById('fbBtn'), r = b.getBoundingClientRect(), rail = document.getElementById('lyRail').getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height, apart: r.left > rail.right || r.bottom < rail.top, inBar: document.getElementById('bar').contains(b) }; });
+  check('Feedback button: small, top left, apart', corner.x < 100 && corner.y < 20 && corner.h <= 30 && corner.apart && !corner.inBar, `${Math.round(corner.w)} x ${Math.round(corner.h)} at ${Math.round(corner.x)},${Math.round(corner.y)}`);
   const real = await page.screenshot({ path: join(SHOTS, '1_viewer_button.png') });
   await page.click('#fbBtn');
   await page.waitForSelector('.fb-choose .fb-shot');
@@ -103,7 +104,7 @@ try {
   const shown = cli('list', '--all');
   check('robot360 feedback list / answer', shown.includes(it.id) && shown.includes('[explained]'), shown.split('\n')[0]);
   await page.click('#fbBtn'); await page.waitForSelector('.fb-choose');
-  await page.click('.fb-bar .fb-b.fb-prim');   // Whole screen
+  await page.click('.fb-bar .fb-whole');   // Whole screen
   await page.waitForSelector('.fb-card');
   await page.click('.fb-link:text-is("Sent earlier")');
   await page.waitForSelector('.fb-item .fb-answer');
@@ -112,7 +113,7 @@ try {
   await page.keyboard.press('Escape');
   check('Esc cancels', await page.evaluate(() => !document.querySelector('.fb-ov')));
   // keys of the page stay off while the box is open
-  await page.click('#fbBtn'); await page.waitForSelector('.fb-choose'); await page.click('.fb-bar .fb-b.fb-prim'); await page.waitForSelector('.fb-note');
+  await page.click('#fbBtn'); await page.waitForSelector('.fb-choose'); await page.click('.fb-bar .fb-whole'); await page.waitForSelector('.fb-note');
   await page.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('fb-note'));   // the note box takes the keys by itself
   const f0 = await page.evaluate(() => window.__viewer.st.frame); await page.keyboard.type('n. ,'); const f1 = await page.evaluate(() => window.__viewer.st.frame);
   check('typing a note does not drive the viewer', f0 === f1 && (await page.inputValue('.fb-note')) === 'n. ,', `frame ${f0} -> ${f1}`);
@@ -125,7 +126,7 @@ try {
     const bc = await busy(page, '.fb-shot', [0.3, 0.2, 0.9, 0.8]);
     await page.screenshot({ path: join(SHOTS, '6_cloud_picture.png') });
     check('screen picture: point cloud is not blank', bc > 0.05, `${(bc * 100).toFixed(0)}% of the middle has picture`);
-    await page.click('.fb-bar .fb-b.fb-prim'); const ic = await send(page, 'Cloud check', 'Question');
+    await page.click('.fb-bar .fb-whole'); const ic = await send(page, 'Cloud check', 'Question');
     check('cloud mode in the context', ic && /^Cloud/.test(ic.context.mode) && ic.kind === 'question', ic ? `${ic.context.mode}, ${ic.context.cloud && ic.context.cloud.view}` : '');
     await page.click('.fb-card .fb-b.fb-prim');
   }
@@ -133,8 +134,9 @@ try {
 
   // ---------------- phone portrait: touch, sheet from the bottom ----------------
   const ph = await open(BASE, { width: 390, height: 844 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
-  const btnBox = await ph.page.evaluate(() => { const b = document.getElementById('fbBtn'), r = b.getBoundingClientRect(), t = document.getElementById('timeline').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, tl: t.width, vis: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 }; });
-  check('phone: button on screen in the play bar', btnBox.vis && btnBox.tl >= 60, `at ${Math.round(btnBox.x)},${Math.round(btnBox.y)}, ${Math.round(btnBox.w)} px wide; timeline ${Math.round(btnBox.tl)} px`);
+  const btnBox = await ph.page.evaluate(() => { const b = document.getElementById('fbBtn'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = b.getBoundingClientRect();
+    return { x: r.x, y: r.y, w: r.width, inRail: document.getElementById('lyRail').contains(b), last: b === document.getElementById('lyRail').lastElementChild.lastElementChild, vis: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 }; });
+  check('phone: button last in the rail', btnBox.vis && btnBox.inRail && btnBox.last, `at ${Math.round(btnBox.x)},${Math.round(btnBox.y)} after scrolling the rail`);
   await ph.page.screenshot({ path: join(SHOTS, '7_phone_button.png') });
   await ph.page.tap('#fbBtn'); await ph.page.waitForSelector('.fb-choose .fb-shot');
   await ph.page.screenshot({ path: join(SHOTS, '8_phone_choose.png') });
@@ -151,8 +153,10 @@ try {
 
   // ---------------- tablet ----------------
   const tb = await open(BASE, { width: 1024, height: 768 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const tbb = await tb.page.evaluate(() => { const b = document.getElementById('fbBtn'), r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { free: e === b || b.contains(e), h: r.height }; });
+  check('tablet: button not under the rail', tbb.free, `${Math.round(tbb.h)} px high`);
   await tb.page.tap('#fbBtn'); await tb.page.waitForSelector('.fb-choose .fb-shot');
-  await tb.page.tap('.fb-bar .fb-b.fb-prim'); await tb.page.waitForSelector('.fb-card');
+  await tb.page.tap('.fb-bar .fb-whole'); await tb.page.waitForSelector('.fb-card');
   await tb.page.screenshot({ path: join(SHOTS, '10_tablet_note.png') });
   check('tablet: note box opens', true, '10_tablet_note.png');
   errs = errs.concat(tb.errors); await tb.ctx.close();
@@ -161,7 +165,8 @@ try {
   const SITE = opt('--site');
   if (SITE) {
     const sp = await open(SITE, { width: 1440, height: 900 }, {}, () => document.getElementById('fbBtn') && document.getElementById('siteName').textContent !== 'Site');
-    check('site page: button in the top bar', await sp.page.evaluate(() => document.querySelector('.sp-top').contains(document.getElementById('fbBtn'))));
+    const sb = await sp.page.evaluate(() => { const b = document.getElementById('fbBtn').getBoundingClientRect(); return { inTop: document.querySelector('.sp-top').contains(document.getElementById('fbBtn')), left: b.left < innerWidth / 2 }; });
+    check('site page: button on the left of the top bar', sb.inTop && sb.left);
     await sp.page.click('#fbBtn'); await sp.page.waitForSelector('.fb-choose .fb-shot');
     await drag(sp.page, 20, 70, 900, 600); await sp.page.waitForSelector('.fb-card');
     await sp.page.screenshot({ path: join(SHOTS, '11_site_note.png') });
@@ -170,7 +175,7 @@ try {
     errs = errs.concat(sp.errors); await sp.ctx.close();
     const run = await (await fetch(new URL('api/site', SITE))).json();
     const rv = await open(new URL(`run/${run.runs[0].id}/`, SITE).href, { width: 1440, height: 900 });
-    await rv.page.click('#fbBtn'); await rv.page.waitForSelector('.fb-choose'); await rv.page.click('.fb-bar .fb-b.fb-prim'); await rv.page.waitForSelector('.fb-card');
+    await rv.page.click('#fbBtn'); await rv.page.waitForSelector('.fb-choose'); await rv.page.click('.fb-bar .fb-whole'); await rv.page.waitForSelector('.fb-card');
     const ir = await send(rv.page, 'Run viewer inside the site');
     check('site run viewer: saved with the run', ir && ir.context.page === 'site viewer: run' && ir.context.siteRun && ir.context.siteRun.id === run.runs[0].id, ir ? ir.context.where : '');
     errs = errs.concat(rv.errors); await rv.ctx.close();
@@ -179,7 +184,8 @@ try {
   const WIZ = opt('--wizard');
   if (WIZ) {
     const wz = await open(WIZ, { width: 1280, height: 860 }, {}, () => !!document.getElementById('fbBtn'));
-    check('wizard: button in the header', await wz.page.evaluate(() => document.querySelector('header').contains(document.getElementById('fbBtn'))));
+    const wb = await wz.page.evaluate(() => { const b = document.getElementById('fbBtn'), r = b.getBoundingClientRect(); return { x: r.left, b: innerHeight - r.bottom, h: r.height, inHeader: document.querySelector('header').contains(b) }; });
+    check('wizard: small button bottom left', wb.x < 20 && wb.b < 20 && wb.h <= 30 && !wb.inHeader, `${Math.round(wb.x)} px from the left, ${Math.round(wb.b)} px from the bottom`);
     await wz.page.click('#fbBtn'); await wz.page.waitForSelector('.fb-choose .fb-shot');
     const bw = await busy(wz.page, '.fb-shot', [0, 0, 1, 0.3]);
     await drag(wz.page, 10, 10, 1270, 500); await wz.page.waitForSelector('.fb-card');

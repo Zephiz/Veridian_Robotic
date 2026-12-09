@@ -11,8 +11,7 @@
 // roughly the order the browser stacks them. Shadows, blur and gradients are left out. WebGL views are redrawn and
 // copied in the same frame (window.feedbackDraw, or the viewer's own draw) so they are not blank.
 // A page can add its own facts with window.feedbackContext = () => ({ ... }) and put the button where it likes with an
-// element marked data-feedback-slot (data-feedback-class: the button's class). Without one the button goes in the
-// viewer's play bar (bottom right, before ▾), or floats bottom right.
+// element marked data-feedback-slot. Where the button goes: mount() below.
 (() => {
 'use strict';
 if (window.R360Feedback) return;
@@ -223,15 +222,28 @@ function shoot() {
 
 // ---------------------------------------------------------------- the button
 let btn = null;
+// Out of the way of the controls people use (Hafiz 9 Dec: not beside the important buttons on the right):
+//  - 360 viewer: a small quiet button top left, beside the rail; on a phone the last button of the rail (after Help)
+//  - pages with a data-feedback-slot (site page, compare page: the left of their top bar) put it there
+//  - other pages (the wizard): a small quiet button in the bottom left corner
 function mount() {
   const slot = document.querySelector('[data-feedback-slot]'), L = window.__layout;
   btn = mk('button'); btn.type = 'button'; btn.id = 'fbBtn'; btn.title = 'Feedback: mark something on the screen and tell us about it (a problem, an idea or a question)';
-  if (slot) { btn.className = slot.getAttribute('data-feedback-class') || ''; btn.innerHTML = `${ICON}<span>Feedback</span>`; btn.classList.add('fb-btn-slot'); slot.replaceWith(btn); }
-  else if (L && $('barFold')) {   // the viewer: in the play bar, before ▾ (the left rail is full on a 768 px high screen)
-    btn.className = 'fb-barbtn'; btn.innerHTML = `${ICON}<span class="fb-lab">Feedback</span>`; $('barFold').before(btn);
-  } else { btn.className = 'fb-float'; btn.innerHTML = `${ICON}<span>Feedback</span>`; document.body.append(btn); }
   btn.setAttribute('data-feedback-ignore', '');
   btn.addEventListener('click', ev => { ev.stopPropagation(); btn.blur(); start(); });
+  if (slot) { btn.className = 'fb-quiet-inline fb-btn-slot'; btn.innerHTML = `${ICON}<span>Feedback</span>`; slot.replaceWith(btn); return; }
+  if (L && L.rail) {
+    const place = () => {   // phones (mobile.js sets body.phone, also when the phone turns): in the rail; else the corner
+      const phone = document.body.classList.contains('phone');
+      if (phone && btn.parentElement !== L.rail.lastElementChild) { btn.className = 'ly-btn'; btn.innerHTML = `${ICON}<span class="ly-lab">Feedback</span>`; L.rail.lastElementChild.append(btn); }
+      if (!phone && btn.parentElement !== document.body) { btn.className = 'fb-quiet fb-tl'; btn.innerHTML = `${ICON}<span>Feedback</span>`; document.body.append(btn); }
+    };
+    place(); new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    return;
+  }
+  const bg = getComputedStyle(document.body).backgroundColor, m = /(\d+)\D+(\d+)\D+(\d+)/.exec(bg) || [0, 0, 0, 0];
+  const light = (0.3 * m[1] + 0.59 * m[2] + 0.11 * m[3]) > 140;
+  btn.className = 'fb-quiet fb-bl' + (light ? ' fb-light' : ''); btn.innerHTML = `${ICON}<span>Feedback</span>`; document.body.append(btn);
 }
 
 // ---------------------------------------------------------------- 1-2: the picture, then the box
@@ -264,8 +276,8 @@ function choose() {
   const pic = mk('img', 'fb-shot'); pic.src = shot.toDataURL('image/jpeg', 0.9); pic.draggable = false; stage.append(pic);
   const dim = mk('div', 'fb-dim'), sel = mk('div', 'fb-sel'); sel.hidden = true; stage.append(dim, sel);
   const bar = mk('div', 'fb-bar');
-  const tip = mk('span', 'fb-tip', matchMedia('(pointer: coarse)').matches ? 'Drag a box around what you mean' : 'Drag a box around what you mean (Esc: cancel)');
-  const whole = mk('button', 'fb-b fb-prim', 'Whole screen'), cancel = mk('button', 'fb-b', 'Cancel');
+  const tip = mk('span', 'fb-tip', 'Drag around what you mean');
+  const whole = mk('button', 'fb-b fb-whole', 'Whole screen'), cancel = mk('button', 'fb-b', 'Cancel');
   whole.type = cancel.type = 'button';
   whole.onclick = () => form(null); cancel.onclick = close;
   bar.append(tip, whole, cancel); ov.append(bar);

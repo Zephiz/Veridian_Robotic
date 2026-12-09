@@ -93,8 +93,9 @@ IF THE QA REPORT SHOWS RED OR YELLOW (the wizard's "Try this" under each problem
   Robot body tracking       Something covered the bottom of the 360 picture (cable, hand, bag on the robot).
 
 FEEDBACK (tell us what is wrong, what you wish for, or ask)
-  The Feedback button is at the right end of the viewer's play bar (on a phone just the speech-bubble icon), at the
-  top of the site viewer and the compare page, and in the wizard's top bar.
+  The Feedback button is small and out of the way: top left of the 360 viewer, beside the icon rail (on a phone: the
+  last button of the rail, after Help); next to the site's name on the site page and the compare page; bottom left
+  in the wizard.
     - Press it: the screen stands still. Drag a box around what you mean (or press Whole screen).
     - Pick Something is wrong / Idea / Question, write what you see and what you expected, add your name if you like.
     - Send. It is saved with where you were (run, video time, 360 / Cloud / BIM, which way you looked, a link back to
