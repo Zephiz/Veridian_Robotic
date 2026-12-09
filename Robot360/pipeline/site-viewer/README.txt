@@ -57,4 +57,4 @@ Test without new recordings (synthetic runs made from run 003, clearly labelled)
   node test/site-browser.mjs --shots <folder>      (25 checks; changes that scratch site's issues)
 Compare playback without any fixtures (a rendered room, three SYNTHETIC runs on 1 / 4 / 8 Dec, ~1 min to make):
   node test/compare-synthetic.mjs <scratch folder>     then   set ROBOT360_DATA=<scratch folder>
-  node robot360.mjs view --site compare-test           then   node test/compare-browser.mjs --shots <folder>   (22 checks)
+  node robot360.mjs view --site compare-test           then   node test/compare-browser.mjs --shots <folder>   (26 checks)

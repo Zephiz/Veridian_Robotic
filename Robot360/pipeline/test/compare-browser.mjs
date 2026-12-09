@@ -93,8 +93,26 @@ const aBefore = (await st()).panes[0].frame;
 await page.locator('#tpB .pp').click(); await page.waitForTimeout(2000); await page.locator('#tpB .pp').click(); await page.waitForTimeout(300);
 s = await st();
 check('unlinked: one side plays, the other stays', s.panes[0].frame === aBefore && !s.panes[0].playing && s.panes[1].frame > 0, `A ${aBefore} -> ${s.panes[0].frame}`);
+// unlinked: dragging (and zooming) one side turns only that side (reported 9 Dec: panning the right one moved the left)
+{
+  const cvb = await page.locator('#cv').boundingBox(), y = cvb.y + cvb.height * 0.4;
+  const dragAt = async x => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 160, y + 60, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(200); };
+  const l0 = (await st()).looks;
+  await dragAt(cvb.x + cvb.width * 0.7);
+  const l1 = (await st()).looks;
+  await page.mouse.move(cvb.x + cvb.width * 0.75, y); await page.mouse.wheel(0, 400); await page.waitForTimeout(200);
+  const l2 = (await st()).looks;
+  await dragAt(cvb.x + cvb.width * 0.2);
+  const l3 = (await st()).looks;
+  const same = (a, b) => Math.abs(a.az - b.az) < 0.01 && Math.abs(a.pitch - b.pitch) < 0.01 && Math.abs(a.fov - b.fov) < 0.01;
+  const fmt = l => `az ${l.az.toFixed(1)} pitch ${l.pitch.toFixed(1)} fov ${l.fov.toFixed(0)}`;
+  check('unlinked: dragging the right side turns only the right side', same(l0[0], l1[0]) && !same(l0[1], l1[1]), `A ${fmt(l0[0])} -> ${fmt(l1[0])}; B ${fmt(l0[1])} -> ${fmt(l1[1])}`);
+  check('unlinked: zooming the right side zooms only the right side', same(l1[0], l2[0]) && l2[1].fov > l1[1].fov, `fov A ${l2[0].fov.toFixed(0)}, B ${l1[1].fov.toFixed(0)} -> ${l2[1].fov.toFixed(0)}`);
+  check('unlinked: dragging the left side turns only the left side', same(l2[1], l3[1]) && !same(l2[0], l3[0]), `A ${fmt(l2[0])} -> ${fmt(l3[0])}; B ${fmt(l2[1])} -> ${fmt(l3[1])}`);
+}
 await shot(page, '5_unlinked');
 await C(() => window.__compare.setLock(true)); await page.waitForTimeout(800);
+{ const l = (await st()).looks; check('linking again: both sides look the same way', Math.abs(l[0].az - l[1].az) < 0.01 && Math.abs(l[0].pitch - l[1].pitch) < 0.01 && Math.abs(l[0].fov - l[1].fov) < 0.01); }
 
 // ---- back to a stop: both sides at their stop frames with full-size stills
 await page.selectOption('#stopSel', '2'); await page.waitForTimeout(500); await ready(); await page.waitForTimeout(1500);

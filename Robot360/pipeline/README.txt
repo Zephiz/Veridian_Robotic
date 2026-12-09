@@ -78,7 +78,7 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              dragging in the cloud and the 360 view, Delete + Undo, Ctrl+Z, tablet (31)
     test\site-synthetic.mjs  makes a synthetic site from run 003 (labelled SYNTHETIC); test\site-browser.mjs checks it (25)
     test\compare-synthetic.mjs  renders a room as three SYNTHETIC runs (no fixtures needed); test\compare-browser.mjs
-                             checks compare playback on it: both sides play, follow, turn, switch dates, tablet / phone (22)
+                             checks compare playback on it: both sides play, follow, turn, switch dates, tablet / phone, unlinked sides turn alone (26)
     test\bim-run003.mjs      BIM import on a stand-in office model (9 checks); test\bim-browser.mjs aligns and checks it, with the ruler, phones and tablet (19)
   test\pano-standin.mjs      a STAND-IN 360 video rendered from the lidar, for cloud machines without the real video
   The public-dataset converter and its own checks: ..\..\tools\public-datasets\README.txt
