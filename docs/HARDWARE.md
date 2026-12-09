@@ -22,7 +22,7 @@ Vendor manuals (markdown and figures): [vendor/](vendor/README.md).
 - **Protocol** (development guide chapter 1, used by `robot360 check`): 16-byte header `eb 91 eb 90` + length (LE) +
   message ID, then JSON `{"PatrolDevice":{"Type","Command","Time","Items"}}`, over UDP `10.21.31.103:30000` or TCP
   `:30001`. **1007/2** pose in the map frame (`PosX/Y/Z`, `Roll/Pitch/Yaw`, `Location` 0 = OK, `Confidence`);
-  1007/1 navigation task state; 1003/1 go to point (motion: never without Hafiz's go-ahead); heartbeat 100/100.
+  1007/1 navigation task state (logged by the wizard during route runs, `robot\navstate.jsonl`, `lib/navlog.mjs`); 1003/1 go to point (motion: never without Hafiz's go-ahead); heartbeat 100/100.
 - **On-board path recording** (wizard Start/Stop all, `lib/bag.mjs` reads it): `ros2 bag record` on the NOS, run as
   root (as `user` the topics list but no data arrives), detached so a Wi-Fi drop can't stop it, into
   `~/robot360_bags/<session>`. Topics: `/LIO_ODOM`, `/ODOM`, `/fibo_fusion_pose_`, `/LOCATION_STATUS`,
