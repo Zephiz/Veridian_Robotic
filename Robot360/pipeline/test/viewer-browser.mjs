@@ -26,7 +26,12 @@ await page.goto(BASE); await page.evaluate(() => localStorage.clear()); await pa
 await page.waitForFunction(() => window.__viewer && window.__tools && window.__viewer.pv.readyState >= 2, null, { timeout: 30000 }); await page.waitForTimeout(800);
 const ev = (fn, arg) => page.evaluate(fn, arg);
 const seek = async t => { await ev(t => { window.__viewer.pv.pause(); window.__viewer.seekTime(t); }, t); await page.waitForFunction(() => !window.__viewer.pv.seeking); await page.waitForTimeout(300); };
-check('layout: icon rail, zoom strip, run pill', await page.locator('#lyRail .ly-btn').count() >= 9 && await page.locator('#lyStrip button').count() === 3 && /run 003/.test(await page.locator('#lyPill').textContent()) && !await page.locator('#hud').isVisible());
+// docs/design/UI_SYSTEM.md: rail (360 | Cloud, Follow, Ahead, Notes, Share, Display), Note / Measure / zoom bottom right,
+// full screen and help in the player, the run box under the Robot360 bar
+const lay0 = await page.evaluate(() => { const q = s => document.querySelector(s), r = s => q(s).getBoundingClientRect();
+  return { rail: document.querySelectorAll('#lyRail .ly-btn').length, strip: [...document.querySelectorAll('#lyStrip > button')].map(b => b.id), bar: !!q('#barTop #fsBtn') && !!q('#barTop #helpBtn') && !!q('#barTop #badge'),
+    under: r('#lyPill').top >= r('#r360nav').bottom - 1 && r('#lyRail').top >= r('#lyPill').bottom - 1 }; });
+check('layout: icon rail, tool strip, run box', lay0.rail >= 7 && lay0.strip.join() === 'lyNote,measureBtn,,' && lay0.bar && lay0.under && /run 003/.test(await page.locator('#lyPill').textContent()) && !await page.locator('#hud').isVisible(), JSON.stringify(lay0));
 check('viewer loads with the new buttons', await page.locator('#shareBtn').isVisible() && await page.locator('#dispBtn').isVisible() && await page.locator('#fsBtn').isVisible() && await page.locator('#mapRooms').isVisible());
 
 // ---- 2. floor plan: zoom, pan, enlarge, hover preview
@@ -206,7 +211,7 @@ const tp = await tab.newPage(); watch(tp);
 await tp.goto(BASE + '#view=40.00,90,-20,90,f');
 await tp.waitForFunction(() => window.__viewer && window.__viewer.pv.readyState >= 2 && Math.abs(window.__viewer.st.frame / window.__viewer.FPS - 40) < 0.1, null, { timeout: 30000 }); await tp.waitForTimeout(800);
 const lay = await tp.evaluate(() => ({ touch: document.body.classList.contains('touch'), tl: document.getElementById('timeline').clientWidth, btn: document.getElementById('play').offsetHeight, fs: !document.getElementById('fsBtn').classList.contains('hidden') }));
-check('tablet layout: big buttons, wide timeline', lay.touch && lay.tl > 700 && lay.btn >= 40, `timeline ${lay.tl} px, buttons ${lay.btn} px high`);
+check('tablet layout: big buttons, wide timeline', lay.touch && lay.tl > 600 && lay.btn >= 40, `timeline ${lay.tl} px, buttons ${lay.btn} px high`);
 await shot(tp, '09_tablet');
 const cdp = await tab.newCDPSession(tp), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
 const fov0 = await tp.evaluate(() => window.__viewer.st.fov);

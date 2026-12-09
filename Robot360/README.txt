@@ -108,13 +108,15 @@ GETTING AROUND (the same bar on every page)
       dragged. From the wizard: the chosen session's pages, in the same browser tab (the wizard starts the viewer or
       site viewer if needed). The point cloud is the 360 | Cloud switch inside the 360 view.
     - On a phone (and narrow windows) the places fold into one menu next to ‹ Back.
+  The 360 view and the point cloud have the same layout (docs/design/UI_SYSTEM.md): under the bar the run; the rail
+  on the left (360 | Cloud, the view buttons, Notes, Share, Display); bottom right Note, Measure (the ruler) and zoom;
+  along the bottom the player (play, time, picture quality, timeline, speed, sound, full screen, Help, hide).
   What's new: after Update & restart the wizard lists what changed since your last version; "What's new" at the top
   of the wizard shows the whole list (Robot360\WHATS_NEW.md).
 
 FEEDBACK (tell us what is wrong, what you wish for, or ask)
-  The Feedback button is small and out of the way: top left of the 360 viewer, after the bar and the run box (on a phone: the
-  last button of the rail, after Help); next to the site's name on the site page and the compare page; bottom left
-  in the wizard.
+  The Feedback button is the last item of the bar, top left, on every page (360 view, site page, compare, wizard);
+  on a phone it is the speech-bubble icon next to the page menu.
     - Press it: the screen stands still. Drag a box around what you mean (or press Whole screen).
     - To point at something, draw on the picture with the highlighter (red, yellow or blue; finger or mouse; Undo, Clear).
     - Pick Something is wrong / Idea / Question, write what you see and what you expected, add your name if you like.

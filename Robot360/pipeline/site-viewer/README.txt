@@ -27,7 +27,7 @@ What you get
                   has "Open 360" (the latest run that reached it, at the stop) and Compare.
   360 view        each run opens in the normal viewer (notes, measuring, point cloud) plus a run bar: one button
                   per run on this floor. Choosing one opens that run at the same spot, looking the same way in the
-                  building (PageUp / PageDown, or ‹ › on the run pill at the bottom left). "Inspection" (I): mark each open issue still there / gone / not
+                  building (PageUp / PageDown); the run bar sits under the Robot360 bar, beside the run box. "Inspection" (I): mark each open issue still there / gone / not
                   visible for THIS run, or close / reopen it. Your name is typed, never filled in.
   Compare         two runs side by side (stacked on an upright phone or tablet), or Reveal (one view, drag the white
                   bar to wipe between runs). Each side picks its own date and has its own timeline (the dots are the

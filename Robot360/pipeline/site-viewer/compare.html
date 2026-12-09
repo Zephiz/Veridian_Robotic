@@ -12,7 +12,6 @@
 <div class="cp-top">
   <span id="navSlot"></span>
   <span class="ttl" id="ttl"></span>
-  <span data-feedback-slot></span>
   <span class="cp-grp">
     <button id="prevStop" title="Previous stop ([)">‹</button>
     <select id="stopSel" title="Stop"></select>
@@ -362,7 +361,10 @@ function labels() {
     const showStill = p.stillRun === p.run && p.stillFrame === p.frame && !playing(p);
     const src = showStill ? p.src : p.vRun === p.run && p.video.videoWidth ? `video, ${p.video.videoWidth} px` : '';
     const far = view.where === 'route' ? (view.locked && i !== view.leader && p.away ? ` · ${p.away.toFixed(1)} m from ${panes[view.leader].key}'s place` : '') : p.d != null ? ` · ${(p.d * 100).toFixed(0)} cm from the ${spot ? 'spot' : 'stop'}` : '';
-    el.querySelector('.s').textContent = p.loading && view.where !== 'route' ? 'loading still…' : p.miss ? '' : src + far;
+    // the label says how far from the stop; where the picture comes from (still or video, its size) is its tooltip
+    const sEl = el.querySelector('.s'), sTxt = p.loading && view.where !== 'route' ? 'loading still…' : p.miss ? '' : far.replace(/^ · /, '');
+    if (sEl.textContent !== sTxt) sEl.textContent = sTxt;
+    sEl.title = src ? `Shown: ${src}` : ''; sEl.hidden = !sTxt;
     const pos = shownPos(p, r), lk = lookOf(i);
     el.querySelector('.open').href = `run/${r.id}/#at=${pos.map(v => v.toFixed(3)).join(',')},${lk.az.toFixed(1)},${lk.pitch.toFixed(1)},${lk.fov.toFixed(0)}`;
     const rr = view.mode === 'split' ? R[i] : { x: i ? cv.clientWidth / 2 : 0, y: 0, w: cv.clientWidth / 2, h: cv.clientHeight };

@@ -28,20 +28,23 @@ const fmtV = (a, b) => `${a.t.toFixed(2)} s ${a.az.toFixed(1)}° -> ${b.t.toFixe
 // the bar as shown: its places in order, which one is current, which are greyed, and whether Back is there
 const bar = page => page.evaluate(() => {
   const n = document.getElementById('r360nav'); if (!n) return null;
-  const folded = n.classList.contains('folded');   // folded (a phone; the 360 view always, feedback feb9): the places are in the menu
+  const folded = n.classList.contains('folded');   // folded (a phone): the places are in the menu
   const r = n.getBoundingClientRect(), items = folded ? [...n.querySelectorAll('#r360Drop .r360-i')] : [...n.querySelectorAll('.r360-places .r360-i')].filter(e => e.getClientRects().length);
   const b = document.getElementById('r360Back');
   return { x: r.left, y: r.top, w: r.width, h: r.height, folded: n.classList.contains('folded'), places: items.map(e => e.textContent), cur: (n.querySelector('.r360-i.cur') || {}).textContent,
-    off: items.filter(e => e.classList.contains('off')).map(e => e.textContent), back: !!(b && !b.hidden && b.getClientRects().length), backText: b ? b.textContent : '', vw: innerWidth };
+    off: items.filter(e => e.classList.contains('off')).map(e => e.textContent), back: !!(b && !b.hidden && b.getClientRects().length), backText: b ? `${b.textContent} ${b.title}` : '', vw: innerWidth };   // where Back returns is in its tooltip (UI_SYSTEM.md)
 });
 // a place of the bar; when the bar is folded into its menu, the menu is opened first
-const place = (page, key) => ({ async click() {
-  if (await page.evaluate(() => document.getElementById('r360nav').classList.contains('folded'))) {
-    if (!await page.locator('#r360Drop').isVisible()) await page.click('#r360Menu');
-    return page.locator(`#r360Drop [data-place="${key}"]`).click();
-  }
-  return page.locator(`#r360nav .r360-places [data-place="${key}"]`).click();
-} });
+const place = (page, key) => {
+  const go = how => async () => {
+    if (await page.evaluate(() => document.getElementById('r360nav').classList.contains('folded'))) {
+      if (!await page.locator('#r360Drop').isVisible()) await page.locator('#r360Menu')[how]();
+      return page.locator(`#r360Drop [data-place="${key}"]`)[how]();
+    }
+    return page.locator(`#r360nav .r360-places [data-place="${key}"]`)[how]();
+  };
+  return { click: go('click'), tap: go('tap') };
+};
 const ORDER = ['Wizard', 'Site', '360', 'Compare', 'Report'];
 const inOrder = p => { const want = ORDER.filter(k => p.places.includes(k)); return JSON.stringify(p.places) === JSON.stringify(want) && p.places.length >= 4; };
 

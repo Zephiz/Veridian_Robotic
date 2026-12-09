@@ -26,7 +26,8 @@ body.phone #mapHint, body.phone.touch #mapIn, body.phone.touch #mapOut { display
 body.phone #mapPanel:not(:has(#mapBig.on)) #mapRooms { display: none; }
 body.phone .mapBtns button { height: 28px; min-width: 30px; }
 /* zoom buttons: a pinch does it; the measure button stays */
-body.phone.touch #lyStrip > button:not(#measureBtn) { display: none; }
+body.phone.touch #lyStrip > button:not(#measureBtn):not(#lyNote), body.phone.touch #lyStrip > .ly-ssep { display: none; }
+body.phone #lyStrip .ly-lab { display: none; }
 body.ly.phone .ly-strip { right: calc(6px + var(--safeR)); bottom: var(--barH, 60px); }
 body.phone #badge { top: auto; bottom: calc(var(--barH, 60px) + 2px); font-size: 11px; padding: 2px 8px; }
 body.ly.phone .ly-pill { max-width: min(520px, 70vw); }
