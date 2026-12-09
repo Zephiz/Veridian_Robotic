@@ -574,6 +574,44 @@ const actions = {
     return { ok: !!png, png };
   },
 
+  // Fix a run's site / floor / route after capture (Hafiz 9 Dec): session.json is rewritten (the old values kept in its
+  // "siteHistory"), the run's own issues follow it to the new floor, and the site(s) are rebuilt; no Process needed.
+  // Not for mapping runs (their map is filed under the floor in the map library) or a run whose issues would have to move
+  // to another site's list.
+  async editSession({ session, site, floor, route }) {
+    const dir = sessionDir(session), f = join(dir, 'session.json'), meta = readJson(f);
+    if (!meta) throw new Error(`No session.json in ${session}.`);
+    const NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/, to = { site: String(site || '').trim(), floor: String(floor || '').trim(), route: String(route || '').trim() };
+    for (const [k, v] of Object.entries(to)) if (!NAME.test(v)) throw new Error(`The ${k} must be 1-40 letters, digits, spaces, dots, dashes or underscores.`);
+    const from = { site: meta.site || '', floor: meta.floor || '', route: meta.route || '' };
+    if (from.site === to.site && from.floor === to.floor && from.route === to.route) return { ok: true, out: 'Nothing changed.' };
+    if (/-mapping$/.test(from.route) || /-mapping$/.test(to.route)) throw new Error('This is a mapping run: its map is kept in the map library under its floor, so its site and floor are not changed here.');
+    if (proc.proc && proc.session === session) throw new Error('This session is being processed: change it once that has finished.');
+    const { buildSite, writeReports, loadIssues, writeJsonAtomic } = await import('../lib/site.mjs');
+    const out = [];
+    // the run's own issues: those it raised that no other run has looked at follow it; others stay where they are
+    if (from.site) {
+      const sdir = join(SITES, from.site), doc = loadIssues(sdir), mine = doc.items.filter(it => it.firstRun === session);
+      if (mine.length && from.site !== to.site) throw new Error(`${mine.length} issue(s) of site ${from.site} were raised in this run, so it can't move to another site here. Change the floor or route only.`);
+      if (mine.length && from.floor !== to.floor) {
+        let moved = 0, kept = 0;
+        for (const it of mine.filter(it => it.floor === from.floor)) if ((it.observations || []).every(o => o.run === session) && !(it.closed && it.closed.run !== session)) { it.floor = to.floor; moved++; } else kept++;
+        if (moved) writeJsonAtomic(join(sdir, 'issues.json'), doc, { backup: true });
+        out.push(`${moved} issue(s) raised in this run moved to ${to.floor}${kept ? `; ${kept} stay on ${from.floor}, because other runs there have marked them` : ''}.`);
+      }
+    }
+    writeJsonAtomic(f, { ...meta, ...to, siteHistory: [...(meta.siteHistory || []), { at: new Date().toISOString(), from, to }] });
+    out.unshift(`Saved: ${[to.site, to.floor, to.route].join(' / ')} (was ${[from.site, from.floor, from.route].filter(Boolean).join(' / ') || 'not set'}).`);
+    for (const id of [...new Set([from.site, to.site].filter(Boolean))]) {
+      try {
+        const S = buildSite(id, { sessionsDir: SESSIONS, sitesDir: SITES, log: () => { } }); writeReports(join(SITES, id), S, loadIssues(join(SITES, id)));
+        const R = S.runs.find(r => r.id === session), sk = S.skipped.find(r => r.id === session);
+        out.push(`Site ${id} rebuilt: ${S.runs.length} run(s)${id === to.site ? (R ? `, this run is on ${(S.floors.find(F => F.id === R.floor) || {}).name || R.floor}` : sk ? `, this run is left out: ${sk.reason}` : ', this run is not in it') : ''}.`);
+      } catch (e) { out.push(`Site ${id} not rebuilt: ${e.message} (robot360 site build ${id})`); }
+    }
+    return { ok: true, out: out.join('\n') };
+  },
+
   async newSession({ name, site, floor, route }) {
     if (DATA_SOURCE === 'none' || DATA_SOURCE === 'choose') throw new Error('Set the data folder first (step 1): sessions must go into Google Drive.');
     if (!name || !name.trim()) throw new Error('Type a short name for the run.');
