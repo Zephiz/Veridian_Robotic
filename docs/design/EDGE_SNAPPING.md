@@ -105,7 +105,9 @@ line the 360 video up with the map.
   At 8 m, 0.56 deg is about 8 cm sideways and 0.17 deg about 2 cm. The correction found on this stretch was -0.61 deg
   median on top of the heading check (+1.75 deg in all from the 7 Dec track). The heading check alone overshoots by
   about 0.6-1 deg here (it matches rendered depth edges, which include clutter); the edge step brings it back.
-  Not yet seen on a whole real run in the cloud (the cloud copy of run 003 has real video only for 25-45 s).
+  Latest run (`2026-12-09_office_l3_route`, new mast, whole run, the reference since run 003 is the old mast): held-out
+  heading error 1.29 deg median as processed -> 0.58 deg after the edge alignment (215 of 216 frames matched; -0.49 deg
+  median correction, up to -5.2 deg at 22.5 s). This run had 4.5 deg rms gyro drift, so some stretches stay noisier.
 
 ## Files
 

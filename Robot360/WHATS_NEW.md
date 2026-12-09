@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 9 Dec 2026
+- Steady view (on by default, Display menu): the 360 view turns smoothly with the robot instead of shaking with every step. Measuring is not affected.
 - Feedback bar is now icons (Snip, Add +, Whole screen, Note, Close, Sent earlier). With + you keep snips from several pages (wizard, site, 360, compare) and send them in one note.
 - Sent earlier: edit an item you sent (note and pictures) or delete it.
 - 360 view: the page bar is one "360 ▾" menu next to Back, so it covers less of the picture.

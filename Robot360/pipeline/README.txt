@@ -56,6 +56,9 @@ Run from the Robot360 folder:  node pipeline\process-session.mjs [session] [--re
 (--redo cloud also rewrites the LAS export)
 
 Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fixtures\run003
+  Run 003 was recorded on the OLD mast (changed for a stiffer one before 9 Dec) and stitched in Studio, whose picture
+  turns with the robot; the SDK stitch holds it still. Use the fixtures to test that code works, not to judge shake,
+  stabilization or alignment numbers: for those use a run from 9 Dec on (2026-12-09_office_l3_route).
   npm test   (quick: npm run test:quick)   test\smoke-run003.mjs (the processing steps against the reference outputs)
                                            and test\poselog-run003.mjs (pose-log path, stand-in log)
   npm test also runs test\smoke-route2.mjs   (a route run: on-board .db3 path, robot-clock cameras, gyro lag;
@@ -119,6 +122,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              the scale fit, the printed tape sheet and report, CSV, tablet (27)
                              test\edges-browser.mjs checks Snap to edges on it: the toggle button (on by default, turns
                              off and stays off), the room's corners found, five edge-to-edge sizes within 2 cm (9)
+    test\steady-browser.mjs  Steady view (Display menu) on the run 003 test viewer: on by default, steadier following
+                             the robot, switching keeps the view, plan directions exact, Locked holds in a turn, remembered (7)
     test\site-synthetic.mjs  makes a synthetic site from run 003 (labelled SYNTHETIC); test\site-browser.mjs checks it (25)
     test\compare-synthetic.mjs  renders a room as three SYNTHETIC runs (no fixtures needed); test\compare-browser.mjs
                              checks compare playback on it: both sides play, follow, turn, switch dates, tablet / phone, unlinked sides turn alone (26)
