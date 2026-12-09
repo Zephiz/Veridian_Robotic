@@ -487,7 +487,7 @@ function body(s) {
     case 'process': {
       const Pr = ST.processing, mine = Pr && Pr.session === S.session && !Pr.only, run = Pr && Pr.running;
       const chk = checksState(), gate = !run && chk.pass;
-      return `<div id="sessList"></div>
+      return `<div id="sessList"></div>${editSiteHtml(run)}
           <details class="how" ${S.howOpen ? 'open' : ''} ontoggle="S.howOpen = this.open; save()"><summary class="note">How it works</summary><div class="note">${HOW_PROCESS}</div></details>
           ${S.session ? `<div class="label">Checks</div>${checksHtml(chk)}` : ''}
           <div class="row"><button class="b primary" onclick="doProcess(this,false)" ${gate ? '' : 'disabled'} title="${gate ? '' : run ? 'Processing is running' : 'Waits for the checks to pass'}">Process</button>
@@ -503,6 +503,30 @@ function body(s) {
   }
   return '';
 }
+// Process step: fix the picked run's site / floor / route after capture (Hafiz 9 Dec). Saves session.json and rebuilds
+// the site, no Process needed. Mapping runs can't be changed here (their map is filed under the floor).
+function editSiteHtml(running) {
+  const x = (ST.sessions || []).find(v => v.name === S.session); if (!x) return '';
+  const all = ST.sessions || [], uniq = a => [...new Set(a.filter(Boolean))], cur = [x.site, x.floor, x.route].filter(Boolean).join(' / ') || 'not set';
+  if (/-mapping$/.test(x.route || '')) return `<div class="note" style="margin:6px 0">Site, floor and route: <b>${esc(cur)}</b> (a mapping run: its map is kept under this floor)</div>`;
+  const dl = (id, a) => `<datalist id="${id}">${a.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
+  return `<details class="how" id="editSite" ${S.editSiteOpen ? 'open' : ''} ontoggle="S.editSiteOpen = this.open; save()"><summary class="note">Site, floor and route: <b>${esc(cur)}</b> · change</summary>
+    <div class="note">Picked the wrong floor or route at the start? Correct it here: the session and its site are updated, no need to process again. Issues raised in this run move with it.</div>
+    <div class="grid2"><span>Site</span><input type="text" id="esSite" list="esdSite" value="${esc(x.site || '')}">
+      <span>Floor</span><input type="text" id="esFloor" list="esdFloor" value="${esc(x.floor || '')}" placeholder="e.g. L3">
+      <span>Route</span><input type="text" id="esRoute" list="esdRoute" value="${esc(x.route || '')}"></div>
+    ${dl('esdSite', uniq([...(ST.sites || []), ...all.map(v => v.site)]))}${dl('esdFloor', uniq(all.map(v => v.floor)))}${dl('esdRoute', uniq(all.filter(v => !/-mapping$/.test(v.route || '')).map(v => v.route)))}
+    <div class="row"><button class="b" onclick="saveSite(this)" ${running ? 'disabled title="Not while processing"' : ''}>Save</button></div>${outBox('editSite')}</details>`;
+}
+async function saveSite(btn) {
+  const v = id => document.getElementById(id).value.trim(), to = { site: v('esSite'), floor: v('esFloor'), route: v('esRoute') };
+  if (!confirm(`Change ${S.session} to ${to.site} / ${to.floor} / ${to.route}?`)) return;
+  await busy(btn, 'Saving…', async () => {
+    const r = await api('editSession', { session: S.session, ...to });
+    await refresh(); setOut('editSite', r.ok ? (r.out.split('\n')[0]) : 'Not changed', r.ok ? 'ok' : 'bad', r.ok ? r.out.split('\n').slice(1).join('\n') : r.error);
+    if (r.ok) { FILES = PRE = null; runChecks(true); }
+  });
+}
 function renderSessions() {
   const el = document.getElementById('sessList'); if (!el) return;
   // step 1 lists only today's sessions (laptop date); the processing steps list them all
@@ -515,6 +539,7 @@ function renderSessions() {
     : `<div class="note">${today ? 'No session made today yet.' : 'No sessions yet.'}</div>`;
 }
 function pickSession(n) {
+  delete S.outputs.editSite;
   const x = (ST.sessions || []).find(v => v.name === n);
   if (x && x.site) S.run = { ...(S.run || {}), site: x.site, floor: x.floor || '', ...(isMap() || /-mapping$/.test(x.route || '') ? {} : { route: x.route || '' }) };
   S.session = n; save(); render();
