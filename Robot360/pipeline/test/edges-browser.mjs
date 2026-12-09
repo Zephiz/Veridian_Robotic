@@ -1,10 +1,10 @@
-// Browser check of the edge-snapping PROTOTYPE (viewer-template/edges.js, only with ?edges=1) on the SYNTHETIC ruler room,
+// Browser check of Snap to edges (viewer-template/edges.js, a toggle in the measuring bar, on by default) on the SYNTHETIC ruler room,
 // where every size is known (Playwright + Chromium).
 //   node test/measure-synthetic.mjs <scratch>                       (makes the room: 12 x 6 x 2.6 m, pillar, crate)
 //   node viewer-template/serve.mjs --session <scratch>              (in another window)
 //   node test/edges-browser.mjs [http://127.0.0.1:8360/] [--shots <folder>] [--n 12]
-// Replaces data/measurements.json: scratch sessions only. Checks: without ?edges=1 nothing changes (no button, no
-// snapping); the room's corners are found within 1 cm; five edge-to-edge sizes, each measured N times with the clicks
+// Replaces data/measurements.json: scratch sessions only. Checks: the toggle is there and on by default, and turned off
+// it gives plain clicks; the room's corners are found within 1 cm (worked out in the browser: this room has no edges.json); five edge-to-edge sizes, each measured N times with the clicks
 // off by a hand's wobble (gaussian, 5 px), come out within 2 cm of the truth with Snap to edges (and how plain clicks do).
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
@@ -29,20 +29,24 @@ const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console
 const ready = async () => { await p.waitForFunction(() => window.__viewer && __viewer.pv.readyState >= 2 && window.__measure && __measure.storage !== 'loading', null, { timeout: 30000 }); await p.evaluate(() => __notes.cloudReady); await p.waitForTimeout(400); };
 await p.goto(BASE); await ready();
 if (!/SYNTHETIC ruler room/.test(await p.evaluate(() => __viewer.T.title || ''))) { console.log('STOP this is not the synthetic ruler room: run test/measure-synthetic.mjs and serve it'); await b.close(); process.exit(2); }
-// ---- 1. off by default
-await p.evaluate(() => { try { localStorage.removeItem('robot360.edges'); } catch { } });
+// ---- 1. the toggle: there, on by default, off = plain clicks
+await p.evaluate(() => { try { localStorage.removeItem('robot360.measure.opts'); } catch { } });
 await p.reload(); await ready(); await p.keyboard.press('d'); await p.waitForTimeout(200);
-check('without ?edges=1: no Snap to edges button, edges.js idle', await p.evaluate(() => !document.getElementById('msEdges') && window.__edges && !__edges.on));
+const tg = await p.evaluate(() => { const b = document.getElementById('msEdges'); return { there: !!b && b.offsetParent !== null, on: !!b && b.classList.contains('on'), text: b ? b.textContent : '' }; });
+check('Snap to edges: a toggle in the measuring bar, on by default', tg.there && tg.on, tg.text);
+await p.click('#msEdges'); await p.waitForTimeout(150);
+check('one click turns it off (saved)', await p.evaluate(() => !document.getElementById('msEdges').classList.contains('on') && JSON.parse(localStorage.getItem('robot360.measure.opts')).edges === false));
+await p.click('#msEdges'); await p.keyboard.press('Escape');
 // ---- 2. the room's structure
-await p.goto(BASE + '?edges=1'); await ready();
-const st = await p.evaluate(() => { const S = __edges.structure; return { ms: S.ms, corners: S.lines.filter(l => l.kind === 'corner').map(l => l.a.slice(0, 2)) }; });
+await p.evaluate(() => __edges.load());
+const st = await p.evaluate(() => { const S = __edges.structure; return { from: __edges.from, ms: S.ms, corners: S.lines.filter(l => l.kind === 'corner').map(l => l.a.slice(0, 2)) }; });
 const want = [[0, 0], [12, 0], [0, 6], [12, 6], [5.7, 3.7], [6.3, 3.7], [5.7, 4.3], [6.3, 4.3], [2, 4.4], [3.2, 4.4], [2, 5.2], [3.2, 5.2]];
 const found = want.filter(w => st.corners.some(c => Math.hypot(c[0] - w[0], c[1] - w[1]) <= 0.01));
-check('corners found within 1 cm (room, pillar, crate)', found.length >= 11, `${found.length} of ${want.length}, ${st.corners.length} corners in all, ${st.ms} ms`);
+check('corners found within 1 cm (room, pillar, crate)', found.length >= 11, `${found.length} of ${want.length}, ${st.corners.length} corners in all, ${st.ms} ms (${st.from})`);
 // ---- 3. accuracy, plain clicks vs Snap to edges
 const results = {};
 for (const edges of [false, true]) {
-  await p.goto(BASE + '?edges=1'); await ready();
+  await p.goto(BASE); await ready();
   await p.evaluate(() => fetch('api/measurements', { method: 'PUT', body: JSON.stringify({ version: 1, items: [] }) }));
   await p.evaluate(e => localStorage.setItem('robot360.measure.opts', JSON.stringify({ lock: 'free', snap: false, edges: e })), edges);
   await p.reload(); await ready();

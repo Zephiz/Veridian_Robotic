@@ -72,7 +72,8 @@ check('Level: crate front 0.90 m, both ends at the first end\'s height', m && ne
 // ---- 3. Vertical: floor to ceiling beside the route (truth 2.60 m)
 await p.click('#msLock button[data-lock="vertical"]');
 const F60 = await frameAt(6.0), F80 = await frameAt(8.0);
-await look(F80, [8, 5.8, 1.3]); await clickW([8, 5.8, 0.0]); await clickW([8, 5.8, 2.6]);
+// 1.2 m out from the north wall: 20 cm out, the floor click is within Snap to edges' reach of the wall's foot (9 Dec)
+await look(F80, [8, 4.8, 1.3]); await clickW([8, 4.8, 0.0]); await clickW([8, 4.8, 2.6]);
 m = await last();
 check('Vertical: floor to ceiling = 2.60 m, the ends straight above each other', m && near(len(m), 2.6, 0.06) && m.a[0] === m.b[0] && m.a[1] === m.b[1], m ? `${f3(len(m))} m (truth 2.600), x/y ${m.a[0]},${m.a[1]} = ${m.b[0]},${m.b[1]}` : 'none');
 await shot('02_360_vertical_height');

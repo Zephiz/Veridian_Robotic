@@ -112,6 +112,14 @@ row warns but doesn't stop Process.
     The search starts from the last good fit (`camera_mount.json`), so a moved mast is found by the next run; check
     "Camera height" in the QA report. The viewer's Display menu can still set the height by hand per run
     (`viewer\data\camera.json`); the site viewer uses it too.
+    Then the heading is lined up with the map twice, both measured on this run's own frames, never a fixed number:
+    the heading check (every 0.5 s, lidar depth edges at 1024 px, +-8 deg; "Heading matches the map") and, once the
+    edges for Snap to edges are found (`viewer\data\edges.json`), the edge alignment (`lib/edgealign.mjs`, 9 Dec):
+    corners, door frames and wall-floor / ceiling lines drawn into every 15th frame at 2048 px and slid sideways
+    +-4 deg to where the picture shows them; clear matches are blended over +-2 s and added to the heading. The log
+    and the QA check "Picture lined up with the building edges" give the correction found for the run;
+    `qa\edge_align_before.jpg` / `_after.jpg` show it on one frame. On run 003 (real video 25-45 s) the heading
+    error left on frames the fit never saw went from 0.56 deg median after the heading check to 0.17 deg.
 11. **Writing the viewer and the QA report.** `viewer\` from `pipeline\viewer-template\`, `qa\report.html` with a
     verdict (ok / warn / fail). If session.json names a site, the site is rebuilt. Notes in `viewer\data` are kept.
 
