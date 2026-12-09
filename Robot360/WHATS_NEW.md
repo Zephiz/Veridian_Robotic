@@ -8,6 +8,8 @@ lines after Update & restart, and all of them under "What's new" at the top.
 - One bar on every page, top left: ‹ Back · Wizard · Site · 360 · Compare · Report. Back returns to where you were, at the same moment and looking the same way. On a phone the places fold into one menu.
 - The wizard shows what's new after Update & restart, and the whole list under "What's new" at the top.
 - Share menu in the 360 viewer: a picked option shows on its own (‹ All share options goes back), so QR codes no longer stack up; "Share outside this network" is its own entry.
+- Tape check (Measurements): type the tape length of each measurement to see how far off the viewer is, with a scale and camera-height fit.
+- Feedback Sent earlier: click a picture to see it large, open an item to read it in full.
 - Route runs start just before the robot sets off and end just after it stops.
 - Process reads the robot path on the laptop's Node version too; a stopped stage says why.
 - The wizard can log the robot's navigation state during a run (read-only).
