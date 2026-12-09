@@ -50,8 +50,12 @@ function placeMenu(menu) {
   const rail = menu.closest('.ly-rail'); if (!rail) return;
   rail.classList.toggle('menu-open', menus.some(m => rail.contains(m.menu) && !m.menu.classList.contains('hidden')));
   if (menu.classList.contains('hidden') || document.body.classList.contains('phone')) return;
-  menu.style.marginTop = '0px';
-  const r = menu.getBoundingClientRect(), over = r.bottom - (innerHeight - 8);
+  // beside its button, level with it; moved up so it never covers the player bar (UI_SYSTEM.md rule 2: the Display menu
+  // ran over the time on a 700 px high laptop), and scrolling inside when it is taller than the room above the bar
+  menu.style.marginTop = '0px'; menu.style.maxHeight = '';
+  const bar = document.getElementById('bar'), floor = (bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : innerHeight) - 8;
+  menu.style.maxHeight = Math.max(160, floor - 8) + 'px';
+  const r = menu.getBoundingClientRect(), over = r.bottom - floor;
   if (over > 0) menu.style.marginTop = `${-Math.min(over, r.top - 8)}px`;
 }
 const menus = [];

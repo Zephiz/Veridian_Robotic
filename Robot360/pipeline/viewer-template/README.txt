@@ -46,10 +46,12 @@ data\ and media\ are written for that run).
                  serve.mjs finds the floor's model in Robot360_Data\sites\<site>\bim\<floor> from session.json.
                  Phone portrait: photo on top, model below. The ruler (D) and the design Measure are never on together.
   index.html     plan zoom (wheel, pinch, ＋ −), pan (drag), ⤢ enlarge; tablets: one finger turns, two fingers zoom.
-  layout.js/css  screen layout: icon rail on the left (follow/ahead/cloud, note, notes list, share, display,
-                 full screen, help), mini plan top-right, run pill top-left beside the Robot360 bar (date, time into the run; ‹ › step
-                 to the previous/next run on this floor in the site viewer), zoom and measure strip on the right,
-                 one slim timeline bar (play, time, timeline, speed, mute, ▾). ▾ or Tab hides everything but the
+  layout.js/css  screen layout (docs/design/UI_SYSTEM.md): the Robot360 bar top left, the run box under it (in the
+                 site viewer beside the run bar), the icon rail under those (360 | Cloud, follow/ahead or the cloud's
+                 View / Show, notes list, share, display), mini plan top-right, Note / Measure / zoom bottom right
+                 (the ruler in the same place in 360 and Cloud), one slim player bar (play, time, quality, timeline,
+                 speed, mute, full screen, help, ▾); bars that come and go at the top (measuring, a note being drawn,
+                 BIM) sit in the free space beside the top-left rows. ▾ or Tab hides everything but the
                  timeline; the bar fades while playing. The info panel is off by default (the Display menu turns it on).
   mobile.js/css  phones (shorter side under 520 px): upright, the icon rail is a row along the bottom with the play
                  bar above it and the run box top left; on its side, a slim rail on the left. Pinch zooms (the
@@ -58,10 +60,10 @@ data\ and media\ are written for that run).
                  Point cloud on touch: pinch zooms, two fingers move. Desktop and tablet layouts are unchanged.
   nav.js/css     the Robot360 bar, the same on every page (also the site viewer's pages and the wizard): ‹ Back · Wizard ·
                  Site · 360 · Compare · Report top left; Back returns to the page you came from at the same moment and
-                 direction (?back=&bk=&bl=, kept per browser tab); Wizard only on this PC; folded into one menu on
-                 phones (in the rail) and narrow windows. In a run's own viewer the site's places go through serve.mjs
+                 direction (?back=&bk=&bl=, kept per browser tab); Wizard only on this PC; Feedback is its last
+                 item; folded into one menu on phones (in the rail) and narrow windows. In a run's own viewer the site's places go through serve.mjs
                  /site (?go=compare|report). Check: test\nav-browser.mjs.
-  feedback.js/css  the Feedback button (small, top left after the bar and the run box; phone: last in the rail; also on the site viewer's pages and in the wizard): the
+  feedback.js/css  the Feedback button (the last item of the Robot360 bar on every page; phone: an icon beside the page menu): the
                  screen is drawn into a picture at once (WebGL views redrawn in the same frame), the person drags a
                  box, can highlight on it (see-through pen: red, yellow or blue; Undo, Clear), picks problem / idea / question, writes a note (name optional, typed), and it goes to
                  /api/feedback with the run, moment, mode, view, a #view= link back and the device. Saved by

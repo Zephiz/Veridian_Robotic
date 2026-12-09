@@ -7,6 +7,7 @@
 //  - Wizard only on this PC (127.0.0.1 / localhost): phones, tablets and outside links never see it. Greyed when the
 //    capture wizard is not running (it listens on 127.0.0.1:8377 and opens as localhost:8377).
 //  - narrow screens (phones): ‹ Back stays, the places fold into one "Pages" menu at the same spot
+//  - Feedback (feedback.js) is the bar's last item, after a divider, on every page (docs/design/UI_SYSTEM.md)
 // Used by the 360 viewer (layout.js), the site viewer's site page, compare page, run reports and run bar
 // (site-viewer/), and the capture wizard. Each page says what its places open:
 //   const nav = R360Nav.mount(hostElement, { page: 'site' | '360' | 'compare' | 'report' | 'wizard', theme: 'dark' | 'light',
@@ -56,7 +57,10 @@ function mount(host, cfg) {
   const menuBtn = mk('button', 'r360-menu'); menuBtn.type = 'button'; menuBtn.id = 'r360Menu';
   const drop = mk('div', 'r360-drop'); drop.hidden = true; drop.id = 'r360Drop';
   const wrapMenu = mk('span', 'r360-menuwrap'); wrapMenu.append(menuBtn, drop);
-  nav.append(back, places, wrapMenu);
+  // Feedback is part of the bar (docs/design/UI_SYSTEM.md, Hafiz 9 Dec: in the same place on every page): feedback.js
+  // replaces this slot with its button; on a page without feedback.js (the run report) the empty slot is not shown
+  const fbSlot = mk('span', 'r360-fbslot'); fbSlot.setAttribute('data-feedback-slot', '');
+  nav.append(back, places, wrapMenu, fbSlot);
   if (cfg.prepend) host.prepend(nav); else host.append(nav);
 
   const here = () => { try { return cfg.here ? cfg.here() : location.href; } catch { return location.href; } };
@@ -99,8 +103,7 @@ function mount(host, cfg) {
     back.hidden = !came;
     if (came) {
       back.href = came.url; back.replaceChildren(mk('span', 'r360-arrow', '‹'), mk('span', 'r360-bt', 'Back'));
-      const sub = [came.bk && ({ '360': '360', site: 'site', compare: 'compare', report: 'report', wizard: 'wizard' })[came.bk], came.bl].filter(Boolean).join(' · ');
-      if (sub) back.append(mk('span', 'r360-sub', sub));
+      // the page and moment it returns to are in the tooltip only (UI_SYSTEM.md: say a thing once, short labels)
       back.title = `Back to the ${NAME[came.bk] || 'page you came from'}${came.bl ? ' (' + came.bl + ')' : ''}, where you were`;
     }
     const showWizard = cfg.page === 'wizard' || LOCAL(location.hostname);

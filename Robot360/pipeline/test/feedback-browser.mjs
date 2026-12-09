@@ -73,9 +73,10 @@ try {
   const corner = await page.evaluate(() => { const b = document.getElementById('fbBtn'), r = b.getBoundingClientRect(), rail = document.getElementById('lyRail').getBoundingClientRect();
     return { x: r.left, y: r.top, w: r.width, h: r.height, apart: r.left > rail.right || r.bottom < rail.top, inBar: document.getElementById('bar').contains(b) }; });
   const back = await page.evaluate(() => { const a = document.getElementById('r360nav'), f = document.getElementById('fbBtn'); if (!a) return null; const r = a.getBoundingClientRect(), q = f.getBoundingClientRect();
-    return { first: r.right <= q.left && r.top < q.bottom && r.bottom > q.top, text: [...a.querySelectorAll('.r360-places .r360-i')].map(e => e.textContent).join(' · ') }; });
-  if (back) check('the Robot360 bar top left, before Feedback', back.first && /Site · 360 · Compare · Report/.test(back.text), back.text);
-  check('Feedback button: small, top left (after the Robot360 bar and the run box), apart', corner.x < 900 && corner.y < 40 && corner.h <= 30 && corner.apart && !corner.inBar, `${Math.round(corner.w)} x ${Math.round(corner.h)} at ${Math.round(corner.x)},${Math.round(corner.y)}`);
+    return { last: a.contains(f) && a.lastElementChild === f && r.top < 20, text: [...a.querySelectorAll('.r360-places .r360-i')].map(e => e.textContent).join(' · ') }; });
+  // docs/design/UI_SYSTEM.md: Feedback is the last item of the Robot360 bar, top left, on every page
+  if (back) check('the Robot360 bar top left, Feedback its last item', back.last && /Site · 360 · Compare · Report/.test(back.text), back.text);
+  check('Feedback button: small, top left (in the Robot360 bar), apart from the rail', corner.x < 900 && corner.y < 40 && corner.h <= 30 && corner.apart && !corner.inBar, `${Math.round(corner.w)} x ${Math.round(corner.h)} at ${Math.round(corner.x)},${Math.round(corner.y)}`);
   const real = await page.screenshot({ path: join(SHOTS, '1_viewer_button.png') });
   await page.click('#fbBtn');
   await page.waitForSelector('.fb-choose .fb-shot');
@@ -177,10 +178,10 @@ try {
   // ---------------- phone portrait: touch, sheet from the bottom ----------------
   const ph = await open(BASE, { width: 390, height: 844 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
   const btnBox = await ph.page.evaluate(() => { const b = document.getElementById('fbBtn'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = b.getBoundingClientRect();
-    return { x: r.x, y: r.y, w: r.width, inRail: document.getElementById('lyRail').contains(b), last: b === document.getElementById('lyRail').lastElementChild.lastElementChild, vis: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 }; });
+    return { x: r.x, y: r.y, w: r.width, inRail: document.getElementById('lyRail').contains(b), last: document.getElementById('lyRail').firstElementChild.contains(b), vis: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 }; });
   const phSite = await ph.page.evaluate(() => { const a = document.getElementById('r360nav'); return a ? { rail: document.getElementById('lyRail').firstElementChild.contains(a), folded: a.classList.contains('folded') } : null; });
   if (phSite) check('phone: the Robot360 bar is the rail\'s first group, folded', phSite.rail && phSite.folded);
-  check('phone: button last in the rail', btnBox.vis && btnBox.inRail && btnBox.last, `at ${Math.round(btnBox.x)},${Math.round(btnBox.y)} after scrolling the rail`);
+  check('phone: button in the rail, with the folded Robot360 bar', btnBox.vis && btnBox.inRail && btnBox.last, `at ${Math.round(btnBox.x)},${Math.round(btnBox.y)} after scrolling the rail`);
   await ph.page.screenshot({ path: join(SHOTS, '7_phone_button.png') });
   await ph.page.tap('#fbBtn'); await ph.page.waitForSelector('.fb-choose .fb-shot');
   await ph.page.screenshot({ path: join(SHOTS, '8_phone_choose.png') });
@@ -233,8 +234,8 @@ try {
   const WIZ = opt('--wizard');
   if (WIZ) {
     const wz = await open(WIZ, { width: 1280, height: 860 }, {}, () => !!document.getElementById('fbBtn'));
-    const wb = await wz.page.evaluate(() => { const b = document.getElementById('fbBtn'), r = b.getBoundingClientRect(); return { x: r.left, b: innerHeight - r.bottom, h: r.height, inHeader: document.querySelector('header').contains(b) }; });
-    check('wizard: small button bottom left', wb.x < 20 && wb.b < 20 && wb.h <= 30 && !wb.inHeader, `${Math.round(wb.x)} px from the left, ${Math.round(wb.b)} px from the bottom`);
+    const wb = await wz.page.evaluate(() => { const b = document.getElementById('fbBtn'), r = b.getBoundingClientRect(); return { x: r.left, y: r.top, h: r.height, inBar: !!document.getElementById('r360nav') && document.getElementById('r360nav').contains(b) }; });
+    check('wizard: button in the Robot360 bar, top left, as on every page', wb.inBar && wb.x < 640 && wb.y < 40 && wb.h <= 30, `${Math.round(wb.x)},${Math.round(wb.y)}`);
     await wz.page.click('#fbBtn'); await wz.page.waitForSelector('.fb-choose .fb-shot');
     const bw = await busy(wz.page, '.fb-shot', [0, 0, 1, 0.3]);
     await drag(wz.page, 10, 10, 1270, 500); await wz.page.waitForSelector('.fb-card');

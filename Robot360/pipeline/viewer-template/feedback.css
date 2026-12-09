@@ -100,13 +100,10 @@ body.touch .fb-ov .fb-b.fb-small { height: 32px; }
   border: 1px solid rgba(255,255,255,.12); background: rgba(16,18,24,.55); color: #cfd4dc; font: 12px "Segoe UI", system-ui, sans-serif; opacity: .7; cursor: pointer; }
 .fb-quiet:hover, .fb-quiet:focus-visible { opacity: 1; background: rgba(16,18,24,.85); }
 .fb-quiet svg, .fb-quiet-inline svg { width: 15px; height: 15px; }
-.fb-quiet.fb-tl { left: calc(var(--railW, 64px) + 14px + env(safe-area-inset-left, 0px)); top: calc(10px + env(safe-area-inset-top, 0px)); }   /* beside the rail, which reaches the top on a tablet */
 body.touch button.fb-quiet { height: 32px; border-radius: 16px; }   /* finger-sized on touch screens, still small */
 .fb-quiet.fb-bl { left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 .fb-quiet.fb-light { background: rgba(255,255,255,.85); border-color: #d5dae0; color: #5b6470; }
 .fb-quiet.fb-light:hover { background: #fff; color: #222; }
-body.ui-folded .fb-quiet.fb-tl { display: none; }
-.ly-topl .fb-quiet.fb-tl { position: static; }   /* in layout.js's top-left row */   /* Tab / ▾ hides the controls: this too */
 button.fb-quiet-inline.fb-btn-slot { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; font-size: 12px; background: transparent; border-color: transparent; opacity: .75; }
 button.fb-quiet-inline.fb-btn-slot:hover { opacity: 1; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.12); }
 @media (max-width: 520px) {
