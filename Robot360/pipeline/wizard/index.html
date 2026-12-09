@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Robot360 capture wizard</title>
+<link rel="stylesheet" href="feedback.css">
 <style>
   :root { --bg:#f5f6f4; --card:#fff; --ink:#1d2320; --muted:#5d6762; --line:#dde2de; --accent:#1f7a52; --accent-ink:#fff;
           --ok:#1f7a52; --warn:#a86a00; --bad:#b3261e; --chip:#eef3f0; }
@@ -96,6 +97,7 @@
   <span class="pill" id="recPill" style="display:none"></span>
   <span class="pill on spin" id="jobPill" style="display:none"></span>
   <span class="pill" id="sessPill">no session</span>
+  <span data-feedback-slot data-feedback-class="pill"></span>
   <span class="pill" id="updPill" style="cursor:pointer" onclick="restartWizard(this)" title="Gets the latest code (git pull) and restarts the wizard in about 5 s. Recordings on the robot and the X5 are not touched. Not while recording, collecting or stitching.">Update &amp; restart</span>
   <span class="pill" id="quitPill" style="cursor:pointer" onclick="quitWizard(this)" title="Stops the wizard and closes its minimised window. Recordings on the robot and the X5 are not touched. Not while recording, collecting or stitching.">Quit</span>
 </header>
@@ -954,5 +956,10 @@ async function quitWizard(el) {
   document.body.appendChild(d); setTimeout(() => d.remove(), 20000);
 })();
 </script>
+<script>
+// Feedback (feedback.js): which step and session
+window.feedbackContext = () => { const c = cur() || {}; return { step: S.step + 1, stepId: c.id, stepTitle: val(c.title), tab: S.tab || 'run', session: S.session || null, where: `wizard step ${S.step + 1}: ${val(c.title) || ''}${S.session ? ' · ' + S.session : ''}` }; };
+</script>
+<script src="feedback.js"></script>
 </body>
 </html>

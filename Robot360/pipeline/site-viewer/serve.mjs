@@ -8,6 +8,7 @@
 //                           are the site's issues, see lib/site.mjs notesForRun / applyNotesFromRun)
 //   /report/<run>           printable run report             /thumb/<run>/<frame>.jpg  small still for contact sheets
 //   /api/site, /api/track?run=, /api/issues, /api/issues/<id>/observe|close|reopen, /api/stop-name, /api/floor-name, /api/build
+//   /api/feedback           the Feedback button on every page (viewer-template/feedback.js): <data folder>/feedback
 // Videos and stills are read from each run's own session folder: nothing large is copied.
 import http from 'node:http';
 import { createReadStream, statSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,8 +17,9 @@ import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
-import { SESSIONS, SITES } from '../lib/paths.mjs';
+import { SESSIONS, SITES, DATA_ROOT } from '../lib/paths.mjs';
 import { listenHost, printLan, shareInfo } from '../viewer-template/lan.mjs';
+import { feedbackApi, feedbackDir, codeVersion } from '../viewer-template/feedback-store.mjs';
 import { buildSite, listSites, loadIssues, readTour, stillSource, notesForRun, applyNotesFromRun, observe, closeIssue, reopenIssue,
   issueSummary, issueInRun, renderReport, writeJsonAtomic, nearestFrame, camAt, applyCameraHeight, SAME_SPOT_M } from '../lib/site.mjs';
 
@@ -134,8 +136,10 @@ function issuesView(floor) {
 }
 
 // ---------------------------------------------------------------- api
+const FEEDBACK = feedbackDir(DATA_ROOT), CODE = codeVersion(HERE);
 async function api(req, res, url) {
   const p = url.pathname, M = req.method;
+  if (await feedbackApi(req, res, url, { dir: FEEDBACK, server: () => ({ app: 'site viewer', site: SITE, code: CODE }) })) return;
   if (p === '/api/site' && M === 'GET') return json(res, 200, siteView());
   if (p === '/api/share' && M === 'GET') return json(res, 200, await shareInfo({ port, host: HOST }));
   if (p === '/api/build' && M === 'POST') { load(true); return json(res, 200, siteView()); }
@@ -268,6 +272,7 @@ const server = http.createServer(async (req, res) => {
     if (m && runs.has(m[1])) { try { return sendFile(req, res, await extract(m[1], Math.min(+m[2], runs.get(m[1]).T.frames - 1), 480), 'image/jpeg'); } catch (e) { res.writeHead(500); return res.end(String(e.message)); } }
     if (p === '/viewer/id') return json(res, 200, { root: SDIR, title: site.name });
     if (p === '/qr.js') return sendFile(req, res, join(TEMPLATE, 'qr.js'));   // the network link as a QR code (Share)
+    if (p === '/feedback.js' || p === '/feedback.css') return sendFile(req, res, join(TEMPLATE, p.slice(1)));   // the Feedback button
     const rel = p === '/' ? 'site.html' : p.slice(1), f = inside(HERE, rel);
     if (!f || f.endsWith('.mjs')) { res.writeHead(404); return res.end('not found'); }
     return sendFile(req, res, f);

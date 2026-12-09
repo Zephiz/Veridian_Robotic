@@ -92,6 +92,18 @@ IF THE QA REPORT SHOWS RED OR YELLOW (the wizard's "Try this" under each problem
   Camera direction fit      Check the red-line pictures; dark or featureless places can confuse it.
   Robot body tracking       Something covered the bottom of the 360 picture (cable, hand, bag on the robot).
 
+FEEDBACK (tell us what is wrong, what you wish for, or ask)
+  The Feedback button is at the right end of the viewer's play bar (on a phone just the speech-bubble icon), at the
+  top of the site viewer and the compare page, and in the wizard's top bar.
+    - Press it: the screen stands still. Drag a box around what you mean (or press Whole screen).
+    - Pick Something is wrong / Idea / Question, write what you see and what you expected, add your name if you like.
+    - Send. It is saved with where you were (run, video time, 360 / Cloud / BIM, which way you looked, a link back to
+      that view, browser and screen size) in Robot360_Data\feedback on Google Drive, from any phone or laptop on the
+      same Wi-Fi too.
+    - "Sent earlier" in the same box lists what was sent and our answers: fixed, improved, explained, already there,
+      hard to find (and where it is), a minimal version for now, or too big for now (planned separately).
+  On the command line: .\robot360 feedback (open items), feedback show <id>, feedback answer <id> <status> "<reply>".
+
 SHARING
   On the same Wi-Fi or network (nothing to switch on): the 360 viewer and the site viewer can be opened by phones,
   tablets and other laptops on the same network as the computer running them.

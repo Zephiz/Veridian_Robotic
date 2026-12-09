@@ -1,0 +1,382 @@
+// feedback.js - the Feedback button (Hafiz 9 Dec) in the 360 viewer, the site viewer (site page, compare page, a run's
+// viewer) and the Capture Wizard. Load it last on the page, with feedback.css.
+//  1. Feedback takes a picture of the whole screen at once (the page stands still while you choose)
+//  2. drag a box around what you mean (or "Whole screen")
+//  3. say what it is (something wrong / idea / question), write a note, a name if you like (typed, never filled in)
+//  4. Send: POST /api/feedback with the cropped picture (JPEG) and where you were: the page, run, video time, mode
+//     (360 / Cloud / BIM), view direction and a link back to it, browser, screen size (the server adds the code
+//     version and the computer). It lands in <data folder>/feedback/ (feedback-store.mjs).
+//  "Sent earlier" in the same box lists what was sent from this computer's server and the answers to it.
+// The page picture is drawn here (no library): canvases, videos, pictures, inline icons, boxes, borders and text, in
+// roughly the order the browser stacks them. Shadows, blur and gradients are left out. WebGL views are redrawn and
+// copied in the same frame (window.feedbackDraw, or the viewer's own draw) so they are not blank.
+// A page can add its own facts with window.feedbackContext = () => ({ ... }) and put the button where it likes with an
+// element marked data-feedback-slot (data-feedback-class: the button's class). Without one the button goes in the
+// viewer's play bar (bottom right, before ▾), or floats bottom right.
+(() => {
+'use strict';
+if (window.R360Feedback) return;
+const $ = id => document.getElementById(id);
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const API = '/api/feedback';
+const MAX_SIDE = 1600;
+const KINDS = [['problem', 'Something is wrong'], ['idea', 'Idea'], ['question', 'Question']];
+const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>';
+
+// ---------------------------------------------------------------- where the person is
+function pageName() {
+  if (window.__viewer) return /^\/run\//.test(location.pathname) ? 'site viewer: run' : '360 viewer';
+  if (document.body.classList.contains('cp-body')) return 'site viewer: compare';
+  if (document.body.classList.contains('sv-page')) return 'site viewer: site';
+  if (/wizard/i.test(document.title)) return 'capture wizard';
+  return document.title || location.pathname;
+}
+function browserName(ua = navigator.userAgent) {
+  const m = /(Edg|OPR|SamsungBrowser|CriOS|FxiOS|Firefox|Chrome|Version)\/([\d.]+)/.exec(ua) || [];
+  const name = { Edg: 'Edge', OPR: 'Opera', SamsungBrowser: 'Samsung Internet', CriOS: 'Chrome (iOS)', FxiOS: 'Firefox (iOS)', Version: /Safari/.test(ua) ? 'Safari' : 'Browser' }[m[1]] || m[1] || 'Browser';
+  const os = /Windows NT/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? (navigator.maxTouchPoints > 1 ? 'iPadOS' : 'macOS') : /Linux/.test(ua) ? 'Linux' : '';
+  return `${name} ${(m[2] || '').split('.')[0]}${os ? ' on ' + os : ''}`.trim();
+}
+const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
+function viewerContext() {   // the 360 viewer and a run's viewer in the site viewer
+  const V = window.__viewer; if (!V) return null;
+  const { st, FPS, T } = V, i = st.frame, t = i / FPS, C = window.__cloud, B = window.__bim, M = window.__measure, P = window.__runPanel;
+  const o = { run: T.title || '', frame: i, videoTime: V.fmt(t), videoSeconds: r2(t) };
+  try { o.robot = { x_m: r2(V.fx(i)), y_m: r2(V.fy(i)) }; } catch { }
+  try { o.view = { directionOnPlan_deg: r1(V.viewMapHeading(i)), fromRobotForward_deg: r1(V.relToRobot(i)), pitch_deg: r1(st.pitch), fov_deg: Math.round(st.fov), turns: st.mode === 'world' ? 'locked to the building' : 'with the robot' }; } catch { }
+  o.mode = C && C.on ? 'Cloud' : '360';
+  if (C && C.on) o.cloud = { view: C.view, cut: C.cutLabel };
+  if (B && B.view && B.view.on) o.bim = { on: true, mode: B.view.mode, storey: B.storey || null };
+  if (document.body.classList.contains('bim-on')) o.mode += ' + BIM';
+  if (M && M.active) o.measuring = true;
+  try { const rm = window.__rooms && window.__rooms.at && window.__rooms.at(V.fx(i), V.fy(i)); if (rm) o.room = rm.name; } catch { }
+  if (P && P.run) o.siteRun = { id: P.run.id, label: P.run.label, floor: P.run.floor, site: P.site && (P.site.id || P.site.name) };
+  try {   // a link that opens this moment, looking this way (the same #view= as Share > Copy link)
+    const w = d => ((d + 540) % 360) - 180;
+    o.link = `${location.origin}${location.pathname}#view=${t.toFixed(2)},${w(V.viewMapHeading(i)).toFixed(1)},${st.pitch.toFixed(1)},${st.fov.toFixed(0)},${st.mode === 'world' ? 'b' : 'f'}`;
+  } catch { }
+  o.where = `${o.run} · ${o.videoTime} · ${o.mode}${o.room ? ' · ' + o.room : ''}`;
+  return o;
+}
+function context(region) {
+  const c = {
+    page: pageName(), url: location.href, title: document.title,
+    at: new Date().toISOString(), localTime: new Date().toString(), timeZone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ''; } })(),
+    browser: browserName(), screen: { w: screen.width, h: screen.height }, window: { w: innerWidth, h: innerHeight }, pixelRatio: r2(devicePixelRatio || 1),
+    touch: navigator.maxTouchPoints > 0, layout: ['phone-p', 'phone-l', 'phone', 'touch'].find(k => document.body.classList.contains(k)) || 'desktop',
+    language: navigator.language, region,
+    pageState: String(document.body.className || '').slice(0, 300),
+  };
+  try { const v = viewerContext(); if (v) Object.assign(c, v); } catch (e) { c.contextError = String(e.message || e); }
+  try { if (typeof window.feedbackContext === 'function') Object.assign(c, window.feedbackContext() || {}); } catch (e) { c.contextError = String(e.message || e); }
+  if (!c.where) c.where = c.page;
+  return c;
+}
+
+// ---------------------------------------------------------------- the picture of the page
+const IGNORE = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'HEAD', 'NOSCRIPT', 'TEMPLATE', 'OPTION', 'DATALIST']);
+const clear = c => !c || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c);
+const num = v => parseFloat(v) || 0;
+function inter(a, b) { const x0 = Math.max(a.x0, b.x0), y0 = Math.max(a.y0, b.y0), x1 = Math.min(a.x1, b.x1), y1 = Math.min(a.y1, b.y1); return { x0, y0, x1, y1, empty: x1 <= x0 || y1 <= y0 }; }
+// one walk of the page, in the frame the WebGL views were just drawn: a list of things to paint, canvases copied now
+function collect() {
+  const ops = [], W = innerWidth, H = innerHeight, screenBox = { x0: 0, y0: 0, x1: W, y1: H };
+  let order = 0;
+  // paint order: each element gets a key under its parent's (z-index, positioned or not, page order), so a box paints
+  // before what is inside it, positioned boxes after plain ones beside them, higher z-index later
+  const walk = (el, clip, alpha, pk) => {
+    if (el.nodeType !== 1 || IGNORE.has(el.tagName) || el.hasAttribute('data-feedback-ignore')) return;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none') return;
+    const a = alpha * num(cs.opacity === '' ? 1 : cs.opacity); if (a < 0.02) return;
+    const pos = cs.position !== 'static', zi = cs.zIndex !== 'auto' && pos ? parseInt(cs.zIndex, 10) || 0 : 0;
+    const key = [...pk, zi, pos ? 1 : 0, order++];
+    const r = el.getBoundingClientRect(), box = { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom };
+    const vis = cs.visibility !== 'hidden' && cs.visibility !== 'collapse';
+    const fixedClip = cs.position === 'fixed' ? screenBox : clip;   // a fixed panel is not cut by the box it sits in
+    const shown = inter(box, fixedClip);
+    if (vis && !shown.empty && r.width > 0 && r.height > 0) {
+      const base = { key, clip: fixedClip, alpha: a };
+      const rad = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(num);
+      if (!clear(cs.backgroundColor)) ops.push({ ...base, t: 'bg', r, rad, color: cs.backgroundColor });
+      const bw = [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(num), bc = [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor];
+      const bs = [cs.borderTopStyle, cs.borderRightStyle, cs.borderBottomStyle, cs.borderLeftStyle];
+      if (bw.some((w, k) => w > 0 && bs[k] !== 'none' && !clear(bc[k]))) ops.push({ ...base, t: 'border', r, rad, bw, bc, bs });
+      const tag = el.tagName;
+      if (tag === 'CANVAS' && el.width && el.height) {
+        let copy = null;
+        try { copy = document.createElement('canvas'); copy.width = el.width; copy.height = el.height; copy.getContext('2d').drawImage(el, 0, 0); } catch { copy = null; }
+        if (copy) ops.push({ ...base, t: 'img', r, src: copy, sw: el.width, sh: el.height, fit: 'fill' });
+      } else if (tag === 'VIDEO' && el.readyState >= 2 && el.videoWidth) {
+        ops.push({ ...base, t: 'img', r, src: el, sw: el.videoWidth, sh: el.videoHeight, fit: cs.objectFit });
+      } else if (tag === 'IMG' && el.complete && el.naturalWidth) {
+        ops.push({ ...base, t: 'img', r, src: el, sw: el.naturalWidth, sh: el.naturalHeight, fit: cs.objectFit });
+      } else if (tag === 'svg' || el instanceof SVGSVGElement) {
+        ops.push({ ...base, t: 'svg', r, el, color: cs.color });
+        return;   // its children are drawn with it
+      } else if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        let text = '';
+        if (tag === 'SELECT') text = el.selectedOptions && el.selectedOptions[0] ? el.selectedOptions[0].textContent : '';
+        else if (el.type === 'checkbox' || el.type === 'radio') text = el.checked ? '✓' : '';
+        else if (el.type === 'password') text = '•'.repeat(el.value.length);
+        else if (el.type !== 'range' && el.type !== 'color' && el.type !== 'file') text = el.value || '';
+        const ph = !text && el.placeholder;
+        if (text || ph) ops.push({ ...base, t: 'field', r, text: (text || ph).replace(/\s+/g, ' '), font: font(cs), color: ph ? 'rgba(128,128,128,.8)' : cs.color, pad: num(cs.paddingLeft) + num(cs.borderLeftWidth), center: tag === 'SELECT' || cs.textAlign === 'center' });
+        return;
+      }
+    }
+    // children: text (when visible) and elements
+    const overflowClip = cs.overflow !== 'visible' || cs.overflowX !== 'visible' || cs.overflowY !== 'visible';
+    const childClip = overflowClip && el !== document.body && el !== document.documentElement ? inter(fixedClip, box) : fixedClip;
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) { if (vis && !clear(cs.color) && n.data.trim()) text(n, cs, { key: [...key, 0, 0, order++], clip: childClip, alpha: a }); }
+      else if (n.nodeType === 1) walk(n, childClip, a, key);
+    }
+    if (el.shadowRoot) for (const n of el.shadowRoot.children) walk(n, childClip, a, key);
+  };
+  const font = cs => `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const text = (node, cs, base) => {
+    const rg = document.createRange(), re = /\S+/g, tt = cs.textTransform, words = [];
+    let m; while ((m = re.exec(node.data))) {
+      rg.setStart(node, m.index); rg.setEnd(node, m.index + m[0].length);
+      const rs = rg.getClientRects(); if (!rs.length) continue;
+      const q = rs[0]; if (q.width <= 0 || q.right < 0 || q.left > innerWidth || q.bottom < 0 || q.top > innerHeight) continue;
+      let w = m[0]; if (tt === 'uppercase') w = w.toUpperCase(); else if (tt === 'lowercase') w = w.toLowerCase();
+      words.push({ w, x: q.left, y: q.top, h: q.height, wd: q.width });
+      if (words.length > 4000) break;
+    }
+    if (words.length) ops.push({ ...base, t: 'text', words, font: font(cs), size: num(cs.fontSize), color: cs.color });
+  };
+  walk(document.documentElement, screenBox, 1, []);
+  const cmp = (a, b) => { for (let k = 0; k < Math.min(a.length, b.length); k++) if (a[k] !== b[k]) return a[k] - b[k]; return a.length - b.length; };
+  ops.sort((a, b) => cmp(a.key, b.key));
+  return ops;
+}
+function rrect(c, x, y, w, h, rad) {
+  c.beginPath();
+  if (rad.some(v => v > 0) && c.roundRect) c.roundRect(x, y, w, h, rad.map(v => Math.min(v, w / 2, h / 2)));
+  else c.rect(x, y, w, h);
+}
+async function svgImage(el, color) {
+  const cl = el.cloneNode(true), r = el.getBoundingClientRect();
+  cl.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); cl.setAttribute('width', r.width); cl.setAttribute('height', r.height);
+  cl.style.color = color;
+  const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(cl).replace(/currentColor/g, color));
+  const img = new Image(); img.src = src;
+  try { await img.decode(); return img; } catch { return null; }
+}
+function fitBox(r, sw, sh, fit) {   // where a picture of sw x sh lands in the box r (object-fit)
+  if (fit === 'contain' || fit === 'cover') {
+    const k = fit === 'contain' ? Math.min(r.width / sw, r.height / sh) : Math.max(r.width / sw, r.height / sh), w = sw * k, h = sh * k;
+    return [r.left + (r.width - w) / 2, r.top + (r.height - h) / 2, w, h];
+  }
+  return [r.left, r.top, r.width, r.height];
+}
+async function paint(ops, k) {
+  const out = document.createElement('canvas'); out.width = Math.round(innerWidth * k); out.height = Math.round(innerHeight * k);
+  const c = out.getContext('2d'); c.scale(k, k);
+  const bg = [document.body, document.documentElement].map(e => getComputedStyle(e).backgroundColor).find(b => !clear(b)) || '#fff';
+  c.fillStyle = bg; c.fillRect(0, 0, innerWidth, innerHeight);
+  for (const o of ops) if (o.t === 'svg') o.img = await svgImage(o.el, o.color);
+  for (const o of ops) {
+    c.save(); c.globalAlpha = o.alpha;
+    c.beginPath(); c.rect(o.clip.x0, o.clip.y0, o.clip.x1 - o.clip.x0, o.clip.y1 - o.clip.y0); c.clip();
+    try {
+      const r = o.r;
+      if (o.t === 'bg') { c.fillStyle = o.color; rrect(c, r.left, r.top, r.width, r.height, o.rad); c.fill(); }
+      else if (o.t === 'border') {
+        const same = o.bw.every(w => w === o.bw[0]) && o.bc.every(x => x === o.bc[0]);
+        if (same) { const w = o.bw[0]; c.lineWidth = w; c.strokeStyle = o.bc[0]; rrect(c, r.left + w / 2, r.top + w / 2, r.width - w, r.height - w, o.rad.map(v => Math.max(0, v - w / 2))); c.stroke(); }
+        else {
+          const sides = [[r.left, r.top, r.width, o.bw[0]], [r.right - o.bw[1], r.top, o.bw[1], r.height], [r.left, r.bottom - o.bw[2], r.width, o.bw[2]], [r.left, r.top, o.bw[3], r.height]];
+          sides.forEach((s, i) => { if (o.bw[i] > 0 && o.bs[i] !== 'none' && !clear(o.bc[i])) { c.fillStyle = o.bc[i]; c.fillRect(...s); } });
+        }
+      } else if (o.t === 'img') { c.drawImage(o.src, 0, 0, o.sw, o.sh, ...fitBox(r, o.sw, o.sh, o.fit)); }
+      else if (o.t === 'svg' && o.img) { c.drawImage(o.img, r.left, r.top, r.width, r.height); }
+      else if (o.t === 'text') {
+        c.font = o.font; c.fillStyle = o.color; c.textBaseline = 'middle';
+        for (const w of o.words) c.fillText(w.w, w.x, w.y + w.h / 2 + o.size * 0.04, w.wd + 2);
+      } else if (o.t === 'field') {
+        c.font = o.font; c.fillStyle = o.color; c.textBaseline = 'middle';
+        c.beginPath(); c.rect(r.left + 1, r.top + 1, r.width - 2, r.height - 2); c.clip();
+        if (o.center) { c.textAlign = 'left'; c.fillText(o.text, r.left + Math.max(o.pad, (r.width - c.measureText(o.text).width) / 2), r.top + r.height / 2); }
+        else c.fillText(o.text, r.left + o.pad, r.top + Math.min(r.height / 2, 12));
+      }
+    } catch (e) { /* a picture that can't be drawn is left out */ }
+    c.restore();
+  }
+  return out;
+}
+// the WebGL views are only readable in the frame that drew them: redraw them, then collect at once
+function redraw() {
+  try { if (typeof window.feedbackDraw === 'function') window.feedbackDraw(); } catch { }
+  const V = window.__viewer, C = window.__cloud;
+  try { if (C && C.on && C.drawNow) C.drawNow(); else if (V && V.draw) V.draw(); } catch { }
+}
+function shoot() {
+  return new Promise((resolve, reject) => requestAnimationFrame(() => {
+    try { redraw(); const ops = collect(); resolve(paint(ops, Math.min(clamp(devicePixelRatio || 1, 1, 2), 2400 / Math.max(innerWidth, innerHeight)))); }
+    catch (e) { reject(e); }
+  }));
+}
+
+// ---------------------------------------------------------------- the button
+let btn = null;
+function mount() {
+  const slot = document.querySelector('[data-feedback-slot]'), L = window.__layout;
+  btn = mk('button'); btn.type = 'button'; btn.id = 'fbBtn'; btn.title = 'Feedback: mark something on the screen and tell us about it (a problem, an idea or a question)';
+  if (slot) { btn.className = slot.getAttribute('data-feedback-class') || ''; btn.innerHTML = `${ICON}<span>Feedback</span>`; btn.classList.add('fb-btn-slot'); slot.replaceWith(btn); }
+  else if (L && $('barFold')) {   // the viewer: in the play bar, before ▾ (the left rail is full on a 768 px high screen)
+    btn.className = 'fb-barbtn'; btn.innerHTML = `${ICON}<span class="fb-lab">Feedback</span>`; $('barFold').before(btn);
+  } else { btn.className = 'fb-float'; btn.innerHTML = `${ICON}<span>Feedback</span>`; document.body.append(btn); }
+  btn.setAttribute('data-feedback-ignore', '');
+  btn.addEventListener('click', ev => { ev.stopPropagation(); btn.blur(); start(); });
+}
+
+// ---------------------------------------------------------------- 1-2: the picture, then the box
+let ov = null, shot = null, ctxAt = null;
+async function start() {
+  if (ov) return;
+  btn.classList.add('on');
+  try { shot = await shoot(); }
+  catch (e) { console.warn('feedback picture failed', e); shot = null; }
+  btn.classList.remove('on');
+  ctxAt = context(null);
+  ov = mk('div', 'fb-ov'); ov.setAttribute('data-feedback-ignore', '');
+  ov.tabIndex = -1;
+  document.body.append(ov);
+  if (!shot) return form(null, null);
+  choose();
+}
+function close() { if (ov) ov.remove(); ov = null; shot = null; removeEventListener('keydown', keys, true); }
+function keys(ev) {
+  if (!ov) return;
+  if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); return; }
+  if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { const s = ov.querySelector('.fb-send'); if (s && !s.disabled) { ev.preventDefault(); s.click(); } }
+  ev.stopPropagation();   // the page's own keys (Space, N, D…) stay off while this is open
+}
+function choose() {
+  ov.replaceChildren(); ov.className = 'fb-ov fb-choose';
+  addEventListener('keydown', keys, true);
+  // its own layer, so the drag (pointer capture) ends with this step and never catches the note box's clicks
+  const stage = mk('div', 'fb-stage'); ov.append(stage);
+  const pic = mk('img', 'fb-shot'); pic.src = shot.toDataURL('image/jpeg', 0.9); pic.draggable = false; stage.append(pic);
+  const dim = mk('div', 'fb-dim'), sel = mk('div', 'fb-sel'); sel.hidden = true; stage.append(dim, sel);
+  const bar = mk('div', 'fb-bar');
+  const tip = mk('span', 'fb-tip', matchMedia('(pointer: coarse)').matches ? 'Drag a box around what you mean' : 'Drag a box around what you mean (Esc: cancel)');
+  const whole = mk('button', 'fb-b fb-prim', 'Whole screen'), cancel = mk('button', 'fb-b', 'Cancel');
+  whole.type = cancel.type = 'button';
+  whole.onclick = () => form(null); cancel.onclick = close;
+  bar.append(tip, whole, cancel); ov.append(bar);
+  let p0 = null;
+  const pt = ev => ({ x: clamp(ev.clientX, 0, innerWidth), y: clamp(ev.clientY, 0, innerHeight) });
+  const boxOf = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
+  const show = b => { sel.hidden = false; Object.assign(sel.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px' }); dim.classList.add('cut'); };
+  stage.addEventListener('pointerdown', ev => { ev.preventDefault(); p0 = pt(ev); try { stage.setPointerCapture(ev.pointerId); } catch { } bar.classList.add('away'); });
+  stage.addEventListener('pointermove', ev => { if (p0) show(boxOf(p0, pt(ev))); });
+  stage.addEventListener('pointerup', ev => {
+    if (!p0) return; const b = boxOf(p0, pt(ev)); p0 = null; bar.classList.remove('away');
+    if (b.w < 12 || b.h < 12) { sel.hidden = true; dim.classList.remove('cut'); return; }
+    setTimeout(() => form(b));   // after this pointer's click has gone to the stage
+  });
+  stage.addEventListener('pointercancel', () => { p0 = null; bar.classList.remove('away'); });
+  ov.focus();
+}
+function crop(b) {   // the box (CSS px) out of the screen picture, at most MAX_SIDE across
+  const k = shot.width / innerWidth, s = b || { x: 0, y: 0, w: innerWidth, h: innerHeight };
+  const sw = s.w * k, sh = s.h * k, f = Math.min(1, MAX_SIDE / Math.max(sw, sh));
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * f)); c.height = Math.max(1, Math.round(sh * f));
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(shot, s.x * k, s.y * k, sw, sh, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+// ---------------------------------------------------------------- 3-4: the note, then send
+function form(b) {
+  addEventListener('keydown', keys, true);
+  const region = b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) } : { whole: true, w: innerWidth, h: innerHeight };
+  const image = shot ? crop(b) : null;
+  ov.replaceChildren(); ov.className = 'fb-ov fb-formwrap';
+  const card = mk('div', 'fb-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Feedback');
+  const head = mk('div', 'fb-head'); head.append(mk('b', '', 'Feedback'), mk('span', 'fb-where', ctxAt.where || ctxAt.page));
+  const x = mk('button', 'fb-x', '×'); x.type = 'button'; x.title = 'Cancel (Esc)'; x.onclick = close; head.append(x);
+  card.append(head);
+  const body = mk('div', 'fb-body');
+  if (image) { const im = mk('img', 'fb-prev'); im.src = image; im.alt = 'The part of the screen you marked'; body.append(im); }
+  else body.append(mk('div', 'fb-noshot', 'The screen picture could not be taken on this browser: the note and where you were are still sent.'));
+  let kind = 'problem';
+  const kinds = mk('div', 'fb-kinds');
+  for (const [k, label] of KINDS) {
+    const kb = mk('button', 'fb-kind' + (k === kind ? ' on' : ''), label); kb.type = 'button';
+    kb.onclick = () => { kind = k; for (const e of kinds.children) e.classList.toggle('on', e === kb); ta.placeholder = PH[k]; };
+    kinds.append(kb);
+  }
+  const PH = { problem: 'What is wrong? What did you expect to see?', idea: 'What would make this better?', question: 'What would you like to know?' };
+  const ta = mk('textarea', 'fb-note'); ta.rows = 4; ta.maxLength = 4000; ta.placeholder = PH[kind];
+  const name = mk('input', 'fb-name'); name.type = 'text'; name.maxLength = 80; name.placeholder = 'Your name (optional)'; name.autocomplete = 'off';
+  const msg = mk('div', 'fb-msg');
+  body.append(kinds, ta, name, msg);
+  card.append(body);
+  const foot = mk('div', 'fb-foot');
+  const earlier = mk('button', 'fb-b fb-link', 'Sent earlier'); earlier.type = 'button';
+  const retake = mk('button', 'fb-b', b ? 'Mark again' : 'Mark a part'); retake.type = 'button';
+  const send = mk('button', 'fb-b fb-prim fb-send', 'Send'); send.type = 'button';
+  retake.onclick = () => (shot ? choose() : close());
+  if (!shot) retake.hidden = true;
+  foot.append(earlier, mk('span', 'fb-grow'), retake, send);
+  card.append(foot);
+  const list = mk('div', 'fb-list'); list.hidden = true; card.append(list);
+  earlier.onclick = () => { list.hidden = !list.hidden; earlier.classList.toggle('on', !list.hidden); if (!list.hidden) loadList(list); };
+  ov.append(card);
+  setTimeout(() => ta.focus(), 30);
+  send.onclick = async () => {
+    const note = ta.value.trim();
+    if (!note) { msg.className = 'fb-msg err'; msg.textContent = 'Write a few words first: what you see, and what you expected.'; ta.focus(); return; }
+    send.disabled = true; send.textContent = 'Sending…'; msg.className = 'fb-msg'; msg.textContent = '';
+    const item = { note, kind, name: name.value.trim(), context: { ...ctxAt, region }, image };
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) throw new Error(j.error || 'HTTP ' + r.status);
+      done(j.id);
+    } catch (e) {
+      send.disabled = false; send.textContent = 'Send';
+      msg.className = 'fb-msg err'; msg.textContent = `Not sent: ${e.message}. `;
+      const dl = mk('button', 'fb-b fb-link', 'Save it to this device instead'); dl.type = 'button';
+      dl.onclick = () => { const a = mk('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(item, null, 1)], { type: 'application/json' })); a.download = `feedback_${Date.now()}.json`; document.body.append(a); a.click(); a.remove(); };
+      msg.append(dl);
+    }
+  };
+}
+function done(id) {
+  const card = ov && ov.querySelector('.fb-card'); if (!card) return;
+  card.querySelector('.fb-body').replaceChildren(mk('div', 'fb-thanks', 'Thank you, it is saved.'), mk('div', 'fb-dimtext', `We will look at it and answer here, under "Sent earlier" (${id}).`));
+  const foot = card.querySelector('.fb-foot'); foot.querySelector('.fb-send').remove(); const rt = foot.querySelector('.fb-b:not(.fb-link)'); if (rt) rt.remove();
+  const ok = mk('button', 'fb-b fb-prim', 'Close'); ok.type = 'button'; ok.onclick = close; foot.append(ok); ok.focus();
+}
+const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
+async function loadList(list) {
+  list.replaceChildren(mk('div', 'fb-dimtext', 'Loading…'));
+  try {
+    const r = await fetch(API, { cache: 'no-store' }); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
+    list.replaceChildren();
+    if (!j.items.length) { list.append(mk('div', 'fb-dimtext', 'Nothing sent yet.')); return; }
+    const open = j.items.filter(i => i.status === 'open').length;
+    list.append(mk('div', 'fb-dimtext', `${j.items.length} sent · ${open} waiting for an answer · ${j.items.length - open} answered`));
+    for (const it of j.items) {
+      const row = mk('div', 'fb-item ' + (it.status === 'open' ? 'open' : 'answered'));
+      if (it.image) { const im = mk('img', 'fb-thumb'); im.loading = 'lazy'; im.src = `${API}/${it.id}.jpg`; im.alt = ''; row.append(im); }
+      const tx = mk('div', 'fb-itx');
+      const st = mk('span', 'fb-st st-' + it.status, it.status === 'open' ? 'waiting' : it.status.replace('-', ' '));
+      st.title = it.statusText || '';
+      const top = mk('div', 'fb-itop'); top.append(st, mk('span', 'fb-dimtext', `${when(it.created)}${it.name ? ' · ' + it.name : ''}${it.page ? ' · ' + it.page : ''}`));
+      tx.append(top, mk('div', 'fb-inote', it.note));
+      if (it.answer && it.answer.reply) { const a = mk('div', 'fb-answer'); a.append(mk('b', '', 'Answer: '), document.createTextNode(it.answer.reply)); tx.append(a); }
+      row.append(tx); list.append(row);
+    }
+  } catch (e) { list.replaceChildren(mk('div', 'fb-msg err', 'Could not load the list: ' + e.message)); }
+}
+
+window.R360Feedback = { start, shoot, context, close };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+})();

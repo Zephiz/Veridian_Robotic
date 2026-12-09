@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Compare runs</title>
 <link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="/feedback.css">
 </head>
 <body class="sv-page cp-body">
 <div class="cp-top">
@@ -25,6 +26,7 @@
     <button id="mReveal" title="One view with a slider between the two runs (V)" style="border-radius:0 7px 7px 0;border-left:none">Reveal</button>
   </span>
   <button id="ahead" title="Look the way the robot faces here (R)">Look ahead</button>
+  <span data-feedback-slot></span>
   <button id="helpBtn" title="Help (H)">?</button>
 </div>
 <div class="cp-stage" id="stage">
@@ -564,6 +566,11 @@ addEventListener('keydown', ev => {
 window.__compare = { view, panes, draw, get runsHere() { return runsHere; }, setMode, setLock, goStop, assign, pick, playPane, pausePane, togglePlay, seekPane,
   state: () => ({ where: view.where, leader: view.leader, locked: view.locked, az: view.az, stop, panes: panes.map(p => { const t = trk(p); return { run: p.run, frame: p.frame, vFrame: p.vFrame, playing: playing(p), rate: p.video.playbackRate, miss: p.miss, pos: t && p.frame >= 0 ? posAt(t, p.frame) : null, heading: t && p.frame >= 0 ? headOf(t, p.frame) : null, still: p.stillRun === p.run && p.stillFrame === p.frame }; }) }) };
 init().catch(e => toast('Could not load: ' + e.message));
+// Feedback (feedback.js): the two runs, the stop and how they are shown; the WebGL view is redrawn for its picture
+window.feedbackDraw = () => draw();
+window.feedbackContext = () => { const c = window.__compare.state(); return { site: S && (S.name || S.id), floor, route, compare: c,
+  where: `compare ${c.panes.map(p => p.run).join(' | ')}${stop != null ? ' · stop ' + stop : ''}` }; };
 </script>
+<script src="/feedback.js"></script>
 </body>
 </html>

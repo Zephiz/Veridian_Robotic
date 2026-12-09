@@ -26,6 +26,7 @@ import net from 'node:net';
 import { withX5, wlanSsid, LOCK } from '../lib/x5wifi.mjs';
 import * as ble from '../lib/x5ble.mjs';
 import * as cams from '../lib/frontcam.mjs';
+import { feedbackApi, feedbackDir, codeVersion } from '../viewer-template/feedback-store.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PIPE = resolve(HERE, '..');
@@ -906,10 +907,10 @@ const actions = {
     if (what === 'report') { const f = join(dir, 'qa', 'report.html'); if (!existsSync(f)) throw new Error('No QA report yet: process first.'); start(f); }
     else if (what === 'viewer') {
       const v = join(dir, 'viewer'), f = join(v, 'Open 360 Viewer.cmd'); if (!existsSync(f)) throw new Error('No viewer yet: process first.');
-      // a viewer processed before 9 Dec only opens on this PC: bring its page and server up to date first (what
-      // Process would copy; the data and recordings are not touched)
+      // a viewer processed before 9 Dec only opens on this PC and has no Feedback button: bring its page and server up
+      // to date first (what Process would copy; the data and recordings are not touched)
       let srv = ''; try { srv = readFileSync(join(v, 'serve.mjs'), 'utf8'); } catch { }
-      if (!srv.includes('lan.mjs')) for (const n of VIEWER_FILES) copyFileSync(join(PIPE, 'viewer-template', n), join(v, n));
+      if (!srv.includes('feedback-store.mjs')) for (const n of VIEWER_FILES) copyFileSync(join(PIPE, 'viewer-template', n), join(v, n));
       start(f);
     }
     else if (what === 'site') { if (!meta.site) throw new Error('session.json has no "site".'); start(join(PIPE, '..', 'Open Site.cmd'), meta.site); }
@@ -1068,6 +1069,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/logo.svg') {
       const f = join(PIPE, '..', 'brand', 'veridian-mark.svg'); return existsSync(f) ? send(200, readFileSync(f), 'image/svg+xml') : send(404, {});
     }
+    if (req.method === 'GET' && (url.pathname === '/feedback.js' || url.pathname === '/feedback.css'))   // the Feedback button
+      return send(200, readFileSync(join(PIPE, 'viewer-template', url.pathname.slice(1))), url.pathname.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/css; charset=utf-8');
+    // Feedback: <data folder>/feedback (not while the data folder is still to be chosen: nothing would find it there)
+    if (await feedbackApi(req, res, url, { dir: () => (DATA_SOURCE === 'none' || DATA_SOURCE === 'choose' ? process.env.ROBOT360_FEEDBACK || null : feedbackDir(DATA_ROOT)),
+      server: () => ({ app: 'capture wizard', code: codeVersion(PIPE) }) })) return;
     const m = url.pathname.match(/^\/api\/(\w+)$/);
     if (!m || !actions[m[1]]) return send(404, { error: 'not found' });
     let body = '';

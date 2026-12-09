@@ -1,0 +1,77 @@
+/* feedback.css - the Feedback button and its box (feedback.js). Its own colours, so it looks the same on the dark
+   viewer and the light wizard and site pages. */
+.fb-ov { position: fixed; inset: 0; z-index: 2147483000; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: #e8eaef; -webkit-user-select: none; user-select: none; }
+.fb-ov *, .fb-ov *::before { box-sizing: border-box; }
+.fb-choose { background: #000; }
+.fb-ov [hidden] { display: none !important; }
+.fb-ov .fb-stage { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.fb-ov .fb-shot { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.fb-ov .fb-dim { position: absolute; inset: 0; background: rgba(0,0,0,.32); pointer-events: none; }
+.fb-ov .fb-dim.cut { background: transparent; }
+.fb-ov .fb-sel { position: absolute; border: 2px solid #ffe14d; border-radius: 3px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.45); pointer-events: none; }
+.fb-ov .fb-bar { position: absolute; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px;
+  background: rgba(16,18,24,.92); border: 1px solid rgba(255,255,255,.18); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.4); max-width: calc(100vw - 16px); cursor: default; transition: opacity .15s; }
+.fb-ov .fb-bar.away { opacity: 0; pointer-events: none; }
+.fb-ov .fb-tip { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fb-ov .fb-b { height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #e8eaef; font: inherit; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+.fb-ov .fb-b:hover { background: rgba(255,255,255,.16); }
+.fb-ov .fb-b:disabled { opacity: .55; cursor: default; }
+.fb-ov .fb-prim { background: #4fb3ff; border-color: #4fb3ff; color: #001522; font-weight: 600; }
+.fb-ov .fb-prim:hover { background: #7cc6ff; }
+.fb-ov .fb-link { background: transparent; border-color: transparent; color: #8fcbff; padding: 0 6px; }
+.fb-ov .fb-link.on { color: #fff; text-decoration: underline; }
+/* the note */
+.fb-formwrap { background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 12px; -webkit-user-select: text; user-select: text; }
+.fb-ov .fb-card { width: min(560px, 100%); max-height: calc(100dvh - 24px); overflow-y: auto; background: #151922; border: 1px solid rgba(255,255,255,.16); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+.fb-ov .fb-head { display: flex; align-items: center; gap: 10px; padding: 10px 8px 6px 16px; }
+.fb-ov .fb-head b { font-size: 15px; }
+.fb-ov .fb-where { flex: 1; min-width: 0; color: #9aa1ad; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fb-ov .fb-x { width: 34px; height: 34px; border: none; background: transparent; color: #9aa1ad; font-size: 22px; line-height: 1; border-radius: 8px; cursor: pointer; }
+.fb-ov .fb-x:hover { background: rgba(255,255,255,.1); color: #fff; }
+.fb-ov .fb-body { padding: 4px 16px 8px; display: flex; flex-direction: column; gap: 10px; }
+.fb-ov .fb-prev { display: block; max-width: 100%; max-height: 34vh; margin: 0 auto; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: #000; }
+.fb-ov .fb-noshot { color: #ffb347; font-size: 12.5px; }
+.fb-ov .fb-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
+.fb-ov .fb-kind { height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,.2); background: transparent; color: #cfd4dc; font: inherit; font-size: 13px; cursor: pointer; touch-action: manipulation; }
+.fb-ov .fb-kind.on { background: #ffe14d; border-color: #ffe14d; color: #1d1a00; font-weight: 600; }
+.fb-ov textarea.fb-note, .fb-ov .fb-card input.fb-name[type=text] { width: 100%; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: #0d1016; color: #e8eaef; font: inherit; font-size: 16px; padding: 8px 10px; height: auto; }   /* 16 px: no zoom-in on iPhone */
+.fb-ov .fb-note { resize: vertical; min-height: 92px; }
+.fb-ov textarea.fb-note:focus, .fb-ov .fb-card input.fb-name[type=text]:focus { outline: 2px solid #4fb3ff; outline-offset: -1px; }
+.fb-ov .fb-msg { font-size: 12.5px; min-height: 0; }
+.fb-ov .fb-msg.err { color: #ff8a80; }
+.fb-ov .fb-foot { display: flex; align-items: center; gap: 8px; padding: 6px 16px 14px; flex-wrap: wrap; }
+.fb-ov .fb-grow { flex: 1; }
+.fb-ov .fb-thanks { font-size: 16px; font-weight: 600; color: #9effa8; padding: 8px 0 0; }
+.fb-ov .fb-dimtext { color: #9aa1ad; font-size: 12px; }
+/* sent earlier */
+.fb-ov .fb-list { border-top: 1px solid rgba(255,255,255,.12); padding: 10px 16px 14px; display: flex; flex-direction: column; gap: 8px; }
+.fb-ov .fb-item { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border-radius: 8px; background: rgba(255,255,255,.04); }
+.fb-ov .fb-item.answered { background: rgba(79,179,255,.08); }
+.fb-ov .fb-thumb { width: 84px; height: 56px; object-fit: cover; border-radius: 5px; flex: none; background: #000; }
+.fb-ov .fb-itx { min-width: 0; flex: 1; }
+.fb-ov .fb-itop { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.fb-ov .fb-inote { white-space: pre-wrap; word-break: break-word; font-size: 13px; margin-top: 2px; }
+.fb-ov .fb-answer { margin-top: 5px; padding: 5px 8px; border-left: 3px solid #4fb3ff; background: rgba(79,179,255,.08); border-radius: 0 6px 6px 0; font-size: 13px; white-space: pre-wrap; }
+.fb-ov .fb-st { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; background: #3a3f4a; color: #e8eaef; text-transform: uppercase; letter-spacing: .03em; }
+.fb-ov .fb-st.st-open { background: #ffb347; color: #2a1800; }
+.fb-ov .fb-st.st-fixed, .fb-ov .fb-st.st-improved { background: #3fbf6f; color: #00210d; }
+.fb-ov .fb-st.st-explained, .fb-ov .fb-st.st-duplicate, .fb-ov .fb-st.st-hard-to-find { background: #4fb3ff; color: #001522; }
+.fb-ov .fb-st.st-minimal, .fb-ov .fb-st.st-too-big { background: #b9a3ff; color: #160d33; }
+/* the button: in the viewer's play bar, in a page's own bar, or floating */
+.fb-barbtn { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+.fb-barbtn svg { width: 18px; height: 18px; }
+body.phone .fb-barbtn { padding: 0 7px; }
+body.phone .fb-barbtn .fb-lab, body.ui-folded .fb-barbtn { display: none; }
+#fbBtn.on { opacity: .6; }
+.fb-btn-slot { display: inline-flex; align-items: center; gap: 6px; }
+.fb-btn-slot svg { width: 18px; height: 18px; }
+.fb-float { position: fixed; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 50; display: inline-flex; align-items: center; gap: 6px;
+  height: 40px; padding: 0 14px 0 10px; border-radius: 20px; border: 1px solid rgba(255,255,255,.2); background: #151922; color: #e8eaef; font: 600 13px "Segoe UI", system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.3); cursor: pointer; }
+.fb-float svg { width: 20px; height: 20px; }
+@media (max-width: 520px) {
+  .fb-formwrap { align-items: flex-end; padding: 0; }
+  .fb-ov .fb-card { width: 100%; border-radius: 14px 14px 0 0; max-height: 92dvh; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .fb-ov .fb-tip { font-size: 13px; }
+  .fb-ov .fb-bar { gap: 6px; padding: 5px 5px 5px 10px; }
+  .fb-ov .fb-b { padding: 0 10px; }
+}
