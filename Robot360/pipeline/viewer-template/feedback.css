@@ -100,3 +100,26 @@ button.fb-quiet-inline.fb-btn-slot:hover { opacity: 1; background: rgba(255,255,
 .fb-ov .fb-extra-x:hover { background: #2a3040; }
 .fb-ov .fb-bar .fb-earlier { color: #8fcbff; }
 .fb-ov .fb-earliercard .fb-list { border-top: none; max-height: 60dvh; overflow-y: auto; }
+/* sent earlier: cut long notes and answers in the list; an opened item; a picture large (Hafiz 9 Dec) */
+.fb-ov .fb-item { cursor: pointer; }
+.fb-ov .fb-item:hover, .fb-ov .fb-item:focus-visible { outline: 1px solid rgba(79,179,255,.6); }
+.fb-ov .fb-thumb { cursor: zoom-in; }
+.fb-ov .fb-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.fb-ov .fb-openhint { color: #8fcbff; font-size: 12px; white-space: nowrap; }
+.fb-ov .fb-allsent { align-self: flex-start; padding-left: 0; }
+.fb-ov .fb-detail { display: flex; flex-direction: column; gap: 8px; }
+.fb-ov .fb-dnote { white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.45; }
+.fb-ov .fb-dpics { display: flex; flex-wrap: wrap; gap: 8px; }
+.fb-ov .fb-dpic { height: 92px; max-width: 160px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(255,255,255,.16); background: #000; cursor: zoom-in; }
+.fb-ov .fb-dpic.fb-dmain { width: 100%; max-width: 100%; height: auto; max-height: 40dvh; object-fit: contain; }
+.fb-ov .fb-danswer { font-size: 14px; line-height: 1.45; }
+.fb-ov .fb-did { font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+.fb-lb { position: fixed; inset: 0; z-index: 2147483647; background: rgba(5,7,10,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; box-sizing: border-box; cursor: zoom-out; }
+.fb-lb-img { max-width: 100%; max-height: calc(100dvh - 70px); object-fit: contain; border-radius: 6px; box-shadow: 0 8px 40px #000; cursor: default; background: #000; }
+.fb-lb-cap { color: #cfd4dc; font: 13px "Segoe UI", system-ui, sans-serif; }
+.fb-lb-b { position: absolute; width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(255,255,255,.3); background: rgba(20,24,32,.85); color: #fff; font-size: 26px; line-height: 1; cursor: pointer; }
+.fb-lb-b:hover { background: rgba(79,179,255,.3); }
+.fb-lb-prev { left: 14px; top: 50%; transform: translateY(-50%); }
+.fb-lb-next { right: 14px; top: 50%; transform: translateY(-50%); }
+.fb-lb-x { right: 14px; top: 14px; font-size: 22px; }
+.fb-ov .fb-answer.fb-clamp { padding-bottom: 0; border-bottom: 5px solid transparent; }   /* the padding would show the cut line */
