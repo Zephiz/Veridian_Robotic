@@ -1,4 +1,5 @@
 // layout.js - the viewer's screen layout (loaded last): the 360 view gets nearly the whole screen.
+//  - top left: "‹ Site" back to the run's site (when it has one) and Feedback (feedback.js)
 //  - left icon rail: view (follow / lock, look ahead, point cloud), notes (new note, list), share, display, full
 //    screen, help; a tooltip on hover, a short label under each icon for tablets
 //  - right edge strip: zoom in / out and measure
@@ -28,7 +29,7 @@ const ICON = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
   ruler: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
-  runs: '<rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
   robot: '<rect x="6" y="8" width="12" height="9" rx="2"/><circle cx="10" cy="12.5" r="1"/><circle cx="14" cy="12.5" r="1"/><path d="M12 8V5M8 17v3M16 17v3"/>',
   free: '<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>',
   top: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/>',
@@ -99,13 +100,19 @@ const gOut = group();
 for (const [id, icon, label] of [['shareBtn', 'share', 'Share'], ['dispBtn', 'sun', 'Display']]) { const b = $(id); if (b) { dress(b, icon, label); gOut.append(b.parentElement); } }
 if ($('fsBtn')) gOut.append(dress($('fsBtn'), 'full', 'Full'));
 gOut.append(dress($('helpBtn'), 'help', 'Help', 'Help (H)'));
-// "All runs" (Hafiz 8 Dec): this run's site in the site viewer, when the run belongs to one and it can be opened here.
-// Not inside the site viewer itself (/run/<id>/), whose run bar already has "‹ Site".
+// "‹ Site" (Hafiz 9 Dec, was "All runs" on the rail, 8 Dec): back to this run's site in the site viewer, top left like
+// the compare page's "‹ Site", with the site and floor beside it. Only when the run belongs to a site that can be
+// opened here, and not inside the site viewer itself (/run/<id>/), whose run bar already has "‹ Site". On a phone the
+// top left is the run box, so there it is the rail's first button. The Feedback button (feedback.js) joins this row.
+const topL = mk('div', 'ly-topl'); topL.id = 'lyTopL'; document.body.append(topL);
 if (!/^\/run\//.test(location.pathname)) fetch('api/site-link').then(r => r.ok ? r.json() : {}).then(S => {
   if (!S || !S.site) return;
-  const a = dress(mk('a'), 'runs', 'All runs', `Every run of ${S.site}${S.floor ? ' · ' + S.floor : ''}: compare at the stops, issues across runs, run reports (site viewer)`);
-  a.id = 'lyRuns'; a.href = 'site'; a.addEventListener('click', () => { a.classList.add('on'); a.querySelector('.ly-lab').textContent = 'Opening…'; });
-  const g = mk('div', 'ly-grp'); g.append(a); rail.prepend(g);
+  const tip = `Back to the site: every run of ${S.site}${S.floor ? ' · ' + S.floor : ''}, compare at the stops, issues across runs, run reports`;
+  const opening = el => el.addEventListener('click', () => { el.classList.add('on'); topL.classList.add('opening'); });
+  const back = mk('a', 'ly-back', '‹ Site'); back.id = 'lySite'; back.href = 'site'; back.title = tip; opening(back);
+  const bar = mk('div', 'ly-sitebar'); bar.append(back, mk('span', 'ly-sitename', `${S.site}${S.floor ? ' · ' + S.floor : ''}`)); topL.prepend(bar);
+  const a = dress(mk('a'), 'back', 'Site', tip); a.id = 'lyRuns'; a.href = 'site'; opening(a);
+  const g = mk('div', 'ly-grp ly-phoneonly'); g.append(a); rail.prepend(g);
 }).catch(() => { });
 
 // ---------------- right edge: zoom and measure ----------------

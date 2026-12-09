@@ -2,7 +2,7 @@
 // viewer) and the Capture Wizard. Load it last on the page, with feedback.css.
 //  1. Feedback takes a picture of the whole screen at once (the page stands still while you choose)
 //  2. drag a box around what you mean (or "Whole screen")
-//  3. highlight on the picture if you like (see-through yellow pen; Undo, Clear), say what it is (something wrong /
+//  3. highlight on the picture if you like (see-through pen: red, yellow or blue; Undo, Clear), say what it is (something wrong /
 //     idea / question), write a note, a name if you like (typed, never filled in)
 //  4. Send: POST /api/feedback with the cropped picture (JPEG) and where you were: the page, run, video time, mode
 //     (360 / Cloud / BIM), view direction and a link back to it, browser, screen size (the server adds the code
@@ -224,7 +224,7 @@ function shoot() {
 // ---------------------------------------------------------------- the button
 let btn = null;
 // Out of the way of the controls people use (Hafiz 9 Dec: not beside the important buttons on the right):
-//  - 360 viewer: a small quiet button top left, beside the rail; on a phone the last button of the rail (after Help)
+//  - 360 viewer: a small quiet button top left, beside the rail, after "‹ Site"; on a phone the last button of the rail
 //  - pages with a data-feedback-slot (site page, compare page: the left of their top bar) put it there
 //  - other pages (the wizard): a small quiet button in the bottom left corner
 function mount() {
@@ -237,7 +237,8 @@ function mount() {
     const place = () => {   // phones (mobile.js sets body.phone, also when the phone turns): in the rail; else the corner
       const phone = document.body.classList.contains('phone');
       if (phone && btn.parentElement !== L.rail.lastElementChild) { btn.className = 'ly-btn'; btn.innerHTML = `${ICON}<span class="ly-lab">Feedback</span>`; L.rail.lastElementChild.append(btn); }
-      if (!phone && btn.parentElement !== document.body) { btn.className = 'fb-quiet fb-tl'; btn.innerHTML = `${ICON}<span>Feedback</span>`; document.body.append(btn); }
+      const home = $('lyTopL') || document.body;   // layout.js's top-left row, after "‹ Site"
+      if (!phone && btn.parentElement !== home) { btn.className = 'fb-quiet fb-tl'; btn.innerHTML = `${ICON}<span>Feedback</span>`; home.append(btn); }
     };
     place(); new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     return;
@@ -305,9 +306,11 @@ function crop(b) {   // the box (CSS px) out of the screen picture, at most MAX_
 }
 
 // ---------------------------------------------------------------- the highlighter (Hafiz 9 Dec)
-// Draw on the marked picture with a see-through yellow pen (finger or mouse); Undo takes back the last line, Clear all.
-// Lines are kept as points from 0 to 1 across the picture, so they land in the same place on the full-size JPEG sent.
-const INK = 'rgba(255,221,0,0.45)';
+// Draw on the marked picture with a see-through pen (finger or mouse): red, yellow or blue (Hafiz 9 Dec: red first);
+// Undo takes back the last line, Clear all. Lines are kept as points from 0 to 1 across the picture, so they land in
+// the same place on the full-size JPEG sent.
+const INKS = [['red', 'rgba(255,40,40,0.6)'], ['yellow', 'rgba(255,221,0,0.5)'], ['blue', 'rgba(40,140,255,0.55)']];
+let inkNow = 0;   // the colour stays chosen for the next feedback on this page
 function highlighter(src) {
   const el = mk('div', 'fb-inkwrap'), box = mk('div', 'fb-prevbox'), im = mk('img', 'fb-prev'), cv = mk('canvas', 'fb-ink');
   im.src = src; im.alt = 'The part of the screen you marked'; im.draggable = false;
@@ -316,16 +319,18 @@ function highlighter(src) {
   const hint = mk('span', 'fb-dimtext', 'Draw on the picture to highlight');
   const undo = mk('button', 'fb-b fb-small', 'Undo'), clr = mk('button', 'fb-b fb-small', 'Clear');
   undo.type = clr.type = 'button';
-  tools.append(mk('span', 'fb-pen'), hint, mk('span', 'fb-grow'), undo, clr);
+  const pens = INKS.map(([name, col], i) => { const b = mk('button', 'fb-pen' + (i === inkNow ? ' on' : '')); b.type = 'button'; b.title = `${name[0].toUpperCase() + name.slice(1)} pen`; b.setAttribute('aria-label', b.title); b.style.background = col.replace(/[\d.]+\)$/, '1)');
+    b.onclick = () => { inkNow = i; pens.forEach((p, k) => p.classList.toggle('on', k === i)); }; return b; });
+  tools.append(...pens, hint, mk('span', 'fb-grow'), undo, clr);
   el.append(box, tools);
   const lines = []; let cur = null;
   const width = (w, h) => Math.max(6, Math.min(w, h) * 0.035);   // a highlighter, not a pen
   function stroke(c, w, h, L) {
-    if (!L.length) return;
-    c.lineCap = c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = width(w, h);
-    c.beginPath(); c.moveTo(L[0][0] * w, L[0][1] * h);
-    if (L.length === 1) c.lineTo(L[0][0] * w + 0.1, L[0][1] * h);   // a dot
-    for (const p of L.slice(1)) c.lineTo(p[0] * w, p[1] * h);
+    if (!L.pts.length) return;
+    c.lineCap = c.lineJoin = 'round'; c.strokeStyle = INKS[L.ink][1]; c.lineWidth = width(w, h);
+    const P = L.pts; c.beginPath(); c.moveTo(P[0][0] * w, P[0][1] * h);
+    if (P.length === 1) c.lineTo(P[0][0] * w + 0.1, P[0][1] * h);   // a dot
+    for (const p of P.slice(1)) c.lineTo(p[0] * w, p[1] * h);
     c.stroke();   // one stroke per line: it doesn't darken where it crosses itself
   }
   function paint() {
@@ -338,8 +343,8 @@ function highlighter(src) {
   }
   im.addEventListener('load', paint); new ResizeObserver(paint).observe(im);
   const at = ev => { const r = im.getBoundingClientRect(); return [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)]; };
-  cv.addEventListener('pointerdown', ev => { ev.preventDefault(); cv.setPointerCapture(ev.pointerId); cur = [at(ev)]; lines.push(cur); paint(); });
-  cv.addEventListener('pointermove', ev => { if (!cur) return; const p = at(ev), q = cur[cur.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.003) { cur.push(p); paint(); } });
+  cv.addEventListener('pointerdown', ev => { ev.preventDefault(); cv.setPointerCapture(ev.pointerId); cur = { ink: inkNow, pts: [at(ev)] }; lines.push(cur); paint(); });
+  cv.addEventListener('pointermove', ev => { if (!cur) return; const p = at(ev), q = cur.pts[cur.pts.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.003) { cur.pts.push(p); paint(); } });
   const end = () => { cur = null; };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   undo.onclick = () => { lines.pop(); paint(); };

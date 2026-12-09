@@ -72,7 +72,10 @@ try {
   await page.waitForFunction(() => !window.__viewer.pv.seeking); await page.waitForTimeout(800);
   const corner = await page.evaluate(() => { const b = document.getElementById('fbBtn'), r = b.getBoundingClientRect(), rail = document.getElementById('lyRail').getBoundingClientRect();
     return { x: r.left, y: r.top, w: r.width, h: r.height, apart: r.left > rail.right || r.bottom < rail.top, inBar: document.getElementById('bar').contains(b) }; });
-  check('Feedback button: small, top left, apart', corner.x < 100 && corner.y < 20 && corner.h <= 30 && corner.apart && !corner.inBar, `${Math.round(corner.w)} x ${Math.round(corner.h)} at ${Math.round(corner.x)},${Math.round(corner.y)}`);
+  const back = await page.evaluate(() => { const a = document.getElementById('lySite'), f = document.getElementById('fbBtn'); if (!a) return null; const r = a.getBoundingClientRect(), q = f.getBoundingClientRect();
+    return { first: r.right <= q.left && Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) < 3, text: a.textContent, name: document.querySelector('.ly-sitename').textContent, railSite: document.getElementById('lyRuns').getClientRects().length }; });
+  if (back) check('"‹ Site" top left, before Feedback', back.first && back.text === '‹ Site' && back.railSite === 0, `${back.text} ${back.name}; rail button hidden on a desktop`);
+  check('Feedback button: small, top left, apart', corner.x < 400 && corner.y < 20 && corner.h <= 30 && corner.apart && !corner.inBar, `${Math.round(corner.w)} x ${Math.round(corner.h)} at ${Math.round(corner.x)},${Math.round(corner.y)}`);
   const real = await page.screenshot({ path: join(SHOTS, '1_viewer_button.png') });
   await page.click('#fbBtn');
   await page.waitForSelector('.fb-choose .fb-shot');
@@ -100,11 +103,11 @@ try {
   const it = await (async () => { const before = items().length; await page.click('.fb-send'); await page.waitForSelector('.fb-thanks', { timeout: 15000 }); const a = items(); return a.length > before ? JSON.parse(readFileSync(join(DIR, a.at(-1)), 'utf8')) : null; })();
   check('saved as <id>.json + <id>.jpg', it && existsSync(join(DIR, it.id + '.jpg')), it ? `${it.id}, picture ${(readFileSync(join(DIR, it.id + '.jpg')).length / 1024).toFixed(0)} KB` : 'nothing written');
   const c = it ? it.context : {};
-  // the line is in the saved picture: yellow along the middle (y 50-55 %) and not where the undone line was (y 20-25 %)
+  // the line is in the saved picture: red (the first pen) along the middle (y 50-55 %) and not where the undone line was (y 20-25 %)
   const yellow = it ? await page.evaluate(async src => { const im = new Image(); im.src = src; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
-    const share = (y0, y1) => { const d = g.getImageData(Math.round(im.width * 0.35), Math.round(im.height * y0), Math.round(im.width * 0.2), Math.max(1, Math.round(im.height * (y1 - y0)))).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 100 && d[i + 1] > 90 && d[i + 2] < d[i] * 0.4) n++; return n / (d.length / 4); };
+    const share = (y0, y1) => { const d = g.getImageData(Math.round(im.width * 0.35), Math.round(im.height * y0), Math.round(im.width * 0.2), Math.max(1, Math.round(im.height * (y1 - y0)))).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 130 && d[i] > d[i + 1] * 1.4 && d[i] > d[i + 2] * 1.6) n++; return n / (d.length / 4); };
     return { mid: share(0.5, 0.55), top: share(0.2, 0.25) }; }, `/api/feedback/${it.id}.jpg`) : { mid: 0, top: 1 };
-  check('highlight saved in the picture', yellow.mid > 0.3 && yellow.top < 0.05 && c.highlights === 1, `yellow ${(yellow.mid * 100).toFixed(0)}% along the line, ${(yellow.top * 100).toFixed(0)}% where the undone one was; highlights ${c.highlights}`);
+  check('highlight saved in the picture (red)', yellow.mid > 0.3 && yellow.top < 0.05 && c.highlights === 1, `red ${(yellow.mid * 100).toFixed(0)}% along the line, ${(yellow.top * 100).toFixed(0)}% where the undone one was; highlights ${c.highlights}`);
   check('context: run, moment, mode, view, link', c.run && Number.isFinite(c.frame) && c.mode === '360' && c.view && /#view=/.test(c.link || ''), `${c.where} · link ${String(c.link || '').replace(/^https?:\/\/[^/]+/, '')}`);
   check('context: device and region', c.window && c.window.w === 1600 && c.region && c.region.w === 650 && /Chrom/.test(c.browser || ''), `${c.browser}, ${c.layout}, region ${c.region && c.region.w}x${c.region && c.region.h}`);
   check('server facts: app, host, name typed', it && it.server && it.server.app === '360 viewer' && it.server.host && it.name === 'Tester', it ? `${it.server.app} on ${it.server.host}, code ${it.server.code ? it.server.code.commit : '-'}` : '');
@@ -149,6 +152,8 @@ try {
   const ph = await open(BASE, { width: 390, height: 844 }, { hasTouch: true, isMobile: true, deviceScaleFactor: 3 });
   const btnBox = await ph.page.evaluate(() => { const b = document.getElementById('fbBtn'); b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = b.getBoundingClientRect();
     return { x: r.x, y: r.y, w: r.width, inRail: document.getElementById('lyRail').contains(b), last: b === document.getElementById('lyRail').lastElementChild.lastElementChild, vis: r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 }; });
+  const phSite = await ph.page.evaluate(() => { const a = document.getElementById('lySite'), b = document.getElementById('lyRuns'); return a ? { top: a.getClientRects().length ? 'shown' : 'none', rail: b && b.getClientRects().length > 0 && document.getElementById('lyRail').firstElementChild.contains(b) } : null; });
+  if (phSite) check('phone: Site is the rail\'s first button', phSite.top === 'none' && phSite.rail);
   check('phone: button last in the rail', btnBox.vis && btnBox.inRail && btnBox.last, `at ${Math.round(btnBox.x)},${Math.round(btnBox.y)} after scrolling the rail`);
   await ph.page.screenshot({ path: join(SHOTS, '7_phone_button.png') });
   await ph.page.tap('#fbBtn'); await ph.page.waitForSelector('.fb-choose .fb-shot');
@@ -156,7 +161,10 @@ try {
   await drag(ph.page, 60, 200, 330, 520);
   await ph.page.waitForSelector('.fb-card .fb-prev');
   const pk = await ph.page.evaluate(() => { const r = document.querySelector('.fb-ink').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  await ph.page.tap('.fb-pen[title="Blue pen"]');
   await drag(ph.page, pk.x + pk.w * 0.2, pk.y + pk.h * 0.3, pk.x + pk.w * 0.7, pk.y + pk.h * 0.6);
+  const blueOn = await ph.page.evaluate(() => document.querySelector('.fb-pen.on').title);
+  check('phone: pick another pen colour', blueOn === 'Blue pen', blueOn);
   await ph.page.fill('.fb-note', 'Phone: the plan covers the view');
   await ph.page.screenshot({ path: join(SHOTS, '9_phone_note.png') });
   const card = await ph.page.evaluate(() => { const r = document.querySelector('.fb-card').getBoundingClientRect(); return { l: r.left, r: r.right, b: r.bottom, h: innerHeight, w: innerWidth }; });

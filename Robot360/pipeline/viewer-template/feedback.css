@@ -36,7 +36,11 @@
 .fb-ov .fb-prev { display: block; max-width: 100%; max-height: 34vh; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: #000; -webkit-user-select: none; user-select: none; }
 .fb-ov .fb-ink { position: absolute; left: 0; top: 0; cursor: crosshair; touch-action: none; border-radius: 8px; }
 .fb-ov .fb-inktools { display: flex; align-items: center; gap: 6px; }
-.fb-ov .fb-pen { width: 14px; height: 14px; border-radius: 3px; background: rgba(255,221,0,.8); flex: none; }
+.fb-ov .fb-inktools .fb-pen { width: 22px; height: 22px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); flex: none; cursor: pointer; touch-action: manipulation; }
+.fb-ov .fb-inktools .fb-pen.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+body.touch .fb-ov .fb-inktools .fb-pen { width: 30px; height: 30px; }
+.fb-ov .fb-inktools { flex-wrap: wrap; }
+@media (max-width: 520px) { .fb-ov .fb-inktools .fb-dimtext { flex-basis: 100%; order: -1; } }   /* the hint on its own line above the pens */
 .fb-ov .fb-b.fb-small { height: 26px; padding: 0 10px; font-size: 12px; }
 body.touch .fb-ov .fb-b.fb-small { height: 32px; }
 .fb-ov .fb-noshot { color: #ffb347; font-size: 12.5px; }
@@ -77,7 +81,8 @@ body.touch button.fb-quiet { height: 32px; border-radius: 16px; }   /* finger-si
 .fb-quiet.fb-bl { left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 .fb-quiet.fb-light { background: rgba(255,255,255,.85); border-color: #d5dae0; color: #5b6470; }
 .fb-quiet.fb-light:hover { background: #fff; color: #222; }
-body.ui-folded .fb-quiet.fb-tl { display: none; }   /* Tab / ▾ hides the controls: this too */
+body.ui-folded .fb-quiet.fb-tl { display: none; }
+.ly-topl .fb-quiet.fb-tl { position: static; }   /* in layout.js's top-left row */   /* Tab / ▾ hides the controls: this too */
 button.fb-quiet-inline.fb-btn-slot { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; font-size: 12px; background: transparent; border-color: transparent; opacity: .75; }
 button.fb-quiet-inline.fb-btn-slot:hover { opacity: 1; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.12); }
 @media (max-width: 520px) {
