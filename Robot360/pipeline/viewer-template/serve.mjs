@@ -11,7 +11,7 @@
 //   sessions folder, or the one given with --session <name or folder> (env PREVIEW_SESSION).
 // - /api/rooms stores named rooms drawn on the floor plan in data/rooms.json; /thumb?s=<second> is a small 360 frame
 //   for the floor-plan hover preview when the pipeline has not written data/thumbs
-// - /site opens this run's site in the site viewer ("All runs" in the rail; /api/site-link says whether it can)
+// - /site opens this run's site in the site viewer ("‹ Site" top left; /api/site-link says whether it can)
 // - data/bim/* is the design model for BIM compare (bim.js): this session's own (data/bim/model.json, from
 //   "robot360 bim import --session") or else its floor's, shared by every run on it
 //   (<data>/sites/<site>/bim/<floor>/, from session.json "site" and "floor"); /api/bim/align and
@@ -154,7 +154,7 @@ function bimDir() {
   } catch { }
   return own;
 }
-// ---------- "All runs": this run's site in the site viewer (Hafiz 8 Dec) ----------
+// ---------- "‹ Site" (was "All runs"): this run's site in the site viewer (Hafiz 8 Dec) ----------
 // The session's site and floor come from its session.json (the folder above the viewer). The site viewer is the
 // pipeline's site-viewer/serve.mjs: found next to the template, at the path the pipeline wrote into viewer.json, or in
 // the usual Veridian_Robotic folders. If one already runs for this site it is reused, else it is started (minimised
@@ -176,7 +176,7 @@ async function runningSite(site) {      // the port of a site viewer already sho
   return 0;
 }
 async function openSite(req, res) {
-  const S = siteOf(), page = (code, msg) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><meta charset="utf-8"><title>All runs</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:560px;margin:60px auto">${msg}<p><a href="/">Back to the 360 view</a></p>`); };
+  const S = siteOf(), page = (code, msg) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(`<!doctype html><meta charset="utf-8"><title>Site</title><body style="font:15px/1.5 system-ui,sans-serif;max-width:560px;margin:60px auto">${msg}<p><a href="/">Back to the 360 view</a></p>`); };
   if (!S) return page(404, '<h3>This run is not part of a site.</h3><p>Add "site" and "floor" to its session.json, then process it again.</p>');
   const host = String(req.headers.host || '127.0.0.1').replace(/:\d+$/, ''), go = p => { res.writeHead(302, { Location: `http://${host}:${p}/${S.floor ? '?floor=' + encodeURIComponent(S.floor) : ''}` }); res.end(); };
   let p = await runningSite(S.site); if (p) return go(p);
@@ -255,7 +255,7 @@ async function notesApi(req, res, url) {
       }
     }
     if (url.pathname === '/api/share' && req.method === 'GET') return json(res, 200, await shareInfo({ port, host: HOST }));
-    if (url.pathname === '/api/site-link' && req.method === 'GET') {   // the "All runs" button shows only when this can open
+    if (url.pathname === '/api/site-link' && req.method === 'GET') {   // "‹ Site" shows only when this can open
       const S = siteOf(); return json(res, 200, S && (siteServer() || await runningSite(S.site)) ? S : {});
     }
     const m = /^\/api\/snapshot\/([A-Za-z0-9_-]{1,64})\.jpg$/.exec(url.pathname);

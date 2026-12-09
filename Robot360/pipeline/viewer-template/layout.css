@@ -69,3 +69,17 @@ body.cloud-on #hud .cloud-free-row:empty { display: none; }
 /* the rail sits in the space above the run box (which grows when its details are open); it scrolls if it must */
 body.ly .ly-rail { top: calc((100vh - var(--barH, 76px) - var(--pillH, 42px) - 8px) / 2); max-height: calc(100vh - var(--barH, 76px) - var(--pillH, 42px) - 24px); overflow-y: auto; scrollbar-width: none; }
 @media (max-height: 820px) { body.cloud-on .ly-rail .ly-btn { min-height: 36px; padding-top: 3px !important; } body.cloud-on .ly-sw .ly-btn { min-height: 34px; } }
+/* top left (Hafiz 9 Dec): "‹ Site" back to the site, its name, Feedback; beside the rail, which reaches the top on a tablet */
+.ly-topl { position: fixed; left: calc(var(--railW, 64px) + 14px); top: 10px; z-index: 5; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.ly-topl > * { pointer-events: auto; }
+.ly-topl:empty { display: none; }
+.ly-sitebar { display: flex; align-items: center; gap: 8px; padding: 3px 12px 3px 3px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); backdrop-filter: blur(8px); }
+.ly-back { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); background: rgba(255,255,255,.07); color: var(--acc); text-decoration: none; font-size: 13px; }
+.ly-back:hover { background: rgba(255,255,255,.14); }
+.ly-back.on { background: var(--acc); color: #001522; }
+.ly-sitename { font-weight: 600; font-size: 13px; color: var(--fg); white-space: nowrap; max-width: 30vw; overflow: hidden; text-overflow: ellipsis; }
+body.touch .ly-back { height: 36px; }
+body:not(.phone) .ly-phoneonly { display: none !important; }
+body.phone .ly-topl .ly-sitebar { display: none; }
+body.ui-folded .ly-topl { display: none; }
+body:not(.phone) .ly-phoneonly + .ly-grp { border-top: none; padding-top: 0; margin-top: 0; }
