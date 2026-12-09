@@ -16,7 +16,7 @@ How it works inside: docs\HOW_IT_WORKS.md. Robot and camera details: docs\HARDWA
 
 
 NEW LAPTOP SETUP (to record or process)
-  1. winget install OpenJS.NodeJS.LTS   and   winget install Gyan.FFmpeg   and   winget install Git.Git
+  1. winget install OpenJS.NodeJS.LTS (Node 22.13 or newer; on an older one: winget upgrade OpenJS.NodeJS.LTS)   and   winget install Gyan.FFmpeg   and   winget install Git.Git
      Recording laptops also: winget install Python.Python.3.12   then (new window)   python -m pip install bleak
      (the wizard drives the X5 over Bluetooth with it; without it, the X5 goes over its Wi-Fi, slower)
   2. git clone https://github.com/Zephiz/Veridian_Robotic  to the Desktop (not inside Google Drive)

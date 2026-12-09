@@ -23,6 +23,7 @@ import { SESSIONS, DATA_ROOT, SITES, MAPS as MAPLIB, DATA_SOURCE, DATA_CONF, DAT
 import { spacePlan } from '../lib/space.mjs';
 import { saveMap, useMap, listLibrary, acceptAlign, readFloor, floorDir } from '../lib/maplib.mjs';
 import { findStitcher } from '../lib/stitch.mjs';
+import { sqliteSupport } from '../lib/bag.mjs';
 import net from 'node:net';
 import { withX5, wlanSsid, LOCK } from '../lib/x5wifi.mjs';
 import * as ble from '../lib/x5ble.mjs';
@@ -1039,7 +1040,7 @@ const actions = {
   async preflight({ session }) {
     const dir = sessionDir(session), f = folderStatus(dir), row = (name, ok, detail, need = true) => ({ name, ok, detail, need });
     const tool = async t => { const r = await run(t, ['-version'], { timeoutMs: 20000 }); return r.code === 0 ? r.out.split('\n')[0].slice(0, 60) : null; };
-    const [ff, fp] = await Promise.all([tool('ffmpeg'), tool('ffprobe')]);
+    const [ff, fp, sq] = await Promise.all([tool('ffmpeg'), tool('ffprobe'), sqliteSupport()]);
     let sdk = null, sdkErr = ''; try { sdk = findStitcher(); } catch (e) { sdkErr = e.message; }
     const fetch = await run('git', ['fetch', '-q'], { cwd: PIPE, timeoutMs: 30000 }), behind = await run('git', ['rev-list', '--count', 'HEAD..@{u}'], { cwd: PIPE, timeoutMs: 10000 });
     const nBehind = fetch.code === 0 && behind.code === 0 ? Number(behind.out.trim()) : null;
@@ -1047,6 +1048,8 @@ const actions = {
     const rows = [
       row('Session files (Google Drive)', !missing.length, missing.length ? `missing: ${missing.join(', ')}. If they are in Drive on the recording laptop, Drive is still bringing them here.` : `all here (${DATA_ROOT})`),
       row('Stitched 360 video', !!f.exportFile || !!sdk, f.exportFile ? basename(f.exportFile) : sdk ? 'Process stitches it (4K) with the SDK on this computer' : 'not yet, and no SDK on this computer (see Try this under Stitch the 360 video)'),
+      // the robot's path recording (robot\<session>\*.db3) is read with node:sqlite (lib/bag.mjs); 9 Dec: 22.9 on the laptop
+      row('Node.js (reads the robot path)', !!sq || !f.has.bag, sq === 'built-in' ? process.version : sq ? `${process.version}: works (read with --experimental-sqlite); updating is better: winget upgrade OpenJS.NodeJS.LTS` : `${process.version} is too old to read the robot's path recording: winget upgrade OpenJS.NodeJS.LTS, then reopen the wizard`, !!f.has.bag),
       row('ffmpeg and ffprobe', !!(ff && fp), ff && fp ? ff : 'not found: install ffmpeg (winget install Gyan.FFmpeg) and reopen the wizard'),
       ...spaceRows(dir, f),
       row('Code up to date', nBehind === 0, nBehind == null ? 'could not check (offline?)' : nBehind ? `${nBehind} update(s) waiting: run git pull and reopen the wizard` : 'yes', false),

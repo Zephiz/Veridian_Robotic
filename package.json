@@ -14,6 +14,7 @@
     "test:feedback": "node Robot360/pipeline/test/feedback-store.mjs",
     "test:space": "node Robot360/pipeline/test/space-synthetic.mjs",
     "test:navlog": "node Robot360/pipeline/test/navlog-fake.mjs",
+    "test:wizard-clear": "node Robot360/pipeline/test/wizard-clear-browser.mjs",
     "wizard": "node Robot360/pipeline/wizard/server.mjs",
     "check": "node Robot360/pipeline/robot-check.mjs",
     "new": "node Robot360/pipeline/new-session.mjs",

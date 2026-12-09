@@ -298,7 +298,7 @@ function liveUpdate() {
 // says what came out of each stage. The whole log stays below it.
 const STAGE_RESULT = { 9: /gyro drift corrected/, 1: /X5 original/, 11: /^Done in/, 3: /robot_t = x5_t/, 4: /x \d+, [\d.]+ fps/, 6: /sound|picture motion/, 7: /gyro clock/, 8: /front_t =|cam_t =|front-camera video/, 10: /camera|height|fit/i };
 // the stages still to come, named as process-session.mjs names them
-const STAGE_NAMES = ['Finding the recordings', 'Reading the robot map', 'Syncing the X5 to the robot (gyro vs. robot turns)', 'Getting the stitched 360 export',
+const STAGE_NAMES = ['Finding the recordings', 'Reading the robot map and path', 'Syncing the X5 to the robot (gyro vs. robot turns)', 'Getting the stitched 360 export',
   'Making the 4K playback copy', 'Checking the export starts at the first recorded frame', 'Tracking which way the robot faces in every frame', 'Syncing the front camera',
   'Building the robot track', 'Fitting the camera position to the lidar map', 'Writing the viewer and the QA report'];
 function warnCount(tail) {      // "! " lines of the last run only (the log can hold earlier runs)
@@ -317,9 +317,11 @@ function stagesHtml(tail, running) {
     const warns = all.filter(l => l.startsWith('! ')).map(l => l.slice(2)), body = all.filter(l => !l.startsWith('! '));
     const cur = !next && running, failed = !next && !running && body.some(l => /^ERROR:/.test(l)), warned = !failed && !cur && warns.length;
     const pct = cur ? (/^(.+?) (\d+)%$/.exec(body.at(-1) || '') || null) : null;
-    const res = (STAGE_RESULT[n] && [...body].reverse().find(l => STAGE_RESULT[n].test(l) && !/%$/.test(l))) || [...body].reverse().find(l => !/\d+%$/.test(l) && !/^ERROR:/.test(l)) || '';
+    // a stopped stage says why on its own row (9 Dec: "Reading the robot map" showed only ✗, the reason was in the log below)
+    const err = failed ? (body.find(l => /^ERROR:/.test(l)) || '').replace(/^ERROR:\s*/, '') : '';
+    const res = err ? err : (STAGE_RESULT[n] && [...body].reverse().find(l => STAGE_RESULT[n].test(l) && !/%$/.test(l))) || [...body].reverse().find(l => !/\d+%$/.test(l) && !/^ERROR:/.test(l)) || '';
     rows.push(`<tr><td class="mk ${failed ? 'no' : cur ? '' : warned ? 'warn' : 'yes'}">${failed ? '✗' : cur ? '<span class="spin"></span>' : warned ? '!' : '✓'}</td><td><b>${esc(s.title)}</b></td>` +
-      `<td class="note">${cur && pct ? esc(pct[1]) + ' ' + pct[2] + '%' : esc(res.replace(/[A-Z]:\\.*\\/, '').slice(0, 160))}${warns.map(warnTip).join('')}</td></tr>`);
+      `<td class="note"${err ? ' style="color:var(--bad)"' : ''}>${cur && pct ? esc(pct[1]) + ' ' + pct[2] + '%' : esc(res.replace(/[A-Z]:\\.*\\/, '').slice(0, err ? 400 : 160))}${warns.map(warnTip).join('')}</td></tr>`);
   }
   return '<table class="st">' + rows.join('') + '</table>';
 }
@@ -401,13 +403,40 @@ function copyText(t, btn) {
 }
 function outBox(id) {
   const o = S.outputs[id]; if (!o) return '';
-  const head = `<div class="verdict ${o.cls}"><button class="clr" onclick="clearOut('${id}')" title="Only empties this result on the page">Clear</button>${esc(o.verdict)}</div>`
+  const head = `<div class="verdict ${o.cls}"><button class="clr" onclick="clearOut('${id}')" title="Empties this result on the page (and stops waiting for a check still running for it)">Clear</button>${esc(o.verdict)}</div>`
     + (o.cls === 'bad' || o.cls === 'warn' ? fixHtml(`${o.verdict}\n${o.out || ''}`, id) : '');
   return head + (!o.out ? '' : o.cls === 'bad' ? `<details class="err"><summary>Details</summary><pre class="out">${esc(o.out)}</pre></details>` : `<pre class="out">${esc(o.out)}</pre>`);
 }
-function clearOut(id) { delete S.outputs[id]; save(); render(); }
-async function busy(btn, label, fn) { const o = btn.textContent; btn.disabled = true; btn.textContent = label; btn.classList.add('spin'); try { await fn(); } catch (e) { alert(e.message + fixText(e.message, 'alert')); } finally { btn.disabled = false; btn.textContent = o; btn.classList.remove('spin'); } }
-function setOut(id, verdict, cls, out) { S.outputs[id] = { verdict, cls, out, at: Date.now() }; save(); render(); }
+function clearOut(id) { dropRunning([id]); delete S.outputs[id]; save(); render(); }
+// Buttons waiting for an answer. Kept here, not only on the button, because render() rebuilds the card: the button of a
+// check still running stays busy after any re-render. Clear (one box, or the results on this page) stops waiting for the
+// read-only ones writing to the cleared boxes (Check robot, Check X5, Is it recording?): their button is free again and
+// their answer is not shown when it comes (Hafiz 9 Dec: Clear left Check X5 "Talking to the X5…" and its answer came back).
+// What they started still finishes by itself (a Check X5 Wi-Fi hop always brings the laptop back to the robot Wi-Fi).
+// Start, stop and delete keep going and keep showing their answer: it says what happened on the robot and the X5.
+const RUNNING = []; let CLEAR_NOTE = '';
+function markBusy(b, label) { if (b.dataset.idle == null) b.dataset.idle = b.textContent; b.disabled = true; b.textContent = label; b.classList.add('spin'); }
+function markIdle(b) { if (b.dataset.idle != null) { b.textContent = b.dataset.idle; delete b.dataset.idle; } b.disabled = false; b.classList.remove('spin'); }
+const buttonsFor = key => key ? [...document.querySelectorAll('button')].filter(b => b.getAttribute('onclick') === key) : [];
+function showRunning() { for (const op of RUNNING) if (!op.dropped) for (const b of buttonsFor(op.key)) markBusy(b, op.label); }
+// opt: { box: the result box it writes, readOnly: true if Clear may stop waiting for it }; fn gets the op: setOut(..., op)
+async function busy(btn, label, fn, opt = {}) {
+  const op = { key: btn.getAttribute('onclick'), name: btn.dataset.idle ?? btn.textContent, label, box: opt.box, readOnly: !!opt.readOnly, dropped: false };
+  RUNNING.push(op); CLEAR_NOTE = ''; markBusy(btn, label); for (const b of buttonsFor(op.key)) markBusy(b, label);
+  try { await fn(op); } catch (e) { if (!op.dropped) alert(e.message + fixText(e.message, 'alert')); }
+  finally {
+    RUNNING.splice(RUNNING.indexOf(op), 1); markIdle(btn);
+    if (!op.dropped && !RUNNING.some(o => o.key === op.key && !o.dropped)) for (const b of buttonsFor(op.key)) markIdle(b);
+  }
+}
+// stop waiting for the read-only checks writing to these boxes; returns what was dropped
+function dropRunning(boxes) {
+  const ops = RUNNING.filter(o => o.readOnly && !o.dropped && boxes.includes(o.box));
+  for (const o of ops) { o.dropped = true; for (const b of buttonsFor(o.key)) markIdle(b); }
+  if (ops.length) CLEAR_NOTE = `Stopped waiting for ${[...new Set(ops.map(o => o.name))].join(', ')}. It finishes by itself in the background; its answer is not shown. Press the button again for a fresh answer.`;
+  return ops;
+}
+function setOut(id, verdict, cls, out, op) { if (op && op.dropped) return; S.outputs[id] = { verdict, cls, out, at: Date.now() }; save(); render(); }
 const where = { laptop: 'Laptop – this page', controller: 'Controller', x5: 'X5 camera', robot: 'At the robot', other: 'Other computer', gaming: 'Processing computer' };
 
 function render() {
@@ -421,7 +450,7 @@ function render() {
   h += `<div class="foot"><span class="row" style="margin:0"><button class="b" onclick="go(${S.step - 1})" ${S.step ? '' : 'disabled'}>← Back</button></span>
         ${S.step < list.length - 1 ? `<button class="b primary" onclick="go(${S.step + 1})">Next: ${esc(val(list[S.step + 1].title))} →</button>` : ''}</div>`;
   document.getElementById('card').innerHTML = h;
-  liveUpdate(); drawCollect();
+  showRunning(); liveUpdate(); drawCollect();
   if (s.kind === 'process' && S.session) { const c = checksState(); if (!c.busy && !c.done) runChecks(); }
 }
 function tickHtml(s, k) { const ch = val(s.checks) || [], c = S.checks[s.id] || {}; return `<label class="tick"><input type="checkbox" ${c[k] ? 'checked' : ''} onchange="tick('${s.id}',${k},this.checked)"> ${esc(ch[k])}</label>`; }
@@ -456,7 +485,7 @@ function body(s) {
         <div>Start over: stops everything, then deletes or sets aside only what this start recorded (you see the list first). Delete also deletes this attempt's X5 clip (only that clip); set aside leaves it on the card. Then bring the robot back to the start and start again here.</div>
         <div class="row"><button class="b danger" onclick="discardRun(this, true)">Stop all and delete what was recorded</button><button class="b" onclick="discardRun(this, false)">Stop all and set it aside</button></div>${outBox('discard')}
         ${partsHtml()}
-        <div class="row"><button class="b" onclick="clearResults()" title="Only empties the result boxes on this page. Nothing on the robot, the X5 or in the session is touched.">Clear the results on this page</button></div>`;
+        <div class="row"><button class="b" onclick="clearResults()" title="Empties the result boxes on this page and stops waiting for a check still running (Check robot, Check X5, Is it recording?). A start or stop still running keeps going. Nothing on the robot, the X5 or in the session is touched.">Clear the results on this page</button></div>${clearNoteHtml()}`;
     case 'maprun': return `${noSess}<div class="label">1. Check</div><div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button><button class="b primary" onclick="doX5(this,'check','x5ready')">Check X5</button></div>${outBox('ready')}${outBox('x5ready')}
         <div class="note">Check robot reads its position and the map it has now (read-only). Check X5 as on a route run: Bluetooth first, then a short hop to the X5 Wi-Fi for battery and card.</div>
         <div class="label">2. Start recording</div>
@@ -475,7 +504,7 @@ function body(s) {
         <div>Start over: stops the cameras and the X5, then deletes or sets aside only what this start recorded. A half-made map stays on the robot (nothing deletes maps); the next mapping gets a new date and time.</div>
         <div class="row"><button class="b danger" onclick="discardRun(this, true)">Stop all and delete what was recorded</button><button class="b" onclick="discardRun(this, false)">Stop all and set it aside</button></div>${outBox('discard')}
         ${partsHtml(null, true)}
-        <div class="row"><button class="b" onclick="clearResults()" title="Only empties the result boxes on this page. Nothing on the robot, the X5 or in the session is touched.">Clear the results on this page</button></div>`;
+        <div class="row"><button class="b" onclick="clearResults()" title="Empties the result boxes on this page and stops waiting for a check still running (Check robot, Check X5, Is it recording?). A start or stop still running keeps going. Nothing on the robot, the X5 or in the session is touched.">Clear the results on this page</button></div>${clearNoteHtml()}`;
     case 'mapsave': return `${noSess}${mapSaveHtml()}`;
     case 'collect': return `${noSess}${dataHtml()}<div id="collectBox"></div>
         <div class="row"><button class="b" onclick="openF('folder')">Open session folder</button></div>
@@ -644,13 +673,13 @@ async function doNew(b) { await busy(b, 'Creating…', async () => {
   if (r.session) { S.session = r.session; S.rec = null; } await refresh();
   setOut('session', r.session ? `Session ${r.session}` : (r.error || 'Failed'), r.session ? 'ok' : 'bad', r.out || r.error);
   if (r.session) go(S.step + 1); }); }
-async function doReady(b) { await busy(b, 'Checking… (about 15 s)', async () => {
+async function doReady(b) { await busy(b, 'Checking… (about 15 s)', async (op) => {
   const [c, m] = await Promise.all([api('check'), api('activeMap')]); if (m.name) S.mapName = m.name;
   const exp = isMap() ? null : P().map, match = !exp || m.name === exp;
   const ok = c.result === 'PASS' && m.ok && match;
   setOut('ready', `Robot ${c.result || 'FAIL'}${c.error ? ': ' + c.error : ''} · map ${m.name || '?'}${m.ok && !match ? ` – not the map this floor used before (${exp})` : ''}`,
     ok ? 'ok' : m.ok && (c.result === 'PASS' || c.result === 'WARN') ? 'warn' : 'bad',
-    `${c.out || c.error || ''}\n---\n${m.out || m.error || ''}${m.ok && !match ? `\n---\n${P().lib && P().lib.inUse ? `Route runs on ${P().site} ${P().floor} use ${exp} (map library). Load it on the robot first (sudo drmap apply /var/opt/robot/data/maps/${exp}, then restart the robot), or, if this floor was mapped again on purpose, make the new map the floor's map in use (Map a floor, Save the map).` : `This floor (${P().site} ${P().floor}) was recorded on ${exp} before. If the floor was mapped again, carry on: the new map is remembered when the run starts.`}` : ''}`); }); }
+    `${c.out || c.error || ''}\n---\n${m.out || m.error || ''}${m.ok && !match ? `\n---\n${P().lib && P().lib.inUse ? `Route runs on ${P().site} ${P().floor} use ${exp} (map library). Load it on the robot first (sudo drmap apply /var/opt/robot/data/maps/${exp}, then restart the robot), or, if this floor was mapped again on purpose, make the new map the floor's map in use (Map a floor, Save the map).` : `This floor (${P().site} ${P().floor}) was recorded on ${exp} before. If the floor was mapped again, carry on: the new map is remembered when the run starts.`}` : ''}`, op); }, { box: 'ready', readOnly: true }); }
 async function doNotes(b) { if (!S.session) return alert('Pick the session first.'); await busy(b, 'Saving…', async () => {
   const r = await api('saveNotes', { session: S.session, fields: { 'Run': P().label, 'Map': S.mapName, 'Notes': nNotes.value } });
   setOut('notes', r.ok ? 'Saved' : r.error, r.ok ? 'ok' : 'bad', r.file || r.error); }); }
@@ -767,14 +796,14 @@ async function doExport(b) { if (!S.session) return alert('Pick the session firs
   setOut('export', r.error || (r.ok ? 'Export OK' : 'Export not found or not OK yet'), r.ok ? 'ok' : 'bad', r.out || r.error); }); }
 async function doBag(b, action, box) {
   if (action === 'bagStart' && !S.session) return alert('Pick the session first.');
-  await busy(b, 'Talking to the robot… (up to 30 s)', async () => {
+  await busy(b, 'Talking to the robot… (up to 30 s)', async (op) => {
     const r = await api(action, { session: S.session });
     const first = (r.out || r.error || '').split('\n').find(l => l.trim()) || '';
     const good = action === 'bagStatus' ? r.running : r.ok;
     if (action === 'bagStart' && r.ok) S.rec = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     if (action === 'bagStop' && r.ok) S.rec = null;
-    setOut(box, r.error ? r.error : first.startsWith('ssh:') ? 'Robot not reachable: is the laptop on the robot Wi-Fi?' : first, good ? 'ok' : 'bad', r.out || r.error);
-  });
+    setOut(box, r.error ? r.error : first.startsWith('ssh:') ? 'Robot not reachable: is the laptop on the robot Wi-Fi?' : first, good ? 'ok' : 'bad', r.out || r.error, op);
+  }, { box, readOnly: action === 'bagStatus' });
 }
 // One button for everything: pose recording + robot front/rear cameras + X5 (the X5 part over Bluetooth, or a Wi-Fi hop if that fails).
 async function doRun(b, action, box) {
@@ -791,7 +820,7 @@ async function doRun(b, action, box) {
     if (X && Number.isFinite(X.battery) && X.battery < 0.25) warn.push(`The X5 battery is at ${Math.round(X.battery * 100)}%.`);
     if (warn.length && !confirm('Before starting:\n• ' + warn.join('\n• ') + '\n\nStart all recording anyway?')) return;
   }
-  await busy(b, action === 'runStatus' ? 'Asking the robot and the X5… (about 15 s)' : 'Talking to the robot and the X5… (up to a minute)', async () => {
+  await busy(b, action === 'runStatus' ? 'Asking the robot and the X5… (about 15 s)' : 'Talking to the robot and the X5… (up to a minute)', async (op) => {
     const r = await api(action, { session: S.session });
     let head;
     if (r.error) head = r.error;
@@ -806,8 +835,8 @@ async function doRun(b, action, box) {
     if (action === 'runStart' && (r.parts?.bag || (isMap() && r.parts?.cams))) { S.rec = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); if (!isMap() && S.mapName && P().site && P().floor) S.floorMaps[`${P().site}/${P().floor}`] = S.mapName; }
     if (action === 'runStop' && (r.parts?.bag || (isMap() && r.parts?.cams))) S.rec = null;
     const good = action === 'runStatus' ? !!(r.running && (r.running.bag || isMap()) && r.running.front && r.running.rear && r.running.x5 !== false) : r.ok;
-    setOut(box, head, good ? 'ok' : 'bad', r.out || r.error);
-  });
+    setOut(box, head, good ? 'ok' : 'bad', r.out || r.error, op);
+  }, { box, readOnly: action === 'runStatus' });
 }
 // Check files (step 5): every file processing needs, opened and checked; a "Try this" under each problem
 const HOW_PROCESS = 'Process lines the stitched 360 video up with the robot\'s path (from the robot\'s turns, so the clocks don\'t matter), ' +
@@ -915,22 +944,23 @@ async function x5PillCheck(el) {
 }
 async function doCams(b, action, box) {
   if (!S.session) return alert('Pick the session first.');
-  await busy(b, 'Talking to the robot… (up to 30 s)', async () => {
+  await busy(b, 'Talking to the robot… (up to 30 s)', async (op) => {
     const r = await api(action, { session: S.session }), g = r.running || {};
     const head = r.error || (action === 'camsStatus' ? `front ${g.front ? 'recording' : 'off'} · rear ${g.rear ? 'recording' : 'off'}`
       : r.ok ? (action === 'camsStart' ? 'Front and rear recording on the robot' : 'Front and rear stopped') : 'Failed: details below');
-    setOut(box, head, (action === 'camsStatus' ? g.front && g.rear : r.ok) ? 'ok' : 'bad', r.out || r.error);
-  });
+    setOut(box, head, (action === 'camsStatus' ? g.front && g.rear : r.ok) ? 'ok' : 'bad', r.out || r.error, op);
+  }, { box, readOnly: action === 'camsStatus' });
 }
 async function doX5(b, op, box = 'x5start') {
-  await busy(b, 'Talking to the X5… (seconds over Bluetooth, up to a minute over its Wi-Fi)', async () => {
+  await busy(b, 'Talking to the X5… (seconds over Bluetooth, up to a minute over its Wi-Fi)', async (job) => {
     const r = await api('x5', { op, session: S.session });
-    setOut(box, r.ok ? (r.out || '').split('\n')[0] : r.error, r.ok ? 'ok' : 'bad', r.out || r.error);
-  });
+    setOut(box, r.ok ? (r.out || '').split('\n')[0] : r.error, r.ok ? 'ok' : 'bad', r.out || r.error, job);
+  }, { box, readOnly: op === 'check' || op === 'status' });
 }
 // the result boxes each step shows (Clear the results on this page)
 const BOXES = { run: ['ready', 'x5ready', 'run', 'bag', 'cams', 'x5start', 'discard'], maprun: ['ready', 'x5ready', 'run', 'cams', 'x5start', 'discard'], mapsave: ['mapsave', 'align'], stitch: ['export'] };
-function clearResults() { const id = (cur() || {}).id; for (const k of BOXES[id] || [id]) delete S.outputs[k]; save(); render(); }
+function clearResults() { const id = (cur() || {}).id, boxes = BOXES[id] || [id]; dropRunning(boxes); for (const k of boxes) delete S.outputs[k]; save(); render(); }
+const clearNoteHtml = () => CLEAR_NOTE ? `<div class="note">${esc(CLEAR_NOTE)}</div>` : '';
 // Redo the whole run: the operator chooses delete or keep (set aside on the robot) each time; asked twice for delete.
 async function discardRun(b, del) {
   if (!S.session) return alert('Pick the session first.');

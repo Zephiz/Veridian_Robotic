@@ -88,7 +88,7 @@ row warns but doesn't stop Process.
    The robot's path: the on-board recording (`lib/bag.mjs`, `/ODOM`, robot clock) wins; older sessions' laptop pose
    logs (`lib/poselog.mjs`) are used otherwise; a mapping run without either uses the map's `poses.txt` (`lib/map.mjs`).
    A source is only used if its time span overlaps the X5 recording.
-2. **Reading the robot map.** Occupancy grid and lidar cloud; checks the path lies on open floor; draws `qa\path.png`.
+2. **Reading the robot map and path.** Occupancy grid and lidar cloud, and the robot path from the on-board recording (`node:sqlite`: Node 22.13+, or 22.5-22.12 with `--experimental-sqlite`, done by itself); checks the path lies on open floor; draws `qa\path.png`.
 3. **Syncing the X5 to the robot.** See [Timing](#timing).
 4. **Getting the stitched 360 export.** Stitches first if `export\` is empty.
 5. **Making the 4K playback copy** for the viewer (decode-checked), plus one small picture per second for the

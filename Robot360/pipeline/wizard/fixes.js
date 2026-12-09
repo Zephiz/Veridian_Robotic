@@ -141,6 +141,8 @@ const FIXES = [
   // ---- processing laptop ----
   { g: 'laptop', test: /ffmpeg.*not found|'ffmpeg' is not recognized|spawn ffmpeg ENOENT|spawn ffprobe ENOENT/i,
     try: 'ffmpeg is missing on this computer: run <code>winget install Gyan.FFmpeg</code>, then close and reopen the wizard.' },
+  { g: 'laptop', test: /needs Node\.js 22\.13 or newer/i,
+    try: 'The map is fine: this computer\'s Node.js is too old to read the robot\'s path recording. In a Command Prompt run <code>winget upgrade OpenJS.NodeJS.LTS</code> (or install the LTS from nodejs.org), close and reopen the wizard, then press <b>Process</b> again. Nothing needs recording again.' },
   { g: 'disk', test: /ENOSPC|no space left/i,
     try: 'A disk of this computer is full (the error names it). Free space there (empty the Recycle Bin, move old exports off), or if another drive (e.g. D:) has room, ' +
       'press <b>Change temp folder</b> beside Free space in the checks above and pick a folder there; if Google Drive\'s cache is the full one, move it in Google Drive: Settings, Preferences, gear, Local cached files directory. Then press Process again.' },
