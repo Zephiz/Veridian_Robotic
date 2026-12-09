@@ -58,7 +58,9 @@ camera's Settings > General. Insta360 says only an iPhone or the remote can wake
 The laptop sent the same bytes (WinRT advertisement publisher, status Started) for 30-60 s, five times, once after
 pairing the laptop with the X5 in Windows. The X5 stayed off every time. Best guess: the camera only accepts the
 wake from the paired remote's address, which Windows cannot send from. The candidate fix is an ESP32 on the laptop's
-USB that sends the beacon from the remote's address (not built). When the X5 is on, it advertises "X5 6K4PBQ"
+USB that sends the beacon from the remote's address (not built). The robot cannot send it as it is (checked
+read-only 9 Dec): nos and gos have BlueZ and a `wireless-bluetooth` device-tree node, but no Bluetooth device
+(`/sys/class/bluetooth` empty, rfkill `bt_default` soft-blocked, no USB adapter). When the X5 is on, it advertises "X5 6K4PBQ"
 (`F0:23:AE:13:76:1D`), manufacturer `0x1A2B` `00 NN 0S`, where NN counts down once a second after boot.
 
 ### X5 over Wi-Fi (OSC)
