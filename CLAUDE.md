@@ -16,7 +16,7 @@ fit the task (the `push-feedback` hook lists them after a push). Each gets one a
 duplicate (feature exists), hard-to-find (exists, not where they looked), minimal (a basic version covers it for now)
 or too-big (planned separately).
 
-# Commands (Node 18+, ffmpeg on PATH)
+# Commands (Node 22.13+, ffmpeg on PATH; 22.5-22.12 also read the robot's .db3, through --experimental-sqlite)
 - One entry point: `node Robot360/pipeline/robot360.mjs <check|new|process|view|las|site|bim|feedback>` (`Robot360\robot360.cmd`)
 - Capture Wizard (capture, collect, stitch, process): `npm run wizard` (`Capture Wizard.cmd`)
 - Process a session: `node Robot360/pipeline/process-session.mjs [session folder] [--redo all|stitch,transcode,front,body,calib,cloud]`

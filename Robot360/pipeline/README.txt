@@ -72,6 +72,10 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
   test\feedback-keepopen-browser.mjs  pressing Feedback leaves open menus, popovers, panels, focused fields and measuring
                              as they were, on the picture and afterwards: viewer desktop / tablet / phone, site page,
                              compare page, a run's viewer, wizard (50 checks with --site and --wizard; sends nothing)
+  test\wizard-clear-browser.mjs  capture wizard, no robot or X5 (their answers are stood in): Clear stops waiting for a
+                             check still running (Check X5), a busy button stays busy through re-renders, Start all
+                             recording is not dropped, a stopped Process says why on its failed row (16 checks;
+                             ROBOT360_DATA=<scratch with sessions/<name>/> node wizard/server.mjs --no-open --port 8399)
   test\fake-robot.mjs        a stand-in robot for trying robot360 check without the robot (--host 127.0.0.1)
   test\viewer-run003.mjs     builds a scratch viewer from the fixtures (then: viewer-template\serve.mjs --session <scratch>)
   Browser checks (Playwright + Chromium; each file's first lines say how to start it):

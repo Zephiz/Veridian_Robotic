@@ -268,7 +268,7 @@ async function main() {
   const title = cfg.title || `${cfg.name || id}${recDate ? ' - ' + recDate : ''}`;
 
   // ---------------------------------------------------------------- 2. map
-  head('Reading the robot map');
+  head('Reading the robot map and path');
   const plog = await choosePath(inp, x5Start, pi.duration);
   const map = readMap(inp.map, { needPoses: !plog });
   const KIND = plog ? 'Route' : 'Mapping', mappingPoses = map.poses;

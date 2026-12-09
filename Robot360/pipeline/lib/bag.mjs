@@ -5,8 +5,13 @@
 //   (checked on 2026-12-07_office_l3_route). If /ODOM is empty, /tf map->base_link is used instead.
 //   Times are the message header stamps (robot clock, seconds). The robot reports no localisation flag we can read
 //   (drdds/msg/LocationStatus has no published layout), so samples carry loc = undefined ("not reported").
+//   Reading needs node:sqlite: built in from Node 22.13 / 23.4. On Node 22.5-22.12 and 23.0-23.3 it is there behind
+//   --experimental-sqlite, so the read runs in a child node with that flag (9 Dec: the capture laptop has 22.9 and
+//   Process stopped at "Reading the robot map" although the map was there).
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const R2D = 180 / Math.PI;
 
@@ -33,15 +38,29 @@ class Cdr {
     return { x: p[0], y: p[1], z: p[2], yaw: Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) * R2D }; }
 }
 
-async function openDb(file) {
-  let sqlite;
-  try { sqlite = await import('node:sqlite'); } catch { throw new Error(`Reading the on-board recording needs Node.js 22.13 or newer (this is ${process.version}): winget upgrade OpenJS.NodeJS.LTS`); }
-  return new sqlite.DatabaseSync(file, { readOnly: true });
+async function loadSqlite() { try { return await import('node:sqlite'); } catch { return null; } }
+// node:sqlite behind --experimental-sqlite (Node 22.5-22.12, 23.0-23.3)
+function flagged() { const [a, b] = process.versions.node.split('.').map(Number); return (a === 22 && b >= 5) || a === 23; }
+const NEED = () => `Reading the robot's path recording (robot\\<session>\\*.db3) needs Node.js 22.13 or newer; this computer has ${process.version}. The map itself is fine. Update Node: winget upgrade OpenJS.NodeJS.LTS (or install the LTS from nodejs.org), then press Process again.`;
+
+// how this Node reads the on-board recording: 'built-in', 'flag' (child node with --experimental-sqlite) or null (can't)
+export async function sqliteSupport() { return (await loadSqlite()) ? 'built-in' : flagged() ? 'flag' : null; }
+
+// the same read in a child node with --experimental-sqlite; the result comes back as JSON on stdout
+function readInChild(file) {
+  if (!flagged()) throw new Error(NEED());
+  const r = spawnSync(process.execPath, ['--experimental-sqlite', '--no-warnings', fileURLToPath(import.meta.url), '--read', file],
+    { encoding: 'utf8', maxBuffer: 1 << 30, windowsHide: true });
+  if (r.status !== 0) throw new Error(`${NEED()}\n(reading it with --experimental-sqlite failed too: ${(r.stderr || r.error?.message || '').trim().split(/\r?\n/).pop()})`);
+  return JSON.parse(r.stdout);
 }
 
 // { files, samples: [{ t, x, y, z, yaw (deg), loc: undefined }], nav: [], headers, footers, bad, source }
 export async function readBagPoses(file) {
-  const db = await openDb(file);
+  const sqlite = await loadSqlite();
+  if (!sqlite) return readInChild(file);
+  // readOnly is only known from 22.12; older ones ignore it (the file is only read here either way)
+  const db = new sqlite.DatabaseSync(file, { readOnly: true });
   try {
     const topic = name => db.prepare('SELECT id FROM topics WHERE name = ?').get(name)?.id;
     const rows = id => id === undefined ? [] : db.prepare('SELECT data FROM messages WHERE topic_id = ? ORDER BY timestamp').all(id);
@@ -63,4 +82,11 @@ export async function readBagPoses(file) {
     samples.sort((a, b) => a.t - b.t);
     return { files: [file], samples, nav: [], headers: [], footers: [], bad, source };
   } finally { db.close(); }
+}
+
+// node bag.mjs --read <file>: what readInChild runs
+if (process.argv[2] === '--read' && process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const sqlite = await loadSqlite();
+  if (!sqlite) { process.stderr.write(`node:sqlite not available in ${process.version}\n`); process.exit(3); }
+  process.stdout.write(JSON.stringify(await readBagPoses(process.argv[3])));
 }
