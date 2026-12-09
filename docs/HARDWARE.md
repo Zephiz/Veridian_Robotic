@@ -33,7 +33,9 @@ Vendor manuals (markdown and figures): [vendor/](vendor/README.md).
 
 ## Insta360 X5
 
-On a mast on the robot, powered by a power bank. Records 8K 360 video (`.insv` from the camera button or Bluetooth,
+On a mast on the robot, powered by a power bank. The mast was changed to a stiffer one after run 003 (Hafiz 9 Dec):
+run 003 (3 Dec, the test fixtures) is the old mast, so judge stabilization, shake and alignment on runs from 9 Dec on
+(reference: `2026-12-09_office_l3_route`), not on run 003. Records 8K 360 video (`.insv` from the camera button or Bluetooth,
 `.mp4` with two lens streams when started over Wi-Fi) plus an `.lrv` preview. Camera `X5 6K4PBQ`.
 
 How the wizard drives it (`lib/x5ble.py`, `lib/x5ble.mjs`, `lib/x5wifi.mjs`, `lib/x5osc.mjs`):

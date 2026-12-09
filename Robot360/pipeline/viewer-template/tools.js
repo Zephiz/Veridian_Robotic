@@ -345,9 +345,10 @@ const pathChk = chk('Path on the floor (W)', 'The route drawn on the floor: walk
 dm.append(mk('div', 'tl-sep'));
 const planChk = chk('Floor plan (M)', 'Show or hide the floor plan', st.mapOn, v => { if (v !== st.mapOn) V.toggleMap(); });
 const camChk = chk('Front camera (C)', 'Show or hide the robot front camera', st.camOn, v => { if (v !== st.camOn) V.toggleCam(); });
+const steadyChk = chk('Steady view', 'Turns the view smoothly with the robot instead of with every step. Measuring and notes are not affected.', st.steady, v => V.setSteady(v));
 const hudChk = chk('Info details', 'Show or hide the details (frame, route time, robot position, view) in the run box at the top left; a click on that box does the same', true, v => { $('hud').classList.toggle('hidden', !v); if (hooks.resize) hooks.resize(); });
 if (!T.controller) camChk.parentElement.classList.add('hidden');
-dm.onopen = () => { planChk.checked = st.mapOn; camChk.checked = st.camOn; hudChk.checked = !$('hud').classList.contains('hidden'); };
+dm.onopen = () => { steadyChk.checked = st.steady; planChk.checked = st.mapOn; camChk.checked = st.camOn; hudChk.checked = !$('hud').classList.contains('hidden'); };
 applyBright(bright.b); if (coverOn) setCover(true);
 
 // ---------------- camera height (calibration) ----------------
