@@ -19,7 +19,8 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSy
 import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
-import { SESSIONS, DATA_ROOT, SITES, MAPS as MAPLIB, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES, dataFolderOf, VIEWER_FILES } from '../lib/paths.mjs';
+import { SESSIONS, DATA_ROOT, SITES, MAPS as MAPLIB, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES, dataFolderOf, VIEWER_FILES, workDir, partDir, saveLocalSettings, driveOf, onDriveStream } from '../lib/paths.mjs';
+import { spacePlan } from '../lib/space.mjs';
 import { saveMap, useMap, listLibrary, acceptAlign, readFloor, floorDir } from '../lib/maplib.mjs';
 import { findStitcher } from '../lib/stitch.mjs';
 import net from 'node:net';
@@ -321,6 +322,15 @@ async function freshScan({ x5 = true } = {}) {
 const DOWNLOADS = join(os.homedir(), 'Downloads');
 const safeList = d => { try { return readdirSync(d, { withFileTypes: true }); } catch { return []; } };
 const gb = b => `${(b / 1e9).toFixed(1)} GB`;
+const freeSync = p => { try { const s = statfsSync(p); return s.bavail * s.bsize; } catch { return null; } };
+// Free space where Process writes, each place on its own drive (lib/space.mjs; feedback 9 Dec: C: only was measured)
+function spaceRows(dir, f) {
+  const w = workDir(), meta = readJson(join(dir, 'session.json')) || {};
+  const x5 = [f.insvName && join(dir, 'x5', f.insvName), meta.inputs && meta.inputs.insv && resolve(dir, meta.inputs.insv)].find(p => p && existsSync(p));
+  const cache = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Google', 'DriveFS') : null;
+  return spacePlan({ tmp: w.dir, tmpSource: w.source, tmpWanted: w.wanted, dir, x5Bytes: x5 ? statSync(x5).size : null, exported: !!f.exportFile,
+    cacheDir: cache && existsSync(cache) ? cache : null, freeOf: freeSync, stream: onDriveStream(dir) });
+}
 async function freeBytes(p) { try { const s = await (await import('node:fs/promises')).statfs(p); return s.bavail * s.bsize; } catch { return null; } }
 function lrvFor(insv) {           // VID_20261203_162252_00_003.insv -> LRV_20261203_162252_01_003.lrv in the same folder
   const m = basename(insv).match(/^VID_(\d{8}_\d{6})_00_(\d+)\.insv$/i); if (!m) return null;
@@ -880,7 +890,7 @@ const actions = {
   // and the unfinished files of this session in process-session's temp folder are deleted once they have stopped
   async processStop() {
     if (!proc.proc) return { ok: true };
-    const sess = proc.session, parts = join(os.tmpdir(), 'robot360_part');
+    const sess = proc.session, parts = partDir();
     const clean = () => { try { for (const e of readdirSync(parts)) if (e.includes(sess)) rmSync(join(parts, e), { force: true }); } catch { } };
     if (process.platform === 'win32') spawn('taskkill', ['/PID', String(proc.proc.pid), '/T', '/F'], { windowsHide: true }).on('close', () => setTimeout(clean, 1500));
     else { proc.proc.kill(); setTimeout(clean, 1500); }
@@ -992,7 +1002,7 @@ const actions = {
     const p0 = String(path || '').trim().replace(/^"|"$/g, '');
     if (!p0 || !isAbsolute(p0) || !existsSync(p0) || !statSync(p0).isDirectory()) return { ok: false, error: `Not a folder on this computer: ${p0 || '(empty)'}` };
     const p = dataFolderOf(p0);      // Sync_Workspace picked: its Robot360_Data is meant
-    writeFileSync(DATA_CONF, JSON.stringify({ dataRoot: p }, null, 2));
+    saveLocalSettings({ dataRoot: p });     // keeps the temp folder setting
     return { ok: true, out: `Saved for this computer: ${p}${existsSync(join(p, 'sessions')) ? '' : '\n(It has no sessions folder yet: the first session makes one.)'}\n\nPress Quit (top right) and open Capture Wizard.cmd again to use it.` };
   },
   async checkFolders({ session }) { return folderStatus(sessionDir(session)); },
@@ -1002,7 +1012,6 @@ const actions = {
     const dir = sessionDir(session), f = folderStatus(dir), row = (name, ok, detail, need = true) => ({ name, ok, detail, need });
     const tool = async t => { const r = await run(t, ['-version'], { timeoutMs: 20000 }); return r.code === 0 ? r.out.split('\n')[0].slice(0, 60) : null; };
     const [ff, fp] = await Promise.all([tool('ffmpeg'), tool('ffprobe')]);
-    let free = null; try { const s = statfsSync(dir); free = s.bavail * s.bsize; } catch { }
     let sdk = null, sdkErr = ''; try { sdk = findStitcher(); } catch (e) { sdkErr = e.message; }
     const fetch = await run('git', ['fetch', '-q'], { cwd: PIPE, timeoutMs: 30000 }), behind = await run('git', ['rev-list', '--count', 'HEAD..@{u}'], { cwd: PIPE, timeoutMs: 10000 });
     const nBehind = fetch.code === 0 && behind.code === 0 ? Number(behind.out.trim()) : null;
@@ -1011,11 +1020,22 @@ const actions = {
       row('Session files (Google Drive)', !missing.length, missing.length ? `missing: ${missing.join(', ')}. If they are in Drive on the recording laptop, Drive is still bringing them here.` : `all here (${DATA_ROOT})`),
       row('Stitched 360 video', !!f.exportFile || !!sdk, f.exportFile ? basename(f.exportFile) : sdk ? 'Process stitches it (4K) with the SDK on this computer' : 'not yet, and no SDK on this computer (see Try this under Stitch the 360 video)'),
       row('ffmpeg and ffprobe', !!(ff && fp), ff && fp ? ff : 'not found: install ffmpeg (winget install Gyan.FFmpeg) and reopen the wizard'),
-      row('Free space', free == null || free > 20e9, free == null ? 'unknown' : `${gb(free)} free${free > 20e9 ? '' : ': processing needs about 20 GB'}`),
+      ...spaceRows(dir, f),
       row('Code up to date', nBehind === 0, nBehind == null ? 'could not check (offline?)' : nBehind ? `${nBehind} update(s) waiting: run git pull and reopen the wizard` : 'yes', false),
       row('Insta360 SDK (stitching)', !!sdk, sdk ? 'found on this computer' : sdkErr || 'not found on this computer: Google Drive Sync_Workspace\\Tools\\Insta360_SDK', false),
     ];
     return { ok: rows.every(r => r.ok || !r.need), rows, host: os.hostname() };
+  },
+  // the temp folder for Process on this computer (e.g. on D: when C: is small); empty = Windows' temp folder again
+  async setWorkDir({ path }) {
+    const p = String(path || '').trim().replace(/^"|"$/g, '');
+    if (!p) { saveLocalSettings({ workDir: null }); const w = workDir(); return { ok: true, out: `Process uses Windows' temp folder again: ${w.dir} (${driveOf(w.dir)}, ${gb(freeSync(w.dir))} free).` }; }
+    if (!isAbsolute(p)) return { ok: false, error: `Give the full path, with the drive letter, for example D:\\Robot360_temp (not ${p}).` };
+    if (onDriveStream(p) || /[\\/](My Drive|Google Drive)([\\/]|$)/i.test(p)) return { ok: false, error: 'Pick a folder on this computer\'s own disk, not in Google Drive: the temp files are big and must not be uploaded.' };
+    try { mkdirSync(p, { recursive: true }); const t = join(p, `.robot360_write_test_${process.pid}`); writeFileSync(t, 'ok'); rmSync(t); }
+    catch (e) { return { ok: false, error: `Can't write to ${p}: ${e.code || e.message}. Is the drive there?` }; }
+    saveLocalSettings({ workDir: resolve(p) });
+    return { ok: true, out: `Saved for this computer: Process makes its big temp files in ${resolve(p)} (${driveOf(p)}, ${gb(freeSync(p))} free). It counts from the next Process.` };
   },
   async checkExport({ session }) {
     const dir = sessionDir(session), fs = folderStatus(dir), f = fs.exportFile;

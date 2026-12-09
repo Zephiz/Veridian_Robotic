@@ -90,6 +90,7 @@ const FIXES = [
     fix: ['Go to Collect', "goStep('collect')"] },
   { g: 'disk', boxes: ['stitch'], test: /Not enough free space to stitch|ENOSPC|no space left|disk (is )?full|not enough space/i,
     try: 'This computer\'s disk is too full to stitch (nothing was saved). Free the space it names: empty the Recycle Bin, delete old exports and big downloads, ' +
+      'or if another drive (e.g. D:) has room, press <b>Change temp folder</b> beside Free space in the Process step and pick a folder there, ' +
       'or in Google Drive (taskbar icon, settings) switch My Drive to <b>Stream files</b> so Drive keeps less on this disk. Then press <b>Stitch the 360 video</b> again.',
     fix: ['Stitch again', 'doStitch(this)'] },
   { g: 'stitchrun', boxes: ['stitch'], test: /exit code (3221225734|-1073741818)/,
@@ -141,7 +142,8 @@ const FIXES = [
   { g: 'laptop', test: /ffmpeg.*not found|'ffmpeg' is not recognized|spawn ffmpeg ENOENT|spawn ffprobe ENOENT/i,
     try: 'ffmpeg is missing on this computer: run <code>winget install Gyan.FFmpeg</code>, then close and reopen the wizard.' },
   { g: 'disk', test: /ENOSPC|no space left/i,
-    try: 'This computer\'s disk is full. Free about 20 GB (empty the recycle bin, move old exports off), then press Process again.' },
+    try: 'A disk of this computer is full (the error names it). Free space there (empty the Recycle Bin, move old exports off), or if another drive (e.g. D:) has room, ' +
+      'press <b>Change temp folder</b> beside Free space in the checks above and pick a folder there; if Google Drive\'s cache is the full one, move it in Google Drive: Settings, Preferences, gear, Local cached files directory. Then press Process again.' },
   { g: 'export', test: /Export not found|export: not found/i,
     try: 'Stitch the 360 video first (the Stitch step), then press it again.',
     fix: ['Go to Stitch', "goStep('stitch')"] },

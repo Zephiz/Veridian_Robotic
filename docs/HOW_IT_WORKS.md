@@ -75,8 +75,14 @@ Nothing on the robot side needs internet. Drive uploads the session once the lap
 
 `process-session.mjs`, shown live in the wizard's Process step. Slow steps are cached in `work\steps.json` by input
 file name, size and time, so a re-run only redoes what changed; `--redo all|stitch,transcode,front,body,calib,cloud`
-forces steps. Every encode is decode-checked, and outputs are written to `%TEMP%\robot360_part` and moved into place
-only when complete.
+forces steps. Every encode is decode-checked, and outputs are written to the temp folder (`robot360_part` in Windows'
+temp folder on C:, or in the folder set with **Change temp folder** in the Process step, e.g. `D:\Robot360_temp`;
+`ROBOT360_WORK` overrides; saved per laptop in `Robot360\data_folder.local.json`) and moved into place only when complete.
+The check before Process measures free space on each drive it writes to (`lib/space.mjs`): the temp folder (the stitch
+needs 2x the X5 file + 1 GB, about 3 GB after it) and the session folder (results, about 2x the X5 file + 2 GB), added up
+when both are on one drive. A session on Google Drive streaming (G:) is not this laptop's disk: its results wait in
+Drive's local cache (on C: unless moved in Drive's settings, Preferences, gear, Local cached files directory), so that
+row warns but doesn't stop Process.
 
 1. **Finding the recordings.** Map folder, X5 clip and LRV, export, robot cameras, the path source.
    The robot's path: the on-board recording (`lib/bag.mjs`, `/ODOM`, robot clock) wins; older sessions' laptop pose

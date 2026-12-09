@@ -289,3 +289,7 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
 - 2026-12-09 (cloud): Compare fix: Unlinked now gives each side its own look (turn, tilt, zoom); before, dragging one
   side also moved the other (shared azimuth / pitch / zoom). The Unlinked button is readable on bright pictures.
   `compare-browser.mjs` 26/26 on the synthetic room site (3 new unlinked checks + relink check).
+- 2026-12-09 (cloud): Feedback fb-20261209-100243-fd3c ("looking at my C: drive but my D: drive has enough space"):
+  the check before Process now measures each drive Process writes to (temp folder, session folder, Google Drive's
+  cache), and "Change temp folder" puts the big temp files on another drive (e.g. D:). `test:space` 16/16, screenshots
+  of the new rows. `test:quick` smoke not run here: no fixtures in this cloud thread (computer not connected).
