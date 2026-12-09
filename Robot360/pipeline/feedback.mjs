@@ -37,6 +37,7 @@ if (cmd === 'statuses') {
     for (const it of items) {
       console.log(`\n${it.id}  [${it.status}]  ${KINDS[it.kind] || it.kind}  ${local(it.created)}${it.name ? '  by ' + it.name : ''}`);
       console.log(`  where: ${whereOf(it)}`);
+      if (it.editedAfterAnswer) console.log(`  edited after its answer (${local(it.edited)}): look again; the earlier answer was "${oneLine(it.answer.reply).slice(0, 120)}"`);
       console.log(`  note:  ${oneLine(it.note).slice(0, 300)}`);
       if (it.image) console.log(`  picture: ${join(DIR, it.image)}`);
       for (const a of it.attachments || []) console.log(`  added:   ${join(DIR, a)}`);
@@ -60,7 +61,9 @@ if (cmd === 'statuses') {
   console.log(`region:   ${c.region ? (c.region.whole ? 'whole screen' : `${c.region.w}x${c.region.h} at ${c.region.x},${c.region.y}`) : '-'}`);
   console.log(`server:   ${s.app || ''} on ${s.host || '?'}${s.code ? `, code ${s.code.commit} (${s.code.date}) ${s.code.subject}` : ''}${s.client ? ', from ' + s.client : ''}`);
   console.log(`picture:  ${it.image ? join(DIR, it.image) : 'none'}`);
-  (it.attachments || []).forEach((a, i) => console.log(`added ${i + 1}:  ${join(DIR, a)}${c.added && c.added[i] ? `  (${c.added[i].from === 'screen' ? 'the screen with the note box' : 'attached: ' + (c.added[i].name || '')})` : ''}`));
+  const about = f => !f ? '' : f.from === 'screen' ? 'the screen with the note box' : f.from === 'snip' ? `snip kept on ${f.page || 'another page'}${f.where && f.where !== f.page ? ' · ' + f.where : ''}${f.link ? ' ' + f.link : ''}` : 'attached: ' + (f.name || '');
+  (it.attachments || []).forEach((a, i) => { const f = (it.pictures && it.pictures[a]) || (!it.edited && c.added && c.added[i]); console.log(`added ${i + 1}:  ${join(DIR, a)}${f && about(f) ? `  (${about(f)})` : ''}`); });
+  if (it.edited) console.log(`edited:   ${local(it.edited)} by the sender (${it.edits || 1}x; earlier versions in ${join(DIR, 'history')})${it.editedAfterAnswer ? ', after the answer: open again' : ''}`);
   console.log(`item file: ${join(DIR, it.id + '.json')}`);
   if (it.answer) console.log(`answer:   [${it.status}] ${it.answer.reply}${it.answer.by ? ' (' + it.answer.by + ')' : ''}, ${local(it.answer.at)}`);
 } else if (cmd === 'answer' || cmd === 'resolve') {

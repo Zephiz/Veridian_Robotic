@@ -67,25 +67,46 @@ const paintMode = () => { const w = st.mode === 'world'; modeBtn.querySelector('
 modeBtn.onclick = () => { (st.mode === 'world' ? segF : segW).click(); modeBtn.blur(); };
 new MutationObserver(paintMode).observe(segF, { attributes: true, attributeFilter: ['class'] }); paintMode();
 gView.append(modeBtn, dress($('ahead'), 'ahead', 'Ahead', 'Look straight ahead of the robot (R)'));
-// cloud tools: how you look (with the robot, on your own, from above), what is drawn, measuring, the full cloud file
+// cloud tools (feedback fb-20261209-182552-b1af, Hafiz 9 Dec: the 360 and the cloud should have the same rail, so
+// switching doesn't feel odd). Slot for slot the same number of buttons as in the 360 view:
+//   360:   360|Cloud · Follow, Ahead · Note, Notes · Share, Display, Full, Help
+//   Cloud: 360|Cloud · View ▾ (Robot / Free / Top), Show ▾ (what is drawn) · Measure, Notes · Share, Display, Full, Help
+// The LAS download of the full cloud is in the Share menu while the cloud is shown.
 const cloudBtns = {};
-if (C) {
-  const gC = group(), gC2 = group(); gC.classList.add('ly-cloudonly'); gC2.classList.add('ly-cloudonly');
-  const cb = (g, key, icon, label, tip, fn) => { const b = dress(mk('button'), icon, label, tip); b.type = 'button'; b.id = 'lyC_' + key; b.onclick = () => { fn(); b.blur(); }; g.append(b); cloudBtns[key] = b; return b; };
-  cb(gC, 'robot', 'robot', 'Robot', 'Robot view: the eye at the 360 camera, moving with the robot as the video plays; drag looks around (V)', () => C.setView('robot'));
-  cb(gC, 'free', 'free', 'Free', 'Free view: walk through the cloud on your own. Click the floor plan to stand there, drag to look, wheel or arrow keys to move, Q / E down / up, Shift faster (F)', () => C.setView('free'));
-  cb(gC, 'top', 'top', 'Top', 'The whole route from above, like the floor plan; drag turns, right-drag moves (T)', () => C.overview(89.5));
-  cb(gC2, 'cut', 'layers', 'No ceiling', 'What is drawn: no ceiling, no ceiling or floor, everything, or a slice 1.0-1.5 m above the floor (K)', () => C.nextCut());
-  if ($('measureBtn')) { const m = proxy($('measureBtn'), 'ruler', 'Measure', 'Measure between two points on the cloud (D)'); m.id = 'lyC_measure'; gC2.append(m); cloudBtns.measure = m; }
-  if (C.las) {
-    const a = dress(mk('a'), 'las', 'LAS', ''); a.id = 'lyC_las'; a.download = ''; gC2.append(a); cloudBtns.las = a;
+const TL = window.__tools;
+if (C && TL && TL.menuButton) {
+  const gC = group(); gC.classList.add('ly-cloudonly');
+  const menuBtn = (key, icon, label, tip) => {   // a rail button with its menu beside it (tools.js menus: one open at a time)
+    const m = TL.menuButton('lyC_' + key, '', tip); dress(m.b, icon, label); TL.addMenu(m); gC.append(m.wrap); return m;
+  };
+  const vm = menuBtn('view', 'robot', 'Robot', 'How you look at the cloud: robot view, free view or from the top');
+  const vi = (key, text, k, tip, fn) => { const b = TL.menuItem(vm.menu, text, k, () => { fn(); setTimeout(paintCloud, 30); }, tip); b.id = 'lyC_' + key; cloudBtns[key] = b; };
+  vi('robot', 'Robot view', 'V', 'The eye at the 360 camera, moving with the robot as the video plays; drag looks around', () => C.setView('robot'));
+  vi('free', 'Free view', 'F', 'Walk through the cloud on your own. Click the floor plan to stand there, drag to look, wheel or arrow keys to move, Q / E down / up, Shift faster', () => C.setView('free'));
+  vi('top', 'Top view', 'T', 'The whole route from above, like the floor plan; drag turns, right-drag moves', () => C.overview(89.5));
+  const sm = menuBtn('cut', 'layers', 'No ceiling', 'What is drawn: no ceiling, no ceiling or floor, everything, or a slice 1.0-1.5 m above the floor (K steps through them)');
+  const setCut = label => { for (let k = 0; k < 6 && C.cutLabel !== label; k++) C.nextCut(); };
+  const cutItems = Object.values(C.cuts || {}).map(label => { const b = TL.menuItem(sm.menu, label, '', () => { setCut(label); paintCloud(); }); b.dataset.cut = label; return b; });
+  cloudBtns.view = vm.b; cloudBtns.cut = sm.b;
+  if ($('measureBtn')) { const m = proxy($('measureBtn'), 'ruler', 'Measure', 'Measure between two points on the cloud (D)'); m.id = 'lyC_measure'; m.classList.add('ly-cloudonly'); cloudBtns.measure = m; }
+  if (C.las && $('shareBtn')) {   // the full cloud as LAS: with the other ways of taking things out, in Share
+    const menu = $('shareBtn').parentElement.querySelector('.tl-menu');
+    const a = mk('a', 'tl-item ly-cloudonly'); a.id = 'lyC_las'; a.download = ''; a.append(mk('span', '', 'Download the point cloud (LAS)'), mk('kbd', '', 'LAS'));
+    a.onclick = ev => { ev.stopPropagation(); TL.closeMenus(); };
+    const anchor = menu.querySelector('.tl-link'); menu.insertBefore(a, anchor); cloudBtns.las = a;
     const sync = () => { a.href = C.las.getAttribute('href') || ''; a.title = (C.las.title || 'Every point of the map as LAS') + ` - ${C.las.textContent.replace('Download LAS', '').trim().replace(/^\(|\)$/g, '') || 'full detail'}`; a.classList.toggle('ly-hidden', C.las.classList.contains('hidden')); };
     new MutationObserver(sync).observe(C.las, { attributes: true, childList: true, characterData: true, subtree: true }); sync();
   }
+  const VIEWS = { robot: ['robot', 'Robot'], free: ['free', 'Free'], top: ['top', 'Top'] };
   const paintCloud = () => {
-    for (const k of ['robot', 'free']) cloudBtns[k].classList.toggle('on', C.view === k);
-    cloudBtns.top.classList.toggle('on', C.view === 'orbit' && C.cam.pitch > 85);   // orbiting a measurement is not the top view
-    const L = cloudBtns.cut.querySelector('.ly-lab'); L.textContent = C.cutLabel; cloudBtns.cut.classList.toggle('wrap', C.cutLabel.length > 10);
+    const top = C.view === 'orbit' && C.cam.pitch > 85;   // orbiting a measurement is not the top view
+    const now = top ? 'top' : C.view === 'robot' || C.view === 'free' ? C.view : null;
+    for (const k of ['robot', 'free', 'top']) cloudBtns[k].classList.toggle('on', now === k);
+    const [ic, lab] = VIEWS[now] || ['robot', 'View'];
+    vm.b.querySelector('svg').outerHTML = svg(ICON[ic]); vm.b.querySelector('.ly-lab').textContent = lab;
+    vm.b.title = `${now ? lab + ' view' : 'Orbiting'}: click for robot, free or top view (V, F, T)`;
+    const L = sm.b.querySelector('.ly-lab'); L.textContent = C.cutLabel; sm.b.classList.toggle('wrap', C.cutLabel.length > 10);
+    for (const b of cutItems) b.classList.toggle('on', b.dataset.cut === C.cutLabel);
     $('lySw360').classList.toggle('on', !C.on); $('lySwCloud').classList.toggle('on', C.on);
   };
   C.onChange = paintCloud;
@@ -95,6 +116,7 @@ if (C) {
 const gNotes = group();
 const noteP = proxy($('addNote'), 'note', 'Note', 'Add a note: click around the thing on the view (N)', o => /Finish/.test(o.textContent) ? { label: 'Finish' } : { label: 'Note' });
 noteP.classList.add('ly-360only'); gNotes.append(noteP);
+if (cloudBtns.measure) gNotes.append(cloudBtns.measure);   // in the cloud, Measure takes the place of Note
 const listP = proxy($('notesBtn'), 'list', 'Notes', 'Show / hide the notes list (L)', o => { const m = /\((\d+)\)/.exec(o.textContent); return { label: m ? `Notes ${m[1]}` : 'Notes' }; });
 gNotes.append(listP);
 const gOut = group();
@@ -116,7 +138,7 @@ const NAV = window.R360Nav ? R360Nav.mount(topL, {
   here: () => viewHere().url,
   label: () => { const P = window.__runPanel && window.__runPanel.run; return `${P ? P.label : T.title} · ${fmt(st.frame / FPS)}`; },
   before: () => { const { h } = viewHere(); if (h) history.replaceState(null, '', '#' + h); },
-  fold: () => document.body.classList.contains('phone') || innerWidth < 1200,   // folded, the row with the run box and Feedback fits beside the floor plan
+  fold: () => true,   // always ‹ Back + one "360 ▾" menu over the 360 picture (feedback fb-20261209-182354-feb9, Hafiz 9 Dec: "collapse into a dropdown to save space"; kept for now, buttons may replace it)
   links: inSite ? { site: { off: 'Loading the site…' }, compare: { off: 'Loading the site…' }, report: { off: 'Loading the site…' } }
     : { site: { off: 'Looking for this run\'s site…' }, compare: { off: 'Looking for this run\'s site…' }, report: { off: 'Looking for this run\'s site…' } },
 }) : null;
