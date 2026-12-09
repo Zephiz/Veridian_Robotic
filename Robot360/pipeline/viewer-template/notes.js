@@ -758,15 +758,24 @@ function listedItems() {   // the list with its filters, in its order (also what
 }
 const chips = ['', ...STATUSES].map(s => { const b = mk('button', 'np-chip'); b.type = 'button'; b.onclick = () => { filter.status = s; refreshList(); }; $('npFilters').append(b); return { s, b }; });
 function placeList() {
-  const top = $('hud').getBoundingClientRect().bottom + 10, cam = $('camPanel');
+  // under the top-left row (layout.js: "‹ Site", the run box and its details, Feedback), else under the info box
+  const tl = $('lyTopL'), hud = $('hud'), cam = $('camPanel');
+  const above = tl && tl.childElementCount && tl.getClientRects().length ? tl : hud.closest('.ly-pill') ? null : hud;
+  const top = Math.max(10, above ? above.getBoundingClientRect().bottom + 10 : 10);
+  panel.style.top = top + 'px';
+  if (document.body.classList.contains('ly') && !document.body.classList.contains('phone')) {   // the list takes the left side down to the bar; the robot camera moves beside it
+    panel.style.bottom = V.barH() + 'px'; cam.style.left = Math.round(panel.getBoundingClientRect().right + 10) + 'px'; return;
+  }
+  cam.style.left = '';
   let bottom = V.barH();
   if (!cam.classList.contains('hidden')) bottom = innerHeight - cam.getBoundingClientRect().top + 10;
   if (innerHeight - top - bottom < 200) bottom = V.barH();   // not enough room: cover the front-camera panel
-  panel.style.top = top + 'px'; panel.style.bottom = bottom + 'px';
+  panel.style.bottom = bottom + 'px';
 }
 function toggleList(on) {
   on = on === undefined ? panel.classList.contains('hidden') : on;
   panel.classList.toggle('hidden', !on); listBtn.classList.toggle('on', on);
+  if (!on) $('camPanel').style.left = '';   // back to its place under the rail
   if (on) { placeList(); refreshList(); }
   if (card) placeCard();
 }

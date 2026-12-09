@@ -163,7 +163,7 @@
     <tr><td>Note card</td><td>drag its header to move it; ✥ Edit points, then drag the white points on the view (Done saves, Cancel puts them back, Esc stops)</td></tr>
     <tr><td>L</td><td>show / hide the notes list (click a note's time to jump to it)</td></tr>
     <tr><td>D</td><td>measure (the ruler): click two points on the 360 view or the cloud. The bar at the top shows the live distance; Level / Vertical put the second end level with or straight above the first (or hold Shift), Snap to ends joins measurements at a corner; Backspace redoes the first point, Esc stops</td></tr>
-    <tr><td>Measurements</td><td>click one (on any view, the plan or the list) to select it. Drag an end onto another surface (360 view, cloud; Shift keeps it level / vertical), or flat on the floor plan; drag the middle up / down (flat on the plan). Delete removes the selected one, Ctrl+Z undoes; "Reset ends" in the list puts the clicked ends back. A selected measurement stays in view when you switch 360 / Cloud</td></tr>
+    <tr><td>Measurements</td><td>click one (on any view, the plan or the list) to select it. Drag an end onto another surface (360 view, cloud; Shift keeps it level / vertical), or flat on the floor plan; drag the middle up / down (flat on the plan). Delete removes the selected one, Clear in the list header removes them all (click twice), Ctrl+Z undoes; "Reset ends" in the list puts the clicked ends back. A selected measurement stays in view when you switch 360 / Cloud</td></tr>
     <tr><td>P</td><td>switch between the 360 view and the point cloud (the 360 | Cloud switch on the left). Switching keeps the place you were looking at</td></tr>
     <tr><td>Cloud</td><td>V robot view (moves with the robot, drag looks around) · F free view (click the floor plan to stand there, drag to look, wheel or ↑ ↓ to walk, ← → sideways, Q / E down / up, Shift faster) · T top view (drag turns, right-drag moves) · K what is drawn (no ceiling, no ceiling or floor, everything, slice) · G go to robot · double-click a point: centre there (free: stand there) · click the path: jump the 360 view there</td></tr>
     <tr><td>Rooms</td><td>on the plan's header: click the corners, double-click or Enter, type the name (Backspace removes a corner)</td></tr>
@@ -733,8 +733,9 @@ document.addEventListener('keydown', ev => {
 
 // height taken by the control bar (it wraps onto two rows on narrow screens and tablets): panels sit above it
 const barTop = () => Math.round(innerHeight - $('bar').getBoundingClientRect().top + 10);
-// room the panels leave at the bottom: the bar, and the run pill above it at the left (layout.js)
-const barH = () => { const p = $('lyPill'); return Math.max(barTop(), p && p.getClientRects().length ? Math.round(innerHeight - p.getBoundingClientRect().top + 8) : 0); };
+// room the panels leave at the bottom: the bar, and the run pill when it is above the bar (layout.js, phone on its side)
+const barH = () => { const p = $('lyPill'), r = p && p.getClientRects().length ? p.getBoundingClientRect() : null;   // the pill counts only where it sits low (phone on its side)
+  return Math.max(barTop(), r && r.top + r.height / 2 > innerHeight / 2 ? Math.round(innerHeight - r.top + 8) : 0); };
 let lastBarH = 0;
 new ResizeObserver(() => { const h = barTop(); if (h === lastBarH) return; lastBarH = h; document.documentElement.style.setProperty('--barH', h + 'px'); sizeTl(); drawTimeline(); if (hooks.resize) hooks.resize(); }).observe($('bar'));
 window.addEventListener('resize', () => { sizeTl(); if (crop) sizeMap(); st.dirty = true; updateHud(); if (hooks.resize) hooks.resize(); });

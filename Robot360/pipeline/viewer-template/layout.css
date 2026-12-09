@@ -39,7 +39,8 @@ body.ly #hud.ly-hud .row { white-space: nowrap; }
 .ly-pill.open { border-radius: 14px; align-items: flex-end; }
 .ly-pill.open .ly-arrow { margin-bottom: 4px; }
 body.ly #notesPanel { left: calc(var(--railW) + 16px) !important; }
-body.ly #camPanel { left: calc(var(--railW) + 16px); bottom: calc(var(--barH, 76px) + var(--pillH, 42px) + 8px); width: 260px; }   /* sits on the run box, open or not */
+body.ly #camPanel { left: calc(var(--railW) + 16px); bottom: calc(var(--barH, 76px) + var(--pillH, 42px) + 8px); width: 260px; }   /* phones: sits on the run box, open or not */
+body.ly:not(.phone) #camPanel { bottom: var(--barH, 76px); }   /* the run box is top left: the camera sits on the bar */
 body.ly #msPanel { right: 62px; bottom: var(--barH, 76px); }
 body.ly #rpPanel { right: 62px; }
 /* hide the controls: only a thin timeline (Tab) */
@@ -57,7 +58,8 @@ body.touch.ly .ly-strip button { min-height: 46px; width: 46px !important; }
 a.ly-btn { text-decoration: none; cursor: pointer; box-sizing: border-box; }
 /* 360 | Cloud switch and each mode's own tools (layout.js) */
 .ly-sw { display: flex; flex-direction: column; gap: 2px; padding: 2px; border-radius: 11px; background: rgba(0,0,0,.3); border: 1px solid var(--line); }
-.ly-sw .ly-btn { min-height: 40px; width: 46px !important; }
+.ly-sw .ly-btn { min-height: 40px; }
+body.ly:not(.phone-p) .ly-rail .ly-sw .ly-btn { width: 100% !important; }   /* inside the frame (Hafiz 9 Dec: the 46 px buttons stuck out of it) */
 .ly-sw .ly-btn.on { font-weight: 600; }
 body.cloud-on .ly-360only, body:not(.cloud-on) .ly-cloudonly { display: none !important; }
 body.cloud-on #lyStrip #measureBtn { display: none !important; }   /* on the rail in cloud mode */
@@ -66,11 +68,13 @@ body.cloud-on .ly-rail .ly-btn { min-height: 42px; }
 #hud .cloud-row { display: none; }
 body.cloud-on #hud .cloud-row { display: block; }
 body.cloud-on #hud .cloud-free-row:empty { display: none; }
-/* the rail sits in the space above the run box (which grows when its details are open); it scrolls if it must */
-body.ly .ly-rail { top: calc((100vh - var(--barH, 76px) - var(--pillH, 42px) - 8px) / 2); max-height: calc(100vh - var(--barH, 76px) - var(--pillH, 42px) - 24px); overflow-y: auto; scrollbar-width: none; }
+/* the rail sits in the space above the bar; the run box is top left now; it scrolls if it must */
+body.ly .ly-rail { top: calc((100vh - var(--barH, 76px) + 4px) / 2); max-height: calc(100vh - var(--barH, 76px) - 12px); overflow-y: auto; scrollbar-width: none; }   /* the whole left edge above the bar (Hafiz 9 Dec) */
 @media (max-height: 820px) { body.cloud-on .ly-rail .ly-btn { min-height: 36px; padding-top: 3px !important; } body.cloud-on .ly-sw .ly-btn { min-height: 34px; } }
 /* top left (Hafiz 9 Dec): "‹ Site" back to the site, its name, Feedback; beside the rail, which reaches the top on a tablet */
-.ly-topl { position: fixed; left: calc(var(--railW, 64px) + 14px); top: 10px; z-index: 5; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.ly-topl { position: fixed; left: calc(var(--railW, 64px) + 14px); top: 10px; z-index: 5; display: flex; align-items: flex-start; gap: 8px; pointer-events: none; }
+.ly-topl > .ly-sitebar, .ly-topl > .fb-tl { margin-top: 5px; }   /* level with the run box's first line */
+.ly-topl > .ly-pill { position: static; max-width: min(460px, 40vw); }   /* the run box: first in the row after "‹ Site" */
 .ly-topl > * { pointer-events: auto; }
 .ly-topl:empty { display: none; }
 .ly-sitebar { display: flex; align-items: center; gap: 8px; padding: 3px 12px 3px 3px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); backdrop-filter: blur(8px); }

@@ -288,7 +288,14 @@ function draw() {
   if (!P) { ctx.fillStyle = '#9aa1ad'; ctx.font = '15px Segoe UI, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Loading the point cloud…', ov.clientWidth / 2, ov.clientHeight / 2); ctx.textAlign = 'left'; }
   if (C.afterDraw) C.afterDraw(ctx, p => project(p));
 }
-function loop() { if (on && dirty) { dirty = false; draw(); } requestAnimationFrame(loop); }
+// free view: the eye's cone on the floor plan turns in the same frame as the cloud (Hafiz 9 Dec: it lagged while
+// dragging, because only moving, not looking around, redrew the plan)
+let planEye = '', planFromCloud = false;
+const eyeKey = () => view === 'free' ? [cam.tx.toFixed(3), cam.ty.toFixed(3), cam.yaw.toFixed(1), cam.fov.toFixed(1)].join() : '';
+function loop() {
+  if (on && dirty) { dirty = false; draw(); if (eyeKey() !== planEye) { planFromCloud = true; try { V.drawMap(); } finally { planFromCloud = false; } } }
+  requestAnimationFrame(loop);
+}
 requestAnimationFrame(loop);
 
 // ---------------- interaction ----------------
@@ -421,7 +428,8 @@ hooks.keydown = ev => {
 // the robot marker follows the 360 view (frame and view direction)
 const prevMap = hooks.afterMap;
 hooks.afterMap = ctx => {
-  if (prevMap) prevMap(ctx); if (!on) return; dirty = true;
+  if (prevMap) prevMap(ctx); if (!on) return;
+  planEye = eyeKey(); if (!planFromCloud) dirty = true;   // drawn for the cloud's own change: the cloud is already up to date
   if (view !== 'free') return;
   const x = V.msx(cam.tx), y = V.msy(cam.ty), a = -(cam.yaw + 180) * D2R, h = cam.fov * D2R * 0.6;   // screen y is down
   ctx.save(); ctx.fillStyle = 'rgba(255,210,79,.28)'; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, 34, a - h, a + h); ctx.closePath(); ctx.fill();

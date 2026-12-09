@@ -1,9 +1,11 @@
 ---
 name: feedback
-description: Read the open items people sent with the Feedback button (viewer, site viewer, wizard), then fix, improve or explain each one and answer it. Use at the start of a session to see what is waiting, or when asked to go through feedback.
+description: Read the open items people sent with the Feedback button (viewer, site viewer, wizard), then fix, improve or explain each one and answer it. Use at the start of a session and before or after a git push to see what is waiting, or when asked to go through feedback.
 argument-hint: "[list | <item id> | all]"
 ---
-Go through the Feedback items ($ARGUMENTS, default: every open one). They are in `Robot360_Data/feedback/` on Google
+Go through the Feedback items ($ARGUMENTS, default: every open one). Check them at the start of a session and around
+every `git push` (CLAUDE.md; the `push-feedback` hook prints them after a push when the data folder is here), and tell
+Hafiz how many are waiting. They are in `Robot360_Data/feedback/` on Google
 Drive: `<id>.json` (the note, kind, optional typed name, and the context: page, run, video time, mode 360 / Cloud /
 BIM, view direction, a `#view=` link back to that view, browser, window size, the marked region, the code commit),
 `<id>.jpg` (the marked part of the screen), `<id>.a1.jpg`... (pictures the person added: attached from their device,

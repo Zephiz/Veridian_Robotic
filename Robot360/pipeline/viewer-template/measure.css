@@ -55,6 +55,7 @@ body.cloud-on .ms-banner { top: 128px; }
 .ms-new.on { background: var(--acc); color: #001522; border-color: var(--acc); }
 @media (pointer: coarse) { .ms-small { height: 30px; padding: 0 10px; font-size: 12px; } .ms-item { padding: 8px 2px; } }
 .ms-del { min-width: 22px; }
+.ms-clear.armed { background: #c0392b; border-color: #c0392b; color: #fff; }   /* second click deletes them all */
 .ms-label { width: 100%; margin-top: 4px; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 5px; color: var(--fg); font: inherit; font-size: 12px; padding: 3px 6px; user-select: text; }
 .ms-det { color: var(--dim); font-size: 11px; margin-top: 3px; }
 .ms-foot { flex: 0 0 auto; color: var(--dim); font-size: 11px; padding: 5px 10px 6px; border-top: 1px solid var(--line); }

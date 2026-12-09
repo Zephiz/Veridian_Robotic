@@ -13,6 +13,7 @@
 //    Shift, keep it level with or straight above the other end); on the plan it moves flat, keeping its height.
 //    Dragging the middle: on the plan it moves the whole measurement flat, in the 360 view and the cloud up / down.
 //    Mouse: any measurement; finger: the selected one, so looking around stays easy on a tablet. Esc cancels a drag.
+//  - Clear (list header) deletes them all after a second click to confirm, with Undo in the message
 //  - Delete (or × in the list) removes the selected one at once, with Undo in the message; Ctrl+Z undoes the last
 //    change (new, moved, deleted). "Reset ends" in the list puts moved ends back where they were clicked.
 //  - Switching 360 <-> Cloud with a selected measurement on screen keeps it in view: the cloud orbits it, the 360 view
@@ -248,8 +249,11 @@ const head = mk('div', 'hdr'); const headT = mk('span', '', 'Measurements'); con
 const bNew = mk('button', 'ms-small ms-new', '+ Measure'); bNew.title = 'Measure two points (D)'; bNew.onclick = () => mode ? stop() : start();
 const bShow = mk('button', 'ms-small', 'Show: all'); bShow.title = 'Draw every measurement, or only the selected one, on the 360 view, the cloud and the floor plan';
 const bCsv = mk('button', 'ms-small', 'CSV'); bCsv.title = 'Download the measurements as a spreadsheet (CSV)';
+// Clear: every measurement at once (feedback 9 Dec). The first click asks ("Delete 3?"), the second deletes; Undo in
+// the message (or Ctrl+Z) brings them all back.
+const bClear = mk('button', 'ms-small ms-clear', 'Clear'); bClear.type = 'button'; let clearArm = 0;
 const bClose = mk('button', 'ms-small', '×'); bClose.title = 'Close this list (it opens again with the next measurement)';
-headBtns.append(bNew, bShow, bCsv, bClose); head.append(headT, headBtns);
+headBtns.append(bNew, bShow, bClear, bCsv, bClose); head.append(headT, headBtns);
 const list = mk('div', 'ms-list');
 // The accuracy note and the CloudCompare link fold into one line under the list, so they never cover measurements
 // (7 Dec: on a 768 px high screen the three lines of text took over most of the panel).
@@ -733,7 +737,7 @@ function frameInCloud(m) {
 // ---------------- list ----------------
 function refreshList() {
   headT.textContent = `Measurements (${doc.items.length})`;
-  bShow.textContent = showAll ? 'Show: all' : 'Show: selected';
+  bShow.textContent = showAll ? 'Show: all' : 'Show: selected'; paintClear();
   bNew.classList.toggle('on', !!mode);
   list.innerHTML = '';
   if (!doc.items.length) list.append(mk('div', 'ms-empty', 'No measurements yet. Press D (or + Measure), then click two points on the 360 view or the cloud.'));
@@ -794,6 +798,24 @@ function remove(m) {
   doc.items = doc.items.filter(q => q !== m); if (selected === m.id) selected = null; save(); refreshList(); redraw();
   toast(`Deleted #${m.num}${m.label ? ' ' + m.label : ''} (${fmtLen(parts(m.a, m.b).d)})`, 6000, { label: 'Undo', fn: undo });
 }
+function paintClear() {
+  const n = doc.items.length, armed = clearArm && n;
+  bClear.classList.toggle('hidden', !n); bClear.classList.toggle('armed', !!armed);
+  bClear.textContent = armed ? `Delete ${n}?` : 'Clear';
+  bClear.title = armed ? `Click again to delete all ${n} measurements (Undo in the message, or Ctrl+Z)` : 'Delete all the measurements (asks first; Undo brings them back)';
+}
+function clearAll() {
+  const n = doc.items.length; if (!n) return;
+  clearTimeout(clearArm); clearArm = 0;
+  remember(`delete all ${n}`);
+  doc.items = []; selected = null; save(); refreshList(); redraw();
+  toast(`Deleted all ${n} measurement${n > 1 ? 's' : ''}`, 8000, { label: 'Undo', fn: undo });
+}
+bClear.onclick = e => {
+  e.stopPropagation();
+  if (clearArm) { clearAll(); return; }
+  clearArm = setTimeout(() => { clearArm = 0; paintClear(); }, 4000); paintClear();
+};
 function undo() {
   const u = undoStack.pop(); if (!u) { toast('Nothing to undo'); return; }
   doc.items = JSON.parse(u.items); if (selected && !byId(selected)) selected = null;
@@ -820,7 +842,7 @@ addEventListener('pagehide', () => { if (storage === 'file' && saveTimer) { clea
 
 window.__measure = { get doc() { return doc; }, get mode() { return mode; }, get storage() { return storage; }, get selected() { return selected; }, get dragging() { return !!drag; }, get drag() { return drag; },
   get opts() { return opts; }, setLock(v) { opts.lock = v; saveOpts(); paintBar(); }, setSnap(v) { opts.snap = !!v; saveOpts(); paintBar(); }, get hover() { return hoverPt; },
-  start, stop, clickAt, jump, select: id => select(byId(id)), remove: id => remove(byId(id)), undo, get undoDepth() { return undoStack.length; },
+  start, stop, clickAt, jump, select: id => select(byId(id)), remove: id => remove(byId(id)), clearAll, undo, get undoDepth() { return undoStack.length; },
   hit360, hitCloud, pickPoint, parts, resetEnds, endAt, grabPlan, grab360, grabCloud, heightAt, vertAt, wallAt, onSameWall, grazes, frameInCloud };
 load();
 })();
