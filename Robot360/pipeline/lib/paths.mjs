@@ -4,7 +4,7 @@
 //   not in git), else the one Robot360_Data folder found in Google Drive (see below). Found none or several: the
 //   wizard asks once (DATA_SOURCE 'none' / 'choose') and makes no session until it is set.
 // The data folder holds sessions\ and camera_mount.json (the last camera fit, used as the start for the next run).
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
@@ -35,6 +35,27 @@ export const MAPS = join(DATA_ROOT, 'maps');                 // map library: eve
 export const TEMPLATE_SESSION = join(SESSIONS, '_template');   // copied by New Session; skipped in the session list
 export const MOUNT_FILE = join(DATA_ROOT, 'camera_mount.json');        // updated after each good camera fit
 export const MOUNT_SEED = join(CODE_ROOT, 'pipeline', 'camera_mount.json'); // starting value kept in git
+
+// Temp folder: the big in-between files of Process (the stitched export while it is made and decode-checked, every
+// encode, the hover previews) are written here first and moved into the session when whole. ROBOT360_WORK if set, else
+// the folder chosen in the wizard on this laptop (workDir in data_folder.local.json), else Windows' temp folder (on C:).
+// A laptop with a small C: and a big D: points it at D: (feedback 9 Dec). Read fresh each time, so a change in the
+// wizard counts from the next Process.
+export const localSettings = () => { try { return JSON.parse(readFileSync(DATA_CONF, 'utf8')) || {}; } catch { return {}; } };
+export const saveLocalSettings = patch => writeFileSync(DATA_CONF, JSON.stringify({ ...localSettings(), ...patch }, null, 2));
+export function workDir() {
+  if (process.env.ROBOT360_WORK) return { dir: resolve(process.env.ROBOT360_WORK), source: 'env' };
+  const w = localSettings().workDir;
+  if (w && existsSync(w)) return { dir: resolve(w), source: 'setting' };
+  return { dir: os.tmpdir(), source: w ? 'missing' : 'default', wanted: w || null };   // missing: the chosen drive is not here now
+}
+export const partDir = () => join(workDir().dir, 'robot360_part');
+// The drive a path is on, for messages: C:, D:, or / on Linux
+export const driveOf = p => (/^[a-z]:/i.test(p) ? p.slice(0, 2).toUpperCase() : p.startsWith('\\\\') ? p.split('\\').slice(0, 4).join('\\') : '/');
+// Google Drive for desktop in streaming mode: My Drive, shortcuts and shared drives sit on a virtual drive (usually G:)
+// whose free space is not this laptop's disk. New files wait in Drive's local cache until uploaded; that cache is in
+// %LOCALAPPDATA%\Google\DriveFS on C: unless moved in Drive's settings (Preferences, gear, Local cached files directory).
+export const onDriveStream = (p, win = process.platform === 'win32') => win && /^[a-z]:\\(My Drive|Shared drives|\.shortcut-targets-by-id)(\\|$)/i.test(p);
 
 // The viewer template's files that go into each session's viewer folder (process-session; the wizard's "Open 360 viewer"
 // brings an older viewer up to date with them, as the site viewer always uses the template's own)

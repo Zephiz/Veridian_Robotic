@@ -25,7 +25,7 @@ import { writeLas, checkLas, mapTime } from './lib/las.mjs';
 import { STITCH_SIZES, DEFAULT_STITCH, STITCH_VERSION, EXE, sdkExportName, sdkExportSize, findStitcher, stitch, sdkSearched } from './lib/stitch.mjs';
 
 const VERSION = 1;
-import { SESSIONS, MOUNT_FILE, MOUNT_SEED, VIEWER_FILES as TEMPLATE_FILES } from './lib/paths.mjs';
+import { SESSIONS, MOUNT_FILE, MOUNT_SEED, VIEWER_FILES as TEMPLATE_FILES, partDir, driveOf } from './lib/paths.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE = join(HERE, 'viewer-template');
@@ -42,7 +42,8 @@ const mb = b => `${(b / 1e6).toFixed(0)} MB`, gb = b => `${(b / 1e9).toFixed(2)}
 const fmtT = s => s < 0 ? `-${fmtT(-s)}` : `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 // Slow outputs are made in a temp folder on this PC and moved into place when ffmpeg finishes. So a run that stops
 // halfway never leaves a broken video where a working one was, and Google Drive never uploads a half-written file.
-const PART_DIR = join(os.tmpdir(), 'robot360_part');
+// The temp folder is Windows' temp folder unless another one (e.g. on D:) is set in the wizard (lib/paths.mjs workDir).
+const PART_DIR = partDir();
 const part = f => join(PART_DIR, `${createHash('sha1').update(f).digest('hex').slice(0, 10)}_${basename(f)}`);
 const dropParts = (...files) => { for (const f of files) rmSync(part(f), { force: true }); };   // a failed step leaves nothing
 // parts left by a run that was stopped (Stop, or the window closed): not written to for 30 min, so no run is using them
@@ -212,7 +213,7 @@ async function main() {
           mkdirSync(PART_DIR, { recursive: true }); clearOldParts();
           const need = 2 * statSync(inp.insv).size + 1e9, free = freeBytes(PART_DIR);
           if (!done('stitch', key, [out]) && free != null && free < need)
-            throw new Error(`Not enough free space to stitch: ${gb(free)} free on this computer's disk (${PART_DIR.slice(0, 2)}), it needs about ${gb(need)} (twice the X5 file plus 1 GB). Nothing was written.`);
+            throw new Error(`Not enough free space to stitch: ${gb(free)} free on ${driveOf(PART_DIR)} (the temp folder ${PART_DIR}), it needs about ${gb(need)} (twice the X5 file plus 1 GB). Nothing was written. Free space there, or in the wizard's Process step set the temp folder to a drive with more room (Change, beside Free space).`);
           await videoStep('stitch', key, [out], async () => {
             log(`  stitching ${basename(inp.insv)} at ${stitchWant.toUpperCase()} with ${exe}`);
             const r = await stitch(exe, inp.insv, part(out), stitchWant, { onProgress: f => progress('stitching', f) })

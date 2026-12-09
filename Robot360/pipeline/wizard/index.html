@@ -797,7 +797,7 @@ function checksState() {
 }
 function checksHtml(c) {
   if (!c.f && !c.p) return '<div class="note">Checks start by themselves…</div>';
-  const row = (x, group) => `<tr><td class="mk ${x.ok ? 'yes' : x.need ? 'no' : 'opt'}">${x.ok ? '✓' : x.need ? '✗' : '–'}</td><td><b>${esc(x.name)}</b>${x.need ? '' : ' <span class="note">(optional)</span>'}</td><td class="note">${esc(x.detail)}</td></tr>`
+  const row = (x, group) => `<tr><td class="mk ${x.ok ? 'yes' : x.need ? 'no' : 'opt'}">${x.ok ? '✓' : x.need ? '✗' : '–'}</td><td><b>${esc(x.name)}</b>${x.need ? '' : ' <span class="note">(optional)</span>'}</td><td class="note">${esc(x.detail)}${x.action === 'workdir' ? ' <a href="#" onclick="setWorkDir();return false" title="Where Process makes its big temp files on this computer: pick a drive with room, e.g. D:">Change temp folder</a>' : ''}</td></tr>`
     + (x.ok || !x.need || group !== 'files' ? '' : `<tr><td></td><td colspan="2">${fixHtml(x.name + ': ' + x.detail, group)}</td></tr>`);
   let rows = '', head;
   if (c.f && c.f.busy) rows += '<tr><td class="mk opt">…</td><td colspan="2" class="note">Checking every file of the session… (opens each video and decodes its end; about a minute for a long run)</td></tr>';
@@ -822,6 +822,12 @@ async function runChecks(again) {
   files.then(() => { if (S.session === sess && (cur() || {}).kind === 'process') render(); });
   pre.then(() => { if (S.session === sess && (cur() || {}).kind === 'process') render(); });
   await Promise.all([files, pre]);
+}
+// Process's temp folder on this computer (feedback 9 Dec: C: was nearly full, D: had room). Saved per computer.
+async function setWorkDir() {
+  const p = prompt('Folder for Process\'s big temp files, on a drive of this computer with room (not in Google Drive), for example D:\\Robot360_temp\n\nLeave it empty to use Windows\' temp folder (on C:) again.', 'D:\\Robot360_temp');
+  if (p === null) return; const r = await api('setWorkDir', { path: p }); alert(r.ok ? r.out : r.error);
+  if (r.ok) runChecks(true);
 }
 // Start today fresh: list everything of today's runs (Drive, robot, X5 card), tick, delete after one confirm
 let FRESH = null;

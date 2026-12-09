@@ -7,8 +7,7 @@
 // next to the model, so every run on the floor uses the same placement. Needs `npm install` once (web-ifc).
 import { existsSync, mkdirSync, writeFileSync, renameSync, readFileSync, rmSync, copyFileSync } from 'node:fs';
 import { join, resolve, isAbsolute } from 'node:path';
-import os from 'node:os';
-import { SESSIONS, SITES } from './lib/paths.mjs';
+import { SESSIONS, SITES, partDir } from './lib/paths.mjs';
 import { importIfc } from './lib/bim.mjs';
 
 const args = process.argv.slice(2);
@@ -34,7 +33,7 @@ if (cmd === 'import') {
   const { json, bin } = await importIfc(resolve(file), { log: console.log });
   json.source.path = resolve(file);
   // written beside, then moved into place, so an interrupted import never leaves half a model
-  const part = join(os.tmpdir(), 'robot360_part', 'bim_' + process.pid); rmSync(part, { recursive: true, force: true }); mkdirSync(part, { recursive: true });
+  const part = join(partDir(), 'bim_' + process.pid); rmSync(part, { recursive: true, force: true }); mkdirSync(part, { recursive: true });
   writeFileSync(join(part, 'model.bin'), bin); writeFileSync(join(part, 'model.json'), JSON.stringify(json));
   const back = JSON.parse(readFileSync(join(part, 'model.json'), 'utf8')); if (back.counts.triangles !== json.counts.triangles || readFileSync(join(part, 'model.bin')).length !== bin.length) throw new Error('model files did not read back');
   mkdirSync(dir, { recursive: true });

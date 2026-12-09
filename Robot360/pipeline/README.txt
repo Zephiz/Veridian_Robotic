@@ -61,6 +61,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
   test\lan-share.mjs         network sharing: QR codes, addresses, firewall verdicts, viewer + site viewer on the network
                              and --local-only (no fixtures; --site-data <folder from compare-synthetic> adds the site)
   npm run test:feedback      test\feedback-store.mjs: the Feedback button's store, HTTP side and CLI (no fixtures, 1 s)
+  npm run test:space         test\space-synthetic.mjs: the free-space check before Process on made-up drives (temp folder,
+                             session folder, Google Drive's cache) and the temp folder setting (no fixtures; also in test:quick)
   test\feedback-browser.mjs the Feedback button in a browser: picture of the screen (360, cloud), box, note, saved
                              context, answers, phone / tablet, and with --site / --wizard the site viewer and the wizard.
                              It sends feedback: serve a scratch data folder (ROBOT360_DATA=<scratch>), never Robot360_Data
