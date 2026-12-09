@@ -17,8 +17,12 @@ Plan and reasons: docs/design/INSPECTION_VIEWER_PLAN.md.
 What you get
   Site page       inspections newest first (runs within 4 hours = one inspection), per run: floor, route, length,
                   stops reached, issues new / open (not checked yet) / closed, and links to the 360 view, Compare
-                  and the run report. Level picker: floor plan with the route's stops and issue pins, a picture of
+                  and the run report ("Open 360" opens a run in the 360 viewer). Level picker: floor plan with the route's stops and issue pins, a picture of
                   every stop (type a name once: "plant room door"), and the floor's issues with what each run saw.
+  Back to run     "‹ Site" in a 360 view (a run's own viewer or the site's) opens this page with "‹ Back to run" top
+                  left: it returns to that run at the same moment, looking the same way; the run's card says "you came
+                  from this run". It stays for this browser tab, also after Compare and its "‹ Site". Each stop picture
+                  has "Open 360" (the latest run that reached it, at the stop) and Compare.
   360 view        each run opens in the normal viewer (notes, measuring, point cloud) plus a run bar: one button
                   per run on this floor. Choosing one opens that run at the same spot, looking the same way in the
                   building (PageUp / PageDown, or ‹ › on the run pill at the bottom left). "Inspection" (I): mark each open issue still there / gone / not
