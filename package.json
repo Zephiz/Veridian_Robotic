@@ -10,6 +10,7 @@
     "test:quick": "node Robot360/pipeline/test/space-synthetic.mjs && node Robot360/pipeline/test/smoke-run003.mjs --quick && node Robot360/pipeline/test/poselog-run003.mjs",
     "test:maps": "node Robot360/pipeline/test/maps-synthetic.mjs",
     "test:lan": "node Robot360/pipeline/test/lan-share.mjs",
+    "test:outside": "node Robot360/pipeline/test/outside-share.mjs",
     "test:feedback": "node Robot360/pipeline/test/feedback-store.mjs",
     "test:space": "node Robot360/pipeline/test/space-synthetic.mjs",
     "wizard": "node Robot360/pipeline/wizard/server.mjs",

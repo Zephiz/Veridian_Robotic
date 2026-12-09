@@ -1,5 +1,6 @@
 // tools.js - quality-of-life tools for the 360 viewer (docs/BACKLOG.md items 1-6, 9, 10).
-//  - Share menu: open on a phone or tablet (QR code of this view's network link; the viewer is open to the local network
+//  - Share menu: open on a phone or tablet (QR code of this view's network link, and Share outside this network:
+//    outside-ui.js; the viewer is open to the local network
 //    by default, lan.mjs), copy a link to this exact view (#view=time,direction,pitch,zoom,mode), save the view as a stamped JPG
 //    (S), save the full 360 frame (8K export when there is one), one-page PDF of the view (picture, plan, notes and
 //    measurements in view; the browser's Print / Save as PDF)
@@ -101,10 +102,11 @@ async function showPhone() {
   phoneBox.replaceChildren(mk('div', 'tl-lab', 'Looking for this computer\'s network address…')); phoneBox.classList.remove('hidden'); placeMenu(share.menu);
   await loadNet(); setTimeout(() => placeMenu(share.menu));
   const shareable = net && net.lan && net.urls && net.urls.length || (!onThisPc() && location.protocol.startsWith('http'));
-  phoneBox.replaceChildren(mk('div', 'tl-lab', 'On a phone, tablet or laptop on the same Wi-Fi'));
+  const outside = () => window.R360Outside && R360Outside.mount(phoneBox, net, { link: origin => origin + location.pathname + location.search + '#' + viewHash(), onLayout: () => placeMenu(share.menu) });
+  phoneBox.replaceChildren(mk('div', 'tl-lab', net && net.visitor === 'outside' ? 'On another phone, tablet or laptop' : 'On a phone, tablet or laptop on the same Wi-Fi'));
   if (!shareable) {
     phoneBox.append(mk('div', 'tl-phone-warn', net && net.text ? net.text : 'Others can only open the viewer when it runs from its server (Open 360 Viewer.cmd).'));
-    return;
+    outside(); return;   // the outside link goes through Cloudflare, so the firewall does not stop it
   }
   const url = viewLink(), code = mk('div', 'tl-qr'), inp = mk('input');
   try { code.innerHTML = window.QR ? window.QR.svg(url, { level: 'M' }) : ''; } catch { }
@@ -112,6 +114,7 @@ async function showPhone() {
   phoneBox.append(code, mk('div', 'tl-phone-hint', 'Scan with the camera, or type the address. It opens this moment, looking this way.'), inp);
   if (net && net.urls && net.urls.length > 1) phoneBox.append(mk('div', 'tl-phone-hint', `Other addresses of this computer: ${net.urls.slice(1).map(u => u.replace(/^http:\/\/|\/$/g, '')).join(', ')}`));
   if (net && net.text) phoneBox.append(mk('div', 'tl-phone-warn', net.text));
+  outside();
 }
 async function copyLink() {
   const url = viewLink(); let ok = false;

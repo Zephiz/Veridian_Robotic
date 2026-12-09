@@ -16,7 +16,7 @@ Update this page when something lands; the dated detail goes in [HANDOFF.md](../
 | X5 control | Bluetooth first (status, start, stop, Wi-Fi on), Wi-Fi hop as fallback and for downloads. |
 | Stitching | Insta360 MediaSDK from the shared Drive copy, 4K at 30 Mbps by default, decode-checked. Studio is a fallback only. |
 | Processing | Any laptop with Drive, ffmpeg and this code. Per-run gyro offset (8 Dec): the floor path follows turns. |
-| 360 viewer | Floor plan, front / rear camera, notes, measuring (360 and point cloud), LAS export, view links, PDF, rooms, tablets, the path on the floor, BIM compare (prototype, waiting on a JKR model). |
+| 360 viewer | Floor plan, front / rear camera, notes, measuring (360 and point cloud), LAS export, view links, PDF, rooms, tablets, the path on the floor, BIM compare (prototype, waiting on a JKR model). Shared on the Wi-Fi (link + QR), and outside the network through a Cloudflare quick tunnel (view only or with edit + password; served from this PC, demo stopgap). |
 | Site viewer | Runs of a route by start time and floor, compare (split or reveal: each side picks a date and plays, Linked keeps both at the same place and direction; contact sheet of a stop), issues across runs, run reports. |
 | Tests | `npm test` on the run 003 fixtures (a mapping run) and the route 2 fixtures (8 Dec route run: on-board recording, robot cameras, SDK 4K, gyro offset); browser checks for viewer, site, BIM, measuring. |
 

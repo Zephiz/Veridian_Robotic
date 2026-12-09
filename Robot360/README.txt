@@ -133,5 +133,23 @@ SHARING
         netsh advfirewall firewall add rule name="Robot360 viewer" dir=in action=allow protocol=TCP localport=8360-8379 profile=private
     - Still nothing: some guest / company Wi-Fi keeps devices apart ("client isolation"); use another Wi-Fi or the
       phone's hotspot for both.
-  Elsewhere: copy the session's viewer\ folder; the other person double-clicks "Open 360 Viewer.cmd" (needs Node.js).
+  Share outside this network (people elsewhere: JKR, someone at home; demo and testing)
+    - Open the 360 viewer or the site first (wizard step 5: Open 360 viewer / Open site). Under the Wi-Fi link the
+      wizard shows "Outside this network"; in the viewer it is in Share > Open on a phone or tablet, in the site
+      viewer in "On a phone". Only this computer can switch it on.
+    - Pick View only (default: they look and measure, nothing they do is saved here) or Can edit notes (they add and
+      change notes and measurements in this session; needs a password of 4 characters or more). A password is
+      optional for View only: with one, visitors see a password page first.
+    - Click Share outside this network. The first time it downloads cloudflared (about 55 MB, from Cloudflare's
+      GitHub releases, into %LOCALAPPDATA%\Robot360; on Windows it must be signed by Cloudflare). Then it shows a
+      link like https://some-four-words.trycloudflare.com/ and a QR code: send the link (with the password).
+    - Anyone with the link can open it while it is on. Stop sharing outside ends it; closing the viewer or site
+      viewer window ends it too. The link is new every time.
+    - It is served from this computer through a free Cloudflare quick tunnel: keep the computer on, awake and on the
+      internet; speed is this computer's upload (a run is about 300 MB, mostly video). Cloudflare gives no uptime
+      guarantee and allows at most 200 requests at once: fine for a demo, not for JKR long term (hosting is planned
+      separately). Windows Firewall does not matter for it.
+    - It does not start: check the internet; if C:\Users\<you>\.cloudflared\config.yml exists (from another
+      Cloudflare setup), rename it for now. A viewer window opened before 9 Dec: close it and open it again.
+  Elsewhere without this computer: copy the session's viewer\ folder; the other person double-clicks "Open 360 Viewer.cmd" (needs Node.js).
   Viewer keys and tools: pipeline\viewer-template\README.txt (or ? / H in the viewer).

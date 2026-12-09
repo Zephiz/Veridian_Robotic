@@ -899,16 +899,17 @@ const actions = {
   // The network link of the viewer or site viewer that "Open 360 viewer" / "Open site" started, for the wizard to show
   // with a QR code: the viewer of this session on 8360-8369, the site viewer of its site on 8370-8379 (none yet: found false)
   async viewerLink({ session, what }) {
-    const dir = sessionDir(session), meta = readJson(join(dir, 'session.json')) || {}, want = resolve(dir, 'viewer').toLowerCase();
-    const get = (p, path) => fetch(`http://127.0.0.1:${p}${path}`, { signal: AbortSignal.timeout(700) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
-    for (let p = what === 'site' ? 8370 : 8360, end = p + 10; p < end; p++) {
-      const id = await get(p, what === 'site' ? '/api/site' : '/viewer/id');
-      const mine = id && (what === 'site' ? meta.site && id.id === meta.site : id.root && resolve(id.root).toLowerCase() === want);
-      if (!mine) continue;
-      const share = await get(p, '/api/share');
-      return { ok: true, found: true, port: p, local: `http://127.0.0.1:${p}/`, ...(share || { lan: false, urls: [], text: 'This viewer is from before network sharing: close its window and open it again.' }) };
-    }
-    return { ok: true, found: false };
+    const p = await viewerPort(session, what); if (!p) return { ok: true, found: false };
+    const share = await fetch(`http://127.0.0.1:${p}/api/share`, { signal: AbortSignal.timeout(4000) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    return { ok: true, found: true, port: p, local: `http://127.0.0.1:${p}/`, ...(share || { lan: false, urls: [], text: 'This viewer is from before network sharing: close its window and open it again.' }) };
+  },
+  // Share outside this network (viewer-template/outside.mjs, Hafiz 9 Dec): the viewer or site viewer that is open runs
+  // the Cloudflare quick tunnel itself, so it ends when its window closes; the wizard only switches it on and off
+  async outside({ session, what, action, password, edit }) {
+    const p = await viewerPort(session, what); if (!p) throw new Error(`Open the ${what === 'site' ? 'site' : '360 viewer'} first.`);
+    const r = await fetch(`http://127.0.0.1:${p}/api/outside`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, password, edit: !!edit }), signal: AbortSignal.timeout(10000) }).catch(() => null);
+    if (!r || r.status === 404 || r.status === 400 && !(r.headers.get('content-type') || '').includes('json')) throw new Error('This viewer is from before Share outside: close its window and open it again from here.');
+    return { ok: true, outside: await r.json() };
   },
   async lastResult({ session }) { return { ok: true, result: lastResult(sessionDir(session)) }; },
   async openResult({ session, what }) {
@@ -917,10 +918,10 @@ const actions = {
     if (what === 'report') { const f = join(dir, 'qa', 'report.html'); if (!existsSync(f)) throw new Error('No QA report yet: process first.'); start(f); }
     else if (what === 'viewer') {
       const v = join(dir, 'viewer'), f = join(v, 'Open 360 Viewer.cmd'); if (!existsSync(f)) throw new Error('No viewer yet: process first.');
-      // a viewer processed before 9 Dec only opens on this PC and has no Feedback button: bring its page and server up
+      // a viewer processed before 9 Dec only opens on this PC and has no Feedback button or Share outside: bring its page and server up
       // to date first (what Process would copy; the data and recordings are not touched)
       let srv = ''; try { srv = readFileSync(join(v, 'serve.mjs'), 'utf8'); } catch { }
-      if (!srv.includes('feedback-store.mjs')) for (const n of VIEWER_FILES) copyFileSync(join(PIPE, 'viewer-template', n), join(v, n));
+      if (!srv.includes('outside.mjs')) for (const n of VIEWER_FILES) copyFileSync(join(PIPE, 'viewer-template', n), join(v, n));
       start(f);
     }
     else if (what === 'site') { if (!meta.site) throw new Error('session.json has no "site".'); start(join(PIPE, '..', 'Open Site.cmd'), meta.site); }
@@ -1139,6 +1140,16 @@ actions.quit = async () => {
   return { ok: true };
 };
 
+// The port of the viewer of this session (8360-8369) or the site viewer of its site (8370-8379) that is open, or 0
+async function viewerPort(session, what) {
+  const dir = sessionDir(session), meta = readJson(join(dir, 'session.json')) || {}, want = resolve(dir, 'viewer').toLowerCase();
+  const get = (p, path) => fetch(`http://127.0.0.1:${p}${path}`, { signal: AbortSignal.timeout(700) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  for (let p = what === 'site' ? 8370 : 8360, end = p + 10; p < end; p++) {
+    const id = await get(p, what === 'site' ? '/api/site' : '/viewer/id');
+    if (id && (what === 'site' ? meta.site && id.id === meta.site : id.root && resolve(id.root).toLowerCase() === want)) return p;
+  }
+  return 0;
+}
 server.listen(PORT, '127.0.0.1', () => {
   const url = `http://localhost:${PORT}/`;
   console.log(`Robot360 capture wizard: ${url}`);

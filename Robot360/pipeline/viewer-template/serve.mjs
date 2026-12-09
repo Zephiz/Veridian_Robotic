@@ -18,6 +18,8 @@
 //   /api/bim/measurements store the model's placement on the map and the design measurements beside the model
 // - open to this network by default (others on the same Wi-Fi use the printed link or QR code; lan.mjs);
 //   --local-only (or ROBOT360_LOCAL_ONLY=1) keeps it to this PC. /api/share: the links and the firewall's answer
+// - /api/outside: "Share outside this network" (outside.mjs: a Cloudflare quick tunnel, view only, optional password;
+//   switched on from this PC only); requests through that link can't write anything
 // - /api/feedback: the Feedback button (feedback.js) saves into <data folder>/feedback (feedback-store.mjs); the data
 //   folder is the one this session is in (<data>/sessions/<run>/viewer), else ROBOT360_DATA / the usual one
 // usage: node serve.mjs [--open] [--local-only] [--port N] [--notes-dir DIR] [--session NAME]   env: PORT, MASTER_8K (path to the 8K export), NOTES_DIR
@@ -30,6 +32,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
 import { listenHost, printLan, shareInfo } from './lan.mjs';
 import { feedbackApi, feedbackDir, codeVersion } from './feedback-store.mjs';
+import { outsideApi, shareExtra, refuseOutsideWrite, fromOutside } from './outside.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -207,6 +210,7 @@ const feedbackServer = () => ({ app: '360 viewer', session: (() => { try { retur
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
 async function notesApi(req, res, url) {
   try {
+    if (await outsideApi(req, res, url, { port, host: HOST, title: TITLE })) return;
     if (await feedbackApi(req, res, url, { dir: FEEDBACK, server: feedbackServer })) return;
     if (url.pathname === '/api/notes' && req.method === 'GET') {
       if (!existsSync(NOTES)) return json(res, 200, { version: 1, items: [] });
@@ -254,8 +258,9 @@ async function notesApi(req, res, url) {
         return json(res, 200, { ok: true });
       }
     }
-    if (url.pathname === '/api/share' && req.method === 'GET') return json(res, 200, await shareInfo({ port, host: HOST }));
+    if (url.pathname === '/api/share' && req.method === 'GET') return json(res, 200, fromOutside(req) ? shareExtra(req) : { ...await shareInfo({ port, host: HOST }), ...shareExtra(req) });
     if (url.pathname === '/api/site-link' && req.method === 'GET') {   // "‹ Site" shows only when this can open
+      if (fromOutside(req)) return json(res, 200, {});   // the site is not on the outside link
       const S = siteOf(); return json(res, 200, S && (siteServer() || await runningSite(S.site)) ? S : {});
     }
     const m = /^\/api\/snapshot\/([A-Za-z0-9_-]{1,64})\.jpg$/.exec(url.pathname);
@@ -266,6 +271,7 @@ async function notesApi(req, res, url) {
 }
 
 const server = http.createServer((req, res) => {
+  if (refuseOutsideWrite(req, res)) return;
   const url = new URL(req.url, 'http://x');
   if (url.pathname.startsWith('/api/')) return notesApi(req, res, url);
   const snap = /^\/data\/snapshots\/([A-Za-z0-9_-]{1,64}\.jpg)$/.exec(url.pathname);

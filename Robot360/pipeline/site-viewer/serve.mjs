@@ -9,6 +9,7 @@
 //   /report/<run>           printable run report             /thumb/<run>/<frame>.jpg  small still for contact sheets
 //   /api/site, /api/track?run=, /api/issues, /api/issues/<id>/observe|close|reopen, /api/stop-name, /api/floor-name, /api/build
 //   /api/feedback           the Feedback button on every page (viewer-template/feedback.js): <data folder>/feedback
+//   /api/outside            "Share outside this network" (viewer-template/outside.mjs: Cloudflare quick tunnel, view only)
 // Videos and stills are read from each run's own session folder: nothing large is copied.
 import http from 'node:http';
 import { createReadStream, statSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,6 +21,7 @@ import os from 'node:os';
 import { SESSIONS, SITES, DATA_ROOT } from '../lib/paths.mjs';
 import { listenHost, printLan, shareInfo } from '../viewer-template/lan.mjs';
 import { feedbackApi, feedbackDir, codeVersion } from '../viewer-template/feedback-store.mjs';
+import { outsideApi, shareExtra, refuseOutsideWrite, fromOutside } from '../viewer-template/outside.mjs';
 import { buildSite, listSites, loadIssues, readTour, stillSource, notesForRun, applyNotesFromRun, observe, closeIssue, reopenIssue,
   issueSummary, issueInRun, renderReport, writeJsonAtomic, nearestFrame, camAt, applyCameraHeight, SAME_SPOT_M } from '../lib/site.mjs';
 
@@ -139,9 +141,10 @@ function issuesView(floor) {
 const FEEDBACK = feedbackDir(DATA_ROOT), CODE = codeVersion(HERE);
 async function api(req, res, url) {
   const p = url.pathname, M = req.method;
+  if (await outsideApi(req, res, url, { port, host: HOST, title: site.name })) return;
   if (await feedbackApi(req, res, url, { dir: FEEDBACK, server: () => ({ app: 'site viewer', site: SITE, code: CODE }) })) return;
   if (p === '/api/site' && M === 'GET') return json(res, 200, siteView());
-  if (p === '/api/share' && M === 'GET') return json(res, 200, await shareInfo({ port, host: HOST }));
+  if (p === '/api/share' && M === 'GET') return json(res, 200, fromOutside(req) ? shareExtra(req) : { ...await shareInfo({ port, host: HOST }), ...shareExtra(req) });
   if (p === '/api/build' && M === 'POST') { load(true); return json(res, 200, siteView()); }
   if (p === '/api/issues' && M === 'GET') return json(res, 200, issuesView(url.searchParams.get('floor')));
   let m = /^\/api\/issues\/([A-Za-z0-9_-]{1,64})\/(observe|close|reopen)$/.exec(p);
@@ -260,6 +263,7 @@ async function runRoute(req, res, url, id, rest) {
 }
 
 const server = http.createServer(async (req, res) => {
+  if (refuseOutsideWrite(req, res)) return;
   const url = new URL(req.url, 'http://x');
   try {
     const p = decodeURIComponent(url.pathname);
@@ -271,7 +275,7 @@ const server = http.createServer(async (req, res) => {
     m = /^\/thumb\/([^/]+)\/(\d+)\.jpg$/.exec(p);
     if (m && runs.has(m[1])) { try { return sendFile(req, res, await extract(m[1], Math.min(+m[2], runs.get(m[1]).T.frames - 1), 480), 'image/jpeg'); } catch (e) { res.writeHead(500); return res.end(String(e.message)); } }
     if (p === '/viewer/id') return json(res, 200, { root: SDIR, title: site.name });
-    if (p === '/qr.js') return sendFile(req, res, join(TEMPLATE, 'qr.js'));   // the network link as a QR code (Share)
+    if (p === '/qr.js' || p === '/outside-ui.js') return sendFile(req, res, join(TEMPLATE, p.slice(1)));   // the network link as a QR code, Share outside
     if (p === '/feedback.js' || p === '/feedback.css') return sendFile(req, res, join(TEMPLATE, p.slice(1)));   // the Feedback button
     const rel = p === '/' ? 'site.html' : p.slice(1), f = inside(HERE, rel);
     if (!f || f.endsWith('.mjs')) { res.writeHead(404); return res.end('not found'); }

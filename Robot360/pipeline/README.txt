@@ -59,6 +59,9 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
   npm run test:maps (also in npm test; no fixtures needed, about 10 s)
                              test\maps-synthetic.mjs: map library + alignment on SYNTHETIC maps (13 checks)
   test\lan-share.mjs         network sharing: QR codes, addresses, firewall verdicts, viewer + site viewer on the network
+  test\outside-share.mjs     Share outside this network (viewer-template\outside.mjs): view only / can edit, password,
+                            this PC only, start / link / stop, cloudflared ends with the server (test\fake-cloudflared.mjs
+                            stands in for cloudflared: no internet). [--site-data <folder>] adds the site viewer
                              and --local-only (no fixtures; --site-data <folder from compare-synthetic> adds the site)
   npm run test:feedback      test\feedback-store.mjs: the Feedback button's store, HTTP side and CLI (no fixtures, 1 s)
   npm run test:space         test\space-synthetic.mjs: the free-space check before Process on made-up drives (temp folder,

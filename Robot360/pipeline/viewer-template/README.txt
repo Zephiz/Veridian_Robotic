@@ -2,7 +2,7 @@ VIEWER TEMPLATE
 ===============
 
 These files become each session's viewer\ when "Process Session" runs (index.html, notes.js, notes.css,
-cloudview.js, measure.js, measure.css, tools.js, tools.css, veridian-logo.js, veridian-mark.svg, rooms.js, bim.js, bim.css, layout.js, layout.css, mobile.js, mobile.css, serve.mjs, lan.mjs, qr.js, feedback.js, feedback.css, feedback-store.mjs, Open 360 Viewer.cmd are copied
+cloudview.js, measure.js, measure.css, tools.js, tools.css, veridian-logo.js, veridian-mark.svg, rooms.js, bim.js, bim.css, layout.js, layout.css, mobile.js, mobile.css, serve.mjs, lan.mjs, qr.js, outside.mjs, outside-ui.js, feedback.js, feedback.css, feedback-store.mjs, Open 360 Viewer.cmd are copied
 (the list: VIEWER_FILES in lib\paths.mjs);
 data\ and media\ are written for that run).
 
@@ -64,6 +64,10 @@ Phones, tablets and laptops on the same Wi-Fi as the PC running the viewer can o
   server's /api/share gives the links and what blocks others, such as Windows Firewall). --local-only (or
   ROBOT360_LOCAL_ONLY=1) keeps it to this PC. --lan, the old switch, is no longer needed. Firewall help:
   Robot360\README.txt, SHARING.
+People on other networks (9 Dec): Share > Open on a phone or tablet > Outside this network, on this PC (also in the
+  wizard and the site viewer's "On a phone"). outside.mjs runs a Cloudflare quick tunnel (cloudflared, downloaded
+  once into %LOCALAPPDATA%\Robot360) to a small gate in this server: view only, or can edit with a password; it ends
+  with Stop or when this window closes. outside-ui.js draws the box. Robot360\README.txt, SHARING.
 
 Try changes before processing a run
   Double-click "Open 360 Viewer.cmd" in this folder. It opens the template with the data of the first

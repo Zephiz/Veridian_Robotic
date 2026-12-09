@@ -1,6 +1,7 @@
 /* tools.js: share and display menus, full screen, floor ring, print sheet, tablet layout */
 .tl-wrap { position: relative; }
 .tl-menu { position: absolute; bottom: 42px; right: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px; min-width: 250px; z-index: 9; background: rgba(18,21,28,.96); }
+.tl-menu { max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain; } .tl-menu > * { flex-shrink: 0; }   /* Share box with both QR codes (outside-ui.js) on a short screen */
 .tl-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 32px; border: none; background: transparent; text-align: left; }
 .tl-item:hover { background: rgba(255,255,255,.12); }
 .tl-item kbd { font: 11px Consolas, monospace; color: var(--warm); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
