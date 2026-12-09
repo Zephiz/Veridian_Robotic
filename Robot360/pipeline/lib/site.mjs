@@ -117,7 +117,7 @@ export function buildSite(siteId, { sessionsDir, sitesDir, log = console.log } =
   for (const { id, dir: sdir, sess } of sessions) {
     const viewer = join(sdir, (sess.processed && sess.processed.viewer) || 'viewer'), T = readTour(viewer);
     if (!T) { site.skipped.push({ id, reason: 'not processed yet (no viewer/data/track.js)' }); continue; }
-    const start = runStart(sess, sdir); if (!start) { site.skipped.push({ id, reason: 'no start time (session.json "start" or the X5 file name)' }); continue; }
+    const s0 = runStart(sess, sdir), start = s0 && T.cut && T.cut.from ? addSeconds(s0, T.cut.from) : s0; if (!start) { site.skipped.push({ id, reason: 'no start time (session.json "start" or the X5 file name)' }); continue; }
     const map = mapId(sess, T), floor = sess.floor || map || 'main';
     runs.push({ id, dir: sdir, viewer, T, start, map, floor, route: sess.route || 'main', sess });
   }

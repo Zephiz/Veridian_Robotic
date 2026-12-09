@@ -22,6 +22,7 @@ import { buildTrack, gyroLag, findEvents, tourData } from './lib/track.mjs';
 import { readPcd, floorCeil, voxel, packForViewer, calibrate, yawOffsets, smoothYaw } from './lib/calib.mjs';
 import { writeReport } from './lib/qa.mjs';
 import { writeLas, checkLas, mapTime } from './lib/las.mjs';
+import { cutWindow, cutFrames, cutInputArgs, navSpan } from './lib/cut.mjs';
 import { STITCH_SIZES, DEFAULT_STITCH, STITCH_VERSION, EXE, sdkExportName, sdkExportSize, findStitcher, stitch, sdkSearched } from './lib/stitch.mjs';
 
 const VERSION = 1;
@@ -29,6 +30,7 @@ import { SESSIONS, MOUNT_FILE, MOUNT_SEED, VIEWER_FILES as TEMPLATE_FILES, partD
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TEMPLATE = join(HERE, 'viewer-template');
+const CUT_NOTE = 'The stitched export and the X5 originals stay whole; only the viewer copy is cut. --no-cut (or session.json "cut": false) keeps everything.';
 const GYRO_LAG_DEFAULT = 0.19;   // s - X5 gyro clock ahead of the video frames when it cannot be measured (run 003, fitted on a door)
 const AAC_DELAY = 0;          // s - audio lag of an untrimmed Studio export against the .insv
 const AAC_FRAME = 1024 / 48000; // s - one AAC frame of the X5's 48 kHz audio (the encoder delay, see step 6)
@@ -347,17 +349,46 @@ async function main() {
   check('Export format', pe.video.width >= 3840 ? 'ok' : 'warn', `${pe.video.width} x ${pe.video.height}, ${fps.toFixed(2)} fps, stitched by ${stitchedBy}`, '4K or larger; paused frames are shown at this size (--stitch 8k for sharper ones).');
   if (pi.video && Math.abs(pi.video.fps - fps) > 0.01) check('Export frame rate', 'fail', `${fps.toFixed(3)} fps vs. ${pi.video.fps.toFixed(3)} fps original`, 'Export with frame rate "match source".');
 
+  // ---------------------------------------------------------------- 4b. cut to the route (route runs)
+  // The viewer keeps only the route itself: from a few seconds before the robot sets off to a few seconds after it
+  // stops (lib/cut.mjs; the export and the originals stay whole). c0 = the export frame that becomes the viewer's
+  // frame 0. Off with --no-cut or session.json "cut": false; mapping runs are never cut.
+  let cut = null; const c0 = () => (cut ? cut.c0 : 0);
+  if (plog && !flag('--no-cut') && cfg.cut !== false) {
+    log('\n  Cutting the video to the route (stage 4 continued)');
+    const nav = plog.clock === 'robot' ? navSpan(join(sess, 'robot', 'navstate.jsonl')) : null;
+    const w = cutWindow({ samples: plog.samples, nav });
+    // export frame 0 on the robot clock, near enough for a cut with margins (export start and gyro lag not known yet)
+    const R = map.poses[0].t + fit.D + GYRO_LAG_DEFAULT, total = Math.round(pe.duration * fps);
+    const fr = w && cutFrames(w, { R, fps, frames: total });
+    if (!w) log('  could not tell where the route starts and ends: the whole video is kept');
+    else if (!fr) log(`  the video already holds only the route: nothing to cut (${fmtT((w.from - R))} - ${fmtT((w.to - R))} of ${fmtT(pe.duration)})`);
+    else {
+      cut = { ...fr, from: +(fr.c0 / fps).toFixed(3), to: +(fr.c1 / fps).toFixed(3), full: +pe.duration.toFixed(3), how: w.how, nav: !!nav };
+      // keyframes outside the kept part would draw the set-up and the walk back on the floor plan: keep 1 s around it.
+      // robot_t is counted from the first keyframe, so the fit's offset moves with it.
+      const kept = map.poses.filter(p => p.t >= w.from - 1 && p.t <= w.to + 1);
+      if (kept.length >= 5 && kept.length < map.poses.length) {
+        const r0 = map.poses[0].t; fit = { ...fit, D: fit.D + r0 - kept[0].t, robotT0: kept[0].t }; map.poses = kept;
+        log(`  robot path cut to the route: ${kept.length} keyframes kept`);
+      }
+      log(`  kept ${fmtT(cut.from)} - ${fmtT(cut.to)} of the ${fmtT(pe.duration)} export (frames ${cut.c0}-${cut.c1 - 1}); start: ${w.how.start}, end: ${w.how.end}`);
+      check('Cut to the route', 'ok', `${fmtT(cut.to - cut.from)} kept of ${fmtT(pe.duration)}: ${fmtT(cut.from)} before the start and ${fmtT(pe.duration - cut.to)} after the end left out`,
+        `Start: ${w.how.start}; end: ${w.how.end}. ${CUT_NOTE}`);
+    }
+  }
+
   // ---------------------------------------------------------------- 5. 4K copy + motion + robot-body band (one pass)
   head('Making the 4K playback copy');
   const pano = join(viewer, 'media', 'pano_4k.mp4'), motRaw = join(work, 'motion_192x96.gray'), bandRaw = join(work, 'band_960x120.gray');
-  const tcKey = `${VERSION}|${fileSig(inp.export)}`;
+  const tcKey = `${VERSION}|${fileSig(inp.export)}${cut ? `|cut ${cut.c0}-${cut.c1}` : ''}`;
   await videoStep('transcode', tcKey, [pano, motRaw, bandRaw], async () => {
     const range = pe.video.range === 'tv' ? 'tv' : 'full';
-    await ffmpeg(['-y', '-threads', String(os.cpus().length), '-i', inp.export, '-filter_complex',
+    await ffmpeg(['-y', '-threads', String(os.cpus().length), ...(cut ? cutInputArgs(cut, fps) : []), '-i', inp.export, '-filter_complex',
       `[0:v]split=3[a][b][c];[a]scale=3840:1920:flags=bicubic:in_range=${range}:out_range=tv,format=yuv420p[v4k];[b]scale=192:96:flags=area,format=gray[m];[c]crop=iw:ih/4:0:ih*3/4,scale=960:120:flags=area,format=gray[band]`,
       '-map', '[v4k]', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'faster', '-crf', '20', '-profile:v', 'high', '-level', '5.1', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0',
       '-c:a', 'copy', '-movflags', '+faststart', '-color_range', 'tv', part(pano),
-      '-map', '[m]', '-f', 'rawvideo', part(motRaw), '-map', '[band]', '-f', 'rawvideo', part(bandRaw)], { total: pe.duration, label: 'making the 4K copy' });
+      '-map', '[m]', '-f', 'rawvideo', part(motRaw), '-map', '[band]', '-f', 'rawvideo', part(bandRaw)], { total: cut ? cut.to - cut.from : pe.duration, label: 'making the 4K copy' });
   });
   const N = Math.floor(statSync(bandRaw).size / (960 * 120));
   log(`  ${N} frames (${(N / fps).toFixed(2)} s); 4K copy ${mb(statSync(pano).size)}`);
@@ -375,7 +406,8 @@ async function main() {
   };
   const lrvMotion = inp.lrv ? await cachedMotion('lrv', inp.lrv, 160, 80) : null;
   let Ef = 0, mE = null, aE = null;
-  if (lrvMotion) { mE = xcorrMotion(expMotion, lrvMotion, { range: [-300, Math.min(lrvMotion.length - 600, Math.round(120 * fps))] }); log(`  picture motion vs. X5 preview: offset ${mE.L} frames (match ${mE.r.toFixed(2)})`); }
+  // with a cut, picture frame i is export frame i + c0, so the preview offset carries c0 (taken off again below)
+  if (lrvMotion) { mE = xcorrMotion(expMotion, lrvMotion, { range: [c0() - 300, Math.min(lrvMotion.length - 600, c0() + Math.round(120 * fps))] }); mE.L -= c0(); log(`  picture motion vs. X5 preview: offset ${mE.L} frames (match ${mE.r.toFixed(2)})`); }
   if (pe.audio && pi.audio) {
     try { aE = audioLag(await audioClip(inp.insv, 0, 90), await audioClip(inp.export, 0, 40), 45); log(`  sound vs. X5 original: ${(aE.lag * 1000).toFixed(1)} ms (match ${aE.r.toFixed(2)})`); }
     catch (e) { warn('sound check skipped: ' + e.message.split('\n')[0]); }
@@ -400,7 +432,7 @@ async function main() {
     check('Export start', Ef === 0 && agree ? 'ok' : 'warn', Ef === 0 ? 'starts at frame 0 of the recording' : `starts ${Ef} frames (${(Ef / fps).toFixed(2)} s) into the recording - corrected`,
       `${mE ? `picture: ${mE.L} frames` : ''}${mE && aE ? ', ' : ''}${aLag !== null ? `sound: ${(aLag * 1000).toFixed(0)} ms` : ''}${agree ? '' : ' - the two disagree; check the export settings'}`);
   }
-  const E = Ef / fps; // x5_t = export_t + E
+  const E = (Ef + c0()) / fps; // x5_t = video_t + E (video = the 4K copy: export frame c0 is its frame 0)
 
   // ---------------------------------------------------------------- 7. robot body -> robot-forward direction per frame
   head('Tracking which way the robot faces in every frame');
@@ -439,7 +471,7 @@ async function main() {
     if (!clk) return null;
     if (!onRobotClock) { warn(`${name} camera: ${basename(file)} has robot-clock times, but the robot path is not from the on-board recording - matched by picture instead`); return null; }
     const off = R0 + fit.D + Eg - clk.epoch0, pf = probe(file);
-    const m = await cachedMotion(name, file, 80, 60), ref = lrvMotion || expMotion, refOff = lrvMotion ? Ef : 0;
+    const m = await cachedMotion(name, file, 80, 60), ref = lrvMotion || expMotion, refOff = lrvMotion ? Ef + c0() : 0;
     const L0 = Math.round(off * fps) - refOff, near = xcorrMotion(ref, m, { range: [L0 - Math.round(2 * fps), L0 + Math.round(2 * fps)] });
     const dm = (near.L - L0) / fps;
     log(`  ${name} camera (${basename(file)}, robot clock): cam_t = video_t ${off >= 0 ? '+' : '-'} ${Math.abs(off).toFixed(3)} s; picture motion agrees within ${dm.toFixed(2)} s (match ${near.r.toFixed(2)})`);
@@ -465,14 +497,14 @@ async function main() {
   else if (!inp.frontcam) log('  no front-camera video - skipped');
   else {
     const pf = probe(inp.frontcam), fMotion = await cachedMotion('front', inp.frontcam, 80, 60);
-    const ref = lrvMotion || expMotion, refOff = lrvMotion ? Ef : 0;
+    const ref = lrvMotion || expMotion, refOff = lrvMotion ? Ef + c0() : 0;
     // Both file names carry their start time (X5 VID_YYYYMMDD_HHMMSS, robot app / ShareMe YYYY-MM-DD-HH-MM-SS). Search
     // near that first: on 7 Dec the robot stood still for a minute at the start and the free search latched onto
     // -137.7 s (match 0.93 vs 0.87) where the names say about +11 s. Clocks of the phone/robot and the X5 can differ,
     // so the window is +-45 s; outside it only if nothing inside matches.
     const fm = /(\d{4})-?(\d{2})-?(\d{2})[-_ T](\d{2})[-_:]?(\d{2})[-_:]?(\d{2})/.exec(basename(inp.frontcam));
     const fStart = fm ? new Date(+fm[1], +fm[2] - 1, +fm[3], +fm[4], +fm[5], +fm[6]).getTime() / 1000 : null;
-    const prior = x5Start && fStart && Math.abs(x5Start - fStart) < 600 ? Math.round((x5Start - fStart) * fps) - refOff : null;
+    const prior = x5Start && fStart && Math.abs(x5Start - fStart) < 600 ? Math.round((x5Start - fStart) * fps) - (lrvMotion ? Ef : -c0()) : null;
     const free = xcorrMotion(ref, fMotion);
     fr = free;
     if (prior !== null) {
@@ -611,12 +643,12 @@ async function main() {
   head('Writing the viewer and the QA report');
   for (const f of TEMPLATE_FILES) copyFileSync(join(TEMPLATE, f), join(viewer, f));
   const robotOffset = fit.D + Eg;
-  const tour = tourData({ id, title, fps, rows: track.rows, heading, fwd, keyframes: track.keyframes, events, map, camera, ctrlOffset, robotOffset, hasFront, rearOffset, kind: KIND, cloudInfo, thumbs,
+  const tour = tourData({ id, title, fps, rows: track.rows, heading, fwd, keyframes: track.keyframes, events, map, camera, ctrlOffset, robotOffset, hasFront, rearOffset, kind: KIND, cloudInfo, thumbs, cut,
     sync: `x5_t = robot_t ${-DV >= 0 ? '+' : '-'} ${Math.abs(DV).toFixed(3)} s; X5 gyro clock ${G} s ahead of the frames; export frame n = X5 frame n${Ef ? (Ef > 0 ? ' + ' : ' - ') + Math.abs(Ef) : ''}${hasFront ? `; front_t = export_t ${ctrlOffset >= 0 ? '+' : '-'} ${Math.abs(ctrlOffset).toFixed(3)} s` : ''}` });
   writeFileSync(join(viewer, 'data', 'track.js'), '// generated by Robot360 process-session.mjs\nwindow.TOUR = ' + JSON.stringify(tour) + ';\n');
   const insideSess = !relative(sess, inp.export).startsWith('..') && !isAbsolute(relative(sess, inp.export));
   writeJson(join(viewer, 'data', 'viewer.json'), { id, title, master: insideSess ? relative(viewer, inp.export).replace(/\\/g, '/') : inp.export, masterName: basename(inp.export),
-    width: pe.video.width, height: pe.video.height, fps, pipeline: HERE });
+    width: pe.video.width, height: pe.video.height, fps, masterFrame0: c0(), pipeline: HERE });
   writeFileSync(join(viewer, 'README.txt'), viewerReadme({ title, inp, fit, Ef, fps, ctrlOffset, hasFront, cal, camHeight, fc, map, pe, plog, DV, G, glOk }));
 
   // pictures for the QA: front camera side by side with the 360 view straight ahead, and a contact sheet

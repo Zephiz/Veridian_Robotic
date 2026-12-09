@@ -30,6 +30,7 @@ How it fits together: docs\HOW_IT_WORKS.md. Robot and camera side: docs\HARDWARE
   lib\bag.mjs            reads the robot's on-board recording (ros2 bag .db3: /ODOM, else /tf) as path samples
   lib\poselog.mjs        reads older sessions' laptop pose_log*.jsonl; turns path samples into keyframes for sync and track
   lib\robotproto.mjs     the robot's UDP/TCP protocol (16-byte header + JSON), as the development guide describes it
+  lib\cut.mjs            route runs cut to the route (start and end from robot\navstate.jsonl or the robot's movement)
   lib\navlog.mjs         read-only navigation-state log during a route run (1007/1 + pose) -> robot\navstate.jsonl
   lib\frontcam.mjs       records the robot's front and rear cameras on the NOS, copies and checks them (docs\HARDWARE.md)
   lib\stitch.mjs         finds the Insta360 MediaSDK and stitches the X5 clip (4K default, 8K on request)
@@ -57,6 +58,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                                            and test\poselog-run003.mjs (pose-log path, stand-in log)
   npm test also runs test\smoke-route2.mjs   (a route run: on-board .db3 path, robot-clock cameras, gyro lag;
                                            fixtures ROBOT360_FIXTURES_ROUTE2, else <data folder>\fixtures\route2)
+  npm test also runs test\cut-route2.mjs     (cut to the route on route2: window, frame-exact cut video, shifted
+                                           export check, track, events and robot-camera times; a made-up nav log)
   npm run test:maps (also in npm test; no fixtures needed, about 10 s)
                              test\maps-synthetic.mjs: map library + alignment on SYNTHETIC maps (13 checks)
   test\lan-share.mjs         network sharing: QR codes, addresses, firewall verdicts, viewer + site viewer on the network

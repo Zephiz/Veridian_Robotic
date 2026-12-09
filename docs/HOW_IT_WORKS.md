@@ -91,6 +91,11 @@ row warns but doesn't stop Process.
 2. **Reading the robot map and path.** Occupancy grid and lidar cloud, and the robot path from the on-board recording (`node:sqlite`: Node 22.13+, or 22.5-22.12 with `--experimental-sqlite`, done by itself); checks the path lies on open floor; draws `qa\path.png`.
 3. **Syncing the X5 to the robot.** See [Timing](#timing).
 4. **Getting the stitched 360 export.** Stitches first if `export\` is empty.
+   Then a route run is **cut to the route** (`lib/cut.mjs`): the viewer keeps from 3 s before the robot sets off to
+   5 s after it stops. Start and end come from the wizard's navigation log (`robot\navstate.jsonl`) when there is one,
+   else from the robot's movement in the on-board recording. Only the 4K copy is cut; the export and the originals stay
+   whole, and `viewer.json` `masterFrame0` maps paused full-size stills back to the export. `--no-cut` (or
+   session.json `"cut": false`) keeps everything; mapping runs are never cut.
 5. **Making the 4K playback copy** for the viewer (decode-checked), plus one small picture per second for the
    timeline and floor-plan hover previews (`viewer\data\thumbs`).
 6. **Checking the export starts at the first recorded frame.** Picture motion against the LRV, and sound against the
@@ -162,5 +167,6 @@ Clocks are never set and never trusted on their own; every offset is measured fr
 `npm test` (about 3 min) / `npm run test:quick` (about 10 s) run the processing steps on the run 003 fixtures
 (`Robot360_Data\fixtures\run003`, or `ROBOT360_FIXTURES`; a mapping run) against reference outputs. `npm test` also
 runs the route-run steps on `fixtures\route2` (or `ROBOT360_FIXTURES_ROUTE2`; 8 Dec route run, `test/smoke-route2.mjs`):
-on-board path, X5 sync, export start, gyro lag, robot-clock cameras, track. Browser checks (Playwright) for
+on-board path, X5 sync, export start, gyro lag, robot-clock cameras, track; and the cut to the route
+(`test/cut-route2.mjs`). Browser checks (Playwright) for
 the viewer, site viewer, BIM and measuring: [pipeline README](../Robot360/pipeline/README.txt).
