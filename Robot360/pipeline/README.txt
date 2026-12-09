@@ -66,6 +66,9 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
   test\feedback-browser.mjs the Feedback button in a browser: picture of the screen (360, cloud), box, note, saved
                              context, answers, phone / tablet, and with --site / --wizard the site viewer and the wizard.
                              It sends feedback: serve a scratch data folder (ROBOT360_DATA=<scratch>), never Robot360_Data
+  test\feedback-keepopen-browser.mjs  pressing Feedback leaves open menus, popovers, panels, focused fields and measuring
+                             as they were, on the picture and afterwards: viewer desktop / tablet / phone, site page,
+                             compare page, a run's viewer, wizard (50 checks with --site and --wizard; sends nothing)
   test\fake-robot.mjs        a stand-in robot for trying robot360 check without the robot (--host 127.0.0.1)
   test\viewer-run003.mjs     builds a scratch viewer from the fixtures (then: viewer-template\serve.mjs --session <scratch>)
   Browser checks (Playwright + Chromium; each file's first lines say how to start it):

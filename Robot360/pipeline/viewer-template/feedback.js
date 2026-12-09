@@ -231,7 +231,8 @@ function mount() {
   const slot = document.querySelector('[data-feedback-slot]'), L = window.__layout;
   btn = mk('button'); btn.type = 'button'; btn.id = 'fbBtn'; btn.title = 'Feedback: mark something on the screen and tell us about it (a problem, an idea or a question)';
   btn.setAttribute('data-feedback-ignore', '');
-  btn.addEventListener('click', ev => { ev.stopPropagation(); btn.blur(); start(); });
+  btn.addEventListener('click', ev => { ev.stopPropagation(); start(); });
+  shield(btn, true);
   if (slot) { btn.className = 'fb-quiet-inline fb-btn-slot'; btn.innerHTML = `${ICON}<span>Feedback</span>`; slot.replaceWith(btn); return; }
   if (L && L.rail) {
     const place = () => {   // phones (mobile.js sets body.phone, also when the phone turns): in the rail; else the corner
@@ -248,22 +249,53 @@ function mount() {
   btn.className = 'fb-quiet fb-bl' + (light ? ' fb-light' : ''); btn.innerHTML = `${ICON}<span>Feedback</span>`; document.body.append(btn);
 }
 
+// ---------------------------------------------------------------- leave the page as it is (Hafiz 9 Dec)
+// Pressing Feedback, and everything done in its box, must not close or change what is open on the page (a menu, a
+// list, a popover, a note being edited, measuring), so the picture shows it and it is still open afterwards:
+//  - the pages close their menus on a press anywhere else (document 'pointerdown': tools.js, index.html, site.html):
+//    presses on the button and in the box don't reach the page;
+//  - a press on the button doesn't take the focus (a list that closes when its search field loses focus stays open),
+//    and while the box is open the page doesn't hear its fields losing or getting the focus; the focus goes back
+//    where it was when the box closes;
+//  - keys typed in the box stay in the box (keys() below; Esc closes only the box).
+const PRESS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'dblclick', 'contextmenu', 'wheel'];
+function shield(el, keepFocus) {
+  for (const t of PRESS) el.addEventListener(t, ev => {
+    ev.stopPropagation();
+    if (keepFocus && (t === 'pointerdown' || t === 'mousedown')) ev.preventDefault();   // the button doesn't take the focus
+  });
+}
+let away = null;   // { el }: what had the focus when the box opened
+function focusGuard(ev) {
+  if (!away || ev.target === window || ev.target === document || (ov && ov.contains(ev.target))) return;
+  ev.stopImmediatePropagation();   // the page's blur / focusout handlers (which close lists and editors) don't run
+}
+for (const t of ['blur', 'focusout', 'focus', 'focusin']) addEventListener(t, focusGuard, true);
+addEventListener('keyup', ev => { if (ov) ev.stopPropagation(); }, true);
+
 // ---------------------------------------------------------------- 1-2: the picture, then the box
 let ov = null, shot = null, ctxAt = null;
 async function start() {
-  if (ov) return;
+  if (ov || away) return;
+  away = { el: document.activeElement };
   btn.classList.add('on');
   try { shot = await shoot(); }
   catch (e) { console.warn('feedback picture failed', e); shot = null; }
   btn.classList.remove('on');
   ctxAt = context(null);
   ov = mk('div', 'fb-ov'); ov.setAttribute('data-feedback-ignore', '');
+  shield(ov, false);
   ov.tabIndex = -1;
   document.body.append(ov);
   if (!shot) return form(null, null);
   choose();
 }
-function close() { if (ov) ov.remove(); ov = null; shot = null; removeEventListener('keydown', keys, true); }
+function close() {
+  if (ov) ov.remove(); ov = null; shot = null; removeEventListener('keydown', keys, true);
+  const el = away && away.el;   // the focus back where it was, the page not told it ever left (not to the button)
+  try { if (el && el !== document.body && el !== btn && el.isConnected && el.focus) el.focus({ preventScroll: true }); } catch { }
+  away = null;
+}
 function keys(ev) {
   if (!ov) return;
   if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); return; }
