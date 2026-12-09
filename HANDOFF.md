@@ -294,3 +294,4 @@ through Google Drive. Don't process one session on two laptops at once (the wiza
   cache), and "Change temp folder" puts the big temp files on another drive (e.g. D:). `test:space` 16/16, screenshots
   of the new rows. `test:quick` smoke not run here: no fixtures in this cloud thread (computer not connected).
 - 2026-12-09 (laptop): X5 Bluetooth wake test. The remote's wake broadcast was captured (an iBeacon carrying 6K4PBQ, details in docs/HARDWARE.md). Replaying it from the laptop failed five times, once after pairing the laptop with the X5 in Windows. Suspect the camera checks the remote's address. Next: an ESP32 sending from the remote's address, or keep the X5 on during captures (Hafiz to choose).
+- 2026-12-09 (laptop): The robot has no usable Bluetooth (nos and gos have BlueZ, but no Bluetooth device). Hafiz parked the ESP32 wake option, which is now in docs/BACKLOG.md. Wake test closed for now.

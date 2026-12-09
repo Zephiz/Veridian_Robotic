@@ -34,6 +34,10 @@ Towards the north star
 - Robot lights (1101/2) for dark sites, constant within a run; a capture-status colour (1101/14), with Hafiz's OK.
 - X5 on the robot instead of the laptop: a Bluetooth keeper on the robot with the X5 joined to the robot Wi-Fi
   (needs a USB Wi-Fi dongle on the GOS: a robot config change). Options: [archive/X5_WIFI_OPTIONS.md](archive/X5_WIFI_OPTIONS.md).
+- Wake a switched-off X5 for scheduled runs (parked by Hafiz 9 Dec, keep in view): an ESP32 (e.g. ESP32-C3, about
+  RM20) on the laptop's or robot's USB, sending the paired remote's wake beacon from the remote's address. The laptop
+  replay and the robot's Bluetooth were ruled out. Findings are in [HARDWARE.md](HARDWARE.md) (Insta360 X5). First
+  test: does the ESP32 wake the X5 at all. Until then, keep the X5 from switching itself off on capture days.
 
 Inspection across runs ([design/INSPECTION_VIEWER_PLAN.md](design/INSPECTION_VIEWER_PLAN.md) section 6)
 - Change flags from stop scans (lidar at each stop, compared run to run).
