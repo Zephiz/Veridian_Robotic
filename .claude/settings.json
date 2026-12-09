@@ -26,6 +26,14 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Bash|PowerShell)$",
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/push-feedback.mjs"], "timeout": 20 }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

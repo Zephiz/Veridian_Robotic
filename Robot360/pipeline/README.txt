@@ -76,6 +76,9 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
   test\viewer-run003.mjs     builds a scratch viewer from the fixtures (then: viewer-template\serve.mjs --session <scratch>)
   Browser checks (Playwright + Chromium; each file's first lines say how to start it):
     test\viewer-browser.mjs  the viewer's tools, desktop and tablet (35 checks)
+    test\viewer-layout-browser.mjs  laptop screen layout (1536 x 730): run box top left, notes list and robot camera
+                             with the details open, 360|Cloud switch inside its frame, rail fits, free-view cone
+                             follows a drag, measurements Clear / Undo (15 checks; 17 with a front-camera video)
     test\measure-check.cjs   point cloud view and measuring against the cloud
     test\camera-height-browser.mjs  camera height in the Display menu: default, set, saved, reload, Fitted (13 checks)
     test\viewer-shot.mjs     read-only evidence screenshots of ANY viewer, a real session too (8 checks; --phone adds 2)

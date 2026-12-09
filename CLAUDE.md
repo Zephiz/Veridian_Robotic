@@ -10,8 +10,9 @@ records in `docs/design/`; `docs/archive/` is history only. Read only the parts 
 Area rules load by themselves from `.claude/rules/` (robot, pipeline, viewer, wizard) when you open that code.
 Skills in `.claude/skills/`: /check-viewer (screenshot evidence on the fixtures), /process-session (a real run, on
 the PC), /get-fixtures (copy the test fixtures into a cloud thread), /feedback (go through Feedback items).
-Start of a session: check the open Feedback items (`robot360 feedback`; in the cloud /feedback says how), tell Hafiz
-how many are waiting, and work from them where they fit the task. Each gets one answer: fixed, improved, explained,
+Start of a session, and again just before and right after every `git push`: check the open Feedback items
+(`robot360 feedback`; in the cloud /feedback says how), tell Hafiz how many are waiting, and work from them where they
+fit the task (the `push-feedback` hook lists them after a push). Each gets one answer: fixed, improved, explained,
 duplicate (feature exists), hard-to-find (exists, not where they looked), minimal (a basic version covers it for now)
 or too-big (planned separately).
 

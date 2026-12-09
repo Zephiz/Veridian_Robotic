@@ -42,7 +42,7 @@ data\ and media\ are written for that run).
                  Phone portrait: photo on top, model below. The ruler (D) and the design Measure are never on together.
   index.html     plan zoom (wheel, pinch, ＋ −), pan (drag), ⤢ enlarge; tablets: one finger turns, two fingers zoom.
   layout.js/css  screen layout: icon rail on the left (follow/ahead/cloud, note, notes list, share, display,
-                 full screen, help), mini plan top-right, run pill bottom-left (date, time into the run; ‹ › step
+                 full screen, help), mini plan top-right, run pill top-left beside ‹ Site (date, time into the run; ‹ › step
                  to the previous/next run on this floor in the site viewer), zoom and measure strip on the right,
                  one slim timeline bar (play, time, timeline, speed, mute, ▾). ▾ or Tab hides everything but the
                  timeline; the bar fades while playing. The info panel is off by default (the Display menu turns it on).

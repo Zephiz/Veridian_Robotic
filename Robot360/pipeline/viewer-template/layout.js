@@ -3,7 +3,8 @@
 //  - left icon rail: view (follow / lock, look ahead, point cloud), notes (new note, list), share, display, full
 //    screen, help; a tooltip on hover, a short label under each icon for tablets
 //  - right edge strip: zoom in / out and measure
-//  - bottom left pill: the run and the moment; ‹ › step to the previous / next run on this floor (site viewer)
+//  - top left pill (bottom left on a phone on its side): the run and the moment; ‹ › step to the previous / next run
+//    on this floor (site viewer)
 //  - bottom: one slim row (play, time, timeline with its seek preview, speed, sound, hide controls)
 //  - Tab (or the ▾ at the end of the bar) hides all of it except a thin timeline
 // Buttons whose text other scripts change (notes count, "Finish", point cloud / 360 view) stay where they were,
@@ -133,7 +134,15 @@ if ($('measureBtn')) strip.append(dress($('measureBtn'), 'ruler', '', 'Measure b
 // ---------------- bottom: slim bar, run / moment pill ----------------
 $('barFold').before($('speedWrap'), $('mute'));
 $('barBtns').classList.add('ly-hidden');
+// the run box sits top left, in the row with "‹ Site" and Feedback (Hafiz 9 Dec: its details pushed the notes list off
+// the bottom), so the rail has the whole left edge down to the bar. On a phone mobile.css places it (body child).
 const pill = mk('div', 'panel ly-pill'); pill.id = 'lyPill'; document.body.append(pill);
+const homePill = () => {
+  if (document.body.classList.contains('phone')) { if (pill.parentElement !== document.body) document.body.append(pill); return; }
+  if (pill.parentElement === topL) return;
+  const sb = topL.querySelector('.ly-sitebar'); topL.insertBefore(pill, sb ? sb.nextSibling : topL.firstChild);
+};
+homePill(); new MutationObserver(homePill).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 const prev = mk('button', 'ly-arrow', '‹'), next = mk('button', 'ly-arrow', '›'), pt = mk('div', 'ly-pt'), pt1 = mk('div', 'ly-pt1'), pt2 = mk('div', 'ly-pt2');
 prev.type = next.type = 'button'; pt.append(pt1, pt2); pill.append(prev, pt, next);
 const runPanel = () => window.__runPanel && window.__runPanel.site && window.__runPanel.run ? window.__runPanel : null;
@@ -159,7 +168,7 @@ const prevMap = V.hooks.afterMap; V.hooks.afterMap = ctx => { if (prevMap) prevM
 setInterval(paintPill, 1000); paintPill();
 
 // ---------------- the plan and the info panel ----------------
-// One info box (Hafiz 8 Dec: the run name was shown twice): the pill bottom left says the run and the moment; its
+// One info box (Hafiz 8 Dec: the run name was shown twice): the pill top left says the run and the moment; its
 // details (video time and frame, route time and keyframe, robot position and heading, view, room) open inside the
 // same pill, under the name. They are for us, not JKR: closed until a click on the pill or the ☀ menu opens them
 // (remembered).
@@ -169,7 +178,8 @@ hud.classList.toggle('hidden', !hudOn);
 const paintDetails = () => { const on = !hud.classList.contains('hidden'); pill.classList.toggle('open', on); pt.title = on ? 'Hide the details' : 'Show the details: video frame, route time, robot position, view'; };
 pt.onclick = ev => { if (ev.target.closest('button, a')) return; hud.classList.toggle('hidden'); if (V.hooks.resize) V.hooks.resize(); };
 new MutationObserver(paintDetails).observe(hud, { attributes: true, attributeFilter: ['class'] }); paintDetails();
-new ResizeObserver(() => document.documentElement.style.setProperty('--pillH', pill.offsetHeight + 'px')).observe(pill);
+let lastPillH = -1;   // the notes list starts under the top-left row, so it follows the run box opening and closing
+new ResizeObserver(() => { const h = pill.offsetHeight; document.documentElement.style.setProperty('--pillH', h + 'px'); if (h !== lastPillH) { lastPillH = h; if (V.hooks.resize) V.hooks.resize(); } }).observe(pill);
 new MutationObserver(() => { try { localStorage.setItem('robot360.hud', $('hud').classList.contains('hidden') ? '0' : '1'); } catch { } }).observe($('hud'), { attributes: true, attributeFilter: ['class'] });
 $('mapHint').textContent = '';
 document.body.classList.add('ly');
