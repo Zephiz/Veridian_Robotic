@@ -1,7 +1,9 @@
 // run-panel.js - added by the site viewer (site-viewer/serve.mjs) to a run's 360 viewer. Not part of single-run viewers.
 //  - the Robot360 bar top left (nav.js, made by layout.js): Site, Compare (the split view at the nearest stop, or at
 //    this spot) and Report of this run; their Back returns to this run at this moment
-//  - run bar: the floor, one chip per run on this floor (labelled by start time). Choosing a run opens it at the same
+//  - the floor, on the floor plan's header (feedback 6d7d): with more than one floor it is a menu that opens the
+//    newest run of the floor you pick
+//  - run bar: one chip per run on this floor (labelled by start time). Choosing a run opens it at the same
 //    spot looking the same way in the building (#at=x,y,az,pitch,fov); PageUp / PageDown step runs.
 //  - inspection panel: the floor's issues as of this run; mark each still there / gone / not visible, close or reopen,
 //    always with a typed name (never filled in or remembered)
@@ -31,7 +33,7 @@ function renderBar() {
     compare: others.length ? { go: compareUrl, tip: 'This spot side by side with another run on this floor' } : { off: 'Only one run on this floor so far: nothing to compare yet' },
     report: { href: `/report/${encodeURIComponent(R.id)}`, tip: `The printable report of ${R.label}` },
   });
-  bar.append(mk('span', 'lvl', F.name), mk('span', 'sep'));
+  floorPick(F);
   if (floorRuns.length < 2) bar.append(mk('span', 'dim', 'Only run on this floor so far'));
   else for (const r of floorRuns) {
     const b = mk('button', 'runchip' + (r.id === R.id ? ' cur' : ''), r.label); b.dataset.run = r.id;
@@ -43,6 +45,21 @@ function renderBar() {
   const ins = mk('button', '', 'Inspection'); ins.id = 'rpInsBtn'; ins.title = 'Issues on this floor as of this run: mark each one, close with your name (I)'; ins.onclick = () => togglePanel();
   bar.append(ins);
   updateFar();
+}
+// the floor on the plan's header, where the plan is (feedback 6d7d: "include floor level so later we could jump between
+// floors"); with more floors, pick one to open its newest run (at its start: another floor has no same spot)
+function floorPick(F) {
+  const host = document.querySelector('#mapPanel .mapTitle'); if (!host) return;
+  let el = $('rpFloor'); if (el) el.remove();
+  const floors = S.floors.filter(f => S.runs.some(r => r.floor === f.id));
+  if (floors.length < 2) { el = mk('span', 'rp-floor', F.name); el.title = `${S.name}: ${F.name}, the only floor so far`; }
+  else {
+    el = mk('select', 'rp-floor'); el.title = 'Floor: pick another to open its newest run';
+    for (const f of floors) { const n = S.runs.filter(r => r.floor === f.id).length, o = mk('option', '', `${f.name}`); o.value = f.id; o.title = `${n} run${n > 1 ? 's' : ''}`; el.append(o); }
+    el.value = F.id;
+    el.onchange = () => { const r = S.runs.filter(q => q.floor === el.value).at(-1); if (r) location.href = `/run/${encodeURIComponent(r.id)}/`; };
+  }
+  el.id = 'rpFloor'; host.prepend(el);
 }
 function here() { const i = V.st.frame; return { x: V.fx(i), y: V.fy(i), az: V.viewMapHeading(i), pitch: V.st.pitch, fov: V.st.fov }; }
 function goRun(r) { const h = here(); location.href = `/run/${encodeURIComponent(r.id)}/#at=${h.x.toFixed(3)},${h.y.toFixed(3)},${h.az.toFixed(1)},${h.pitch.toFixed(1)},${h.fov.toFixed(0)}`; }

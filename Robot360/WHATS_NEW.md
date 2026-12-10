@@ -5,6 +5,8 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- A run's 360 view in the site shows its floor on the floor plan; with more floors, pick another there to open its newest run.
+- A note's Status and Severity buttons are one tidy joined row again, with "In progress" on one line.
 - Feedback is the small round button again, right after the page bar (Wizard · Site · 360 · Compare · Report), in the same place on every page and the run report.
 - Compare: 360 and Report in the page bar work straight away, instead of staying grey until every run had loaded.
 - Drop-down lists in the viewer, site page and Compare (stops, dates, categories, speed) open dark with readable text instead of white with pale grey.
