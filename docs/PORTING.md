@@ -1,7 +1,6 @@
 # Porting Robot360 to a new agentic development environment
 
-Written 9 Dec 2026 (phase 1), finished 10 Dec 2026 (phase 2: work in flight brought up to date after the 9-10 Dec
-threads, PRs 70-83).
+Written 9 Dec 2026 (phase 1), finished 10 Dec 2026 (phase 2), last brought up to date 10 Dec evening (PRs up to 106).
 
 The goal: a new environment (ADE), with new agents as contributors, picks up this project in about 10 minutes.
 Almost everything lives in this repo and on Google Drive already. What the old setup kept outside them is below:
@@ -115,16 +114,30 @@ If the new ADE is not Claude Code, it will not run `.claude/` by itself:
       manuals, OpenSpace and DroneDeploy references, the JKR proposal deck, SDK approval email), `tape-check/office-l3/`
       (the office tape sheet and its `measurements.json`) and `ceo-showcase/` (the walkthrough video). The other
       folders are screenshot evidence from finished PRs; keep them only if you want the history.
+- [ ] **claude.ai links**: two plans also exist as private claude.ai pages (the feature comparison linked from
+      `docs/BACKLOG.md`, and `LOCAL_FIRST_PLAN.md`'s doc). They stay on Hafiz's claude.ai account; the repo copy of
+      the local-first plan is complete, so nothing is lost if they can't be opened from the new ADE.
 - [ ] **Smoke test**: `npm run test:hooks`, `npm run test:feedback` (no fixtures needed), then `npm run test:quick`
       with fixtures (exit code 2 means fixtures or ffmpeg are missing).
 
-## 4. Work in flight (10 Dec 2026)
+## 4. Work in flight (10 Dec 2026, evening)
 
-Done since phase 1 (details in `HANDOFF.md`): Feedback tool with icon bar, + to keep snips across pages, edit and
-delete of sent items (PRs 70, 78, 81); steady 360 view and the camera direction wobble fix in processing (PRs 72, 74;
-the 9 Dec office run was reprocessed on the PC with it and with edge alignment); UI overhaul for every page
-(PRs 73, 75, 80, 82, `docs/design/UI_SYSTEM.md`); the data folder seen twice through two Drive accounts counts as one
-(PR 79); Drive time shifts no longer force a re-stitch.
+Done since phase 1 (details in `HANDOFF.md`):
+
+- Feedback tool, finished and frozen on 10 Dec (PRs 70, 78, 81, 85-103): icon bar, + to keep snips across pages,
+  pen and shapes, several pictures with captions (Select area, + Add area, attach, paste, drop, ↺ per picture),
+  Hide keeps a draft, Feedback on the box, debug details with each snip, Sent earlier with answers, edit and delete.
+  No more Feedback feature work unless something breaks or a new Feedback item asks for it.
+- 360 view: steady view and the camera direction wobble fix in processing (PRs 72, 74).
+- UI overhaul for every page (PRs 73, 75, 80, 82; `docs/design/UI_SYSTEM.md`).
+- Processing: cut to the route also from the robot's planner path when a run has no navigation log; the 9 Dec office
+  run was reprocessed on the PC with it (route end 142 s -> 101 s, the walk back left out). Drive time shifts no
+  longer force a re-stitch.
+- Site: a second hold right after one at the same place counts as the same stop; office `l3-loop` stops 3-5 removed
+  (backup `site.before-stop-cleanup-2026-12-10.json`).
+- Wizard: the data folder seen twice through two Drive accounts counts as one (PR 79); Update & restart only waits
+  for risky actions, not checks (PR 91); New session retries Drive copies and finishes a half-made folder (PR 104);
+  Check X5 is amber when only Bluetooth answers (PR 105).
 
 Still open:
 
@@ -134,8 +147,11 @@ Still open:
   route). The watcher on the robot waits on the robot (`docs/design/ROBOT_AUTOSTOP_PLAN.md`).
 - **ESP32 X5 wake**: waiting on the board.
 - **CEO showcase**: deck and walkthrough video, in the project files `ceo-showcase/` (move it with them).
-- **Feedback**: 1 open item, `fb-20261209-182354-feb9` (collapse the 360 view's bar into a dropdown). Hafiz kept it
-  open on 10 Dec and plans to edit it; see `docs/BACKLOG.md` "From Feedback".
+- **Feedback**: `fb-20261209-182354-feb9` (collapse the 360 view's bar into a dropdown) is kept open by Hafiz, who
+  plans to edit it; `fb-20261209-102449-fee7` was edited to "test" on 10 Dec and is left until Hafiz says. See
+  `docs/BACKLOG.md` "From Feedback".
+- **Planned, parked, not built**: local-first capture and storage (collect, stitch and process on the laptop; about
+  0.33 GB per run to Drive instead of about 2 GB), `docs/design/LOCAL_FIRST_PLAN.md`.
 - **Before the demo**: the "Left before 17 Dec" list in `docs/STATUS.md` (code freeze 15 Dec, rehearsal capture the
   day before).
 
@@ -144,3 +160,5 @@ Still open:
 - Robot SSH password: stays in `CLAUDE.md`, `docs/HARDWARE.md` and `Robot360/README.txt` (Hafiz 9 Dec: "Just keep
   it"), so any agent with repo access can read it. Only this guide's copy of the instructions leaves it out. If the
   repo is shared more widely later, replace it there with "ask Hafiz".
+- Feedback tool frozen (Hafiz 10 Dec): fixes only, or a change a new Feedback item asks for.
+- Local-first storage parked (Hafiz 10 Dec): keep the Drive data folder as it is until he picks it up again.
