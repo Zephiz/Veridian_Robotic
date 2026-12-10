@@ -128,3 +128,7 @@ body.ui-folded #barTop #badge, body.ui-folded #barTop #fsBtn, body.ui-folded #ba
 #barTop > #fsBtn.on { background: var(--acc) !important; color: #001522 !important; }
 body.touch.ly #barTop > .ly-btn { height: 40px !important; width: 42px !important; }
 body.ly .ly-pill { border-radius: 12px; }
+/* Native drop-down lists (Hafiz 10 Dec: the stop list opened white with pale grey text): dark, readable, like the page */
+:root { color-scheme: dark; }
+select option, select optgroup { background-color: #1b1f27; color: #e8eaef; }
+select option:disabled { color: #7d8592; }

@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- Drop-down lists in the viewer, site page and Compare (stops, dates, categories, speed) open dark with readable text instead of white with pale grey.
 - Feedback: + keeps snips in the wizard even when its data folder is not set yet (sending the note still needs it, and the message says where to set it). No empty gap in the Feedback bar before anything is kept.
 
 ## 9 Dec 2026

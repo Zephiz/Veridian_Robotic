@@ -1,6 +1,6 @@
 /* Site viewer: site page, compare page, and the run panel added to each run's 360 viewer */
 :root { --bg: rgba(16,18,24,.82); --bg2: #151820; --line: rgba(255,255,255,.12); --fg: #e8eaef; --dim: #9aa1ad; --acc: #4fb3ff; --warm: #ffb347; --ok: #7bd88f; --bad: #ff6b5a; }
-.sv-page { margin: 0; background: #0d0f14; color: var(--fg); font: 13px/1.45 "Segoe UI", system-ui, sans-serif; }
+.sv-page { color-scheme: dark; margin: 0; background: #0d0f14; color: var(--fg); font: 13px/1.45 "Segoe UI", system-ui, sans-serif; }
 .sv-page * { box-sizing: border-box; }
 .sv-page a { color: var(--acc); text-decoration: none; } .sv-page a:hover { text-decoration: underline; }
 .sv-btn, .sv-page button, .sv-page select, .sv-page input[type=text] { background: rgba(255,255,255,.07); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; height: 32px; padding: 0 12px; font: inherit; }
@@ -10,6 +10,8 @@
 .sv-btn.on, .sv-page button.on { background: var(--acc); color: #001522; border-color: var(--acc); }
 .sv-btn.small, .sv-page button.small { height: 26px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
 .sv-page input[type=text]:focus { outline: 1px solid var(--acc); }
+/* native drop-down lists open dark with readable text (Hafiz 10 Dec: the stop list was white with pale grey text) */
+.sv-page select option, .sv-page select optgroup { background-color: #1b1f27; color: var(--fg); } .sv-page select option:disabled { color: #7d8592; }
 .dim { color: var(--dim); }
 .chip { display: inline-block; padding: 0 8px; border-radius: 10px; font-size: 11px; line-height: 20px; background: rgba(255,255,255,.08); color: var(--dim); white-space: nowrap; }
 .chip.new { background: #4fb3ff33; color: #9fd6ff; } .chip.present { background: #ffb34733; color: #ffd08a; } .chip.gone { background: #7bd88f33; color: #a9eab6; }
