@@ -538,7 +538,7 @@ function body(s) {
         ${needsSetup() ? dataHtml() : ''}<div class="row"><button class="b primary" onclick="doNew(this)" ${needsSetup() ? 'disabled title="Set the data folder first"' : ''}>Start this run</button></div>${outBox('session')}
         <div class="label">Or continue a session made earlier today</div><div id="sessList"></div>${needsSetup() ? '' : dataHtml()}${freshHtml()}`;
     }
-    case 'staged': return `${noSess}<div class="row"><button class="b" onclick="openF('staged')">Open staged_changes.txt</button></div>`;
+    case 'staged': return `${noSess}<div class="row"><button class="b" onclick="openF('staged', this)">Open staged_changes.txt</button></div>`;
     case 'run': return `${noSess}<div class="label">1. Check</div><div class="row"><button class="b primary" onclick="doReady(this)">Check robot</button><button class="b primary" onclick="doX5(this,'check','x5ready')">Check X5</button></div>${outBox('ready')}${outBox('x5ready')}
         <div class="note">Check robot reads its position, localisation and map (read-only, about 15 s). Check X5 asks the X5 over Bluetooth whether it records (close the Insta360 phone app first, the X5 takes one Bluetooth client), switches its Wi-Fi on over Bluetooth, then leaves the robot Wi-Fi for about half a minute to read battery, card and free space, and comes back by itself. If Bluetooth can't reach the X5, wake it (power button) and switch its Wi-Fi on by hand (swipe down, Settings, Wi-Fi).</div>
         <div class="label">2. Record</div>${tickHtml(s, 0)}
@@ -572,7 +572,7 @@ function body(s) {
         <div class="row"><button class="b" onclick="clearResults()" title="Empties the result boxes on this page and stops waiting for a check still running (Check robot, Check X5, Is it recording?). A start or stop still running keeps going. Nothing on the robot, the X5 or in the session is touched.">Clear the results on this page</button></div>${clearNoteHtml()}`;
     case 'mapsave': return `${noSess}${mapSaveHtml()}`;
     case 'collect': return `${noSess}${dataHtml()}<div id="collectBox"></div>
-        <div class="row"><button class="b" onclick="openF('folder')">Open session folder</button></div>
+        <div class="row"><button class="b" onclick="openF('folder', this)">Open session folder</button></div>
         <div class="label">Notes for this run (optional)</div>
         <textarea id="nNotes" style="width:100%;min-height:60px" placeholder="Stops missed or skipped, anything odd"></textarea>
         <div class="row"><button class="b" onclick="doNotes(this)">Save notes</button></div>${outBox('notes')}`;
@@ -590,8 +590,8 @@ function body(s) {
           ${mine && Pr.running ? '<button class="b stop" onclick="api(\'processStop\')">Stop</button>' : ''}</div>
           ${S.session && !run && !chk.pass && !chk.busy && chk.done ? `<details class="err"><summary>Process anyway (not recommended)</summary><div class="note">Only if a check is wrong about a file you know is fine.</div><div class="row"><button class="b" onclick="doProcess(this,false,true)">Process anyway</button></div></details>` : ''}
           ${S.folderHtml || ''}<div id="procBox"></div>
-          <div class="label">Results</div><div class="row"><button class="b primary" onclick="openRes('viewer')">Open 360 viewer</button><button class="b" onclick="openRes('site')">Open site</button>
-          <button class="b" onclick="openRes('viewerFolder')">Viewer folder (to share)</button><button class="b" onclick="openRes('report')">QA report</button></div>
+          <div class="label">Results</div><div class="row"><button class="b primary" onclick="openRes('viewer', this)">Open 360 viewer</button><button class="b" onclick="openRes('site', this)">Open site</button>
+          <button class="b" onclick="openRes('viewerFolder', this)">Viewer folder (to share)</button><button class="b" onclick="openRes('report', this)">QA report</button></div>
           ${shareHtml()}
           <div class="row"><button class="b" onclick="nextRun()">Start another run</button></div>`;
     }
@@ -792,9 +792,18 @@ async function doProcess(b, redo, anyway) {
   if (r.otherHost && confirm(r.error + '\n\nProcess on this computer anyway?')) r = await api('processStart', { session: S.session, redo, force: true });
   if (!r.ok && !r.otherHost) alert(r.error + fixText(r.error, 'alert')); await refresh(); render();
 }
-async function openRes(what) {
-  if (!S.session) return alert('Pick the session first.'); const r = await api('openResult', { session: S.session, what }); if (!r.ok) return alert(r.error + fixText(r.error, 'alert'));
-  if (what === 'viewer' || what === 'site') findShare(what);
+// The button says what it is waiting for until it is done (Hafiz 10 Dec, feedback c498: "no proper loading" while Open
+// 360 viewer waits): Open 360 viewer / Open site until the viewer answers with its link (findShare), the rest until
+// the folder or report opens. The rest of the wizard keeps working meanwhile.
+const OPENING = { viewer: 'Starting the 360 viewer…', site: 'Starting the site viewer…', report: 'Opening the report…', viewerFolder: 'Opening the folder…' };
+async function openRes(what, btn) {
+  if (!S.session) return alert('Pick the session first.');
+  const run = async () => {
+    const r = await api('openResult', { session: S.session, what }); if (!r.ok) throw new Error(r.error);
+    if (what === 'viewer' || what === 'site') await findShare(what);
+  };
+  if (btn) return busy(btn, OPENING[what] || 'Opening…', run);
+  run().catch(e => alert(e.message + fixText(e.message, 'alert')));
 }
 // The viewers are open to the local network (Hafiz 8 Dec): once "Open 360 viewer" / "Open site" has started one, the
 // wizard shows the link others on the same Wi-Fi use, with a QR code for phones, and what stops them if anything does.
@@ -1049,7 +1058,12 @@ async function discardRun(b, del) {
     save(); alert(`${del ? 'Deleted' : 'Set aside'}. ${isMap() ? 'Stop mapping if it still runs, bring the robot back to where mapping starts' : 'Robot back at the start of the route'}, then press Start all recording.`); go(i);
   });
 }
-async function openF(what) { if (!S.session) return alert('Pick the session first.'); const r = await api('open', { session: S.session, what }); if (!r.ok) alert(r.error); }
+async function openF(what, btn) {
+  if (!S.session) return alert('Pick the session first.');
+  const run = async () => { const r = await api('open', { session: S.session, what }); if (!r.ok) throw new Error(r.error); };
+  if (btn) return busy(btn, 'Opening…', run);
+  run().catch(e => alert(e.message));
+}
 function nextRun() { if (!confirm('Start another run? Ticks on this page are cleared (files stay).')) return; Object.assign(S, { step: 0, session: null, checks: {}, mapName: '', outputs: {}, folderHtml: '', rec: null, run: { site: (S.run || {}).site, floor: (S.run || {}).floor } }); EXPORT_FRAME = null; COL = null; PRE = null; save(); render(); }
 
 refresh().then(() => render());

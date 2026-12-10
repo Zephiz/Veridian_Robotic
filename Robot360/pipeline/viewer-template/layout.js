@@ -117,7 +117,7 @@ if (C && TL && TL.menuButton) {
   paintCloud();
 }
 const gNotes = group();
-const noteP = proxy($('addNote'), 'note', 'Note', 'Add a note: click around the thing on the view (N)', o => /Finish/.test(o.textContent) ? { label: 'Finish' } : { label: 'Note' });
+const noteP = proxy($('addNote'), 'note', 'Note', 'Add a note: click around the object on the view (N)', o => /Finish/.test(o.textContent) ? { label: 'Finish' } : { label: 'Note' });
 noteP.classList.add('ly-360only'); noteP.id = 'lyNote';
 const listP = proxy($('notesBtn'), 'list', 'Notes', 'Show / hide the notes list (L)', o => { const m = /\((\d+)\)/.exec(o.textContent); return { label: m ? `Notes ${m[1]}` : 'Notes' }; });
 gNotes.append(listP);

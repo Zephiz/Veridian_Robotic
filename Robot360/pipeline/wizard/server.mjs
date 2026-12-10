@@ -18,6 +18,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, appendFileSync, statfsSync, unlinkSync, rmSync, renameSync, copyFileSync } from 'node:fs';
 import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFile as readFileP, copyFile as copyFileP } from 'node:fs/promises';
 import os from 'node:os';
 import { SESSIONS, DATA_ROOT, SITES, MAPS as MAPLIB, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES, dataFolderOf, VIEWER_FILES, workDir, partDir, saveLocalSettings, driveOf, onDriveStream } from '../lib/paths.mjs';
 import { spacePlan } from '../lib/space.mjs';
@@ -967,7 +968,7 @@ const actions = {
     if (what === 'report') { const f = join(dir, 'qa', 'report.html'); if (!existsSync(f)) throw new Error('No QA report yet: process first.'); start(f); }
     else if (what === 'viewer') {
       const v = join(dir, 'viewer'), f = join(v, 'Open 360 Viewer.cmd'); if (!existsSync(f)) throw new Error('No viewer yet: process first.');
-      freshViewer(v);   // the session's copy of the viewer code brought up to date first
+      await freshViewer(v);   // the session's copy of the viewer code brought up to date first
       start(f);
     }
     else if (what === 'site') { if (!meta.site) throw new Error('session.json has no "site".'); start(join(PIPE, '..', 'Open Site.cmd'), meta.site); }
@@ -1209,9 +1210,12 @@ actions.quit = async () => {
 // and server up to this code's version first, so fixes reach old runs without processing them again (Hafiz 9 Dec:
 // Feedback still closed menus on a run processed that morning). Only the code files Process copies (VIEWER_FILES);
 // the data and recordings are not touched.
-function freshViewer(v) {
-  const stale = VIEWER_FILES.filter(n => { try { return !readFileSync(join(v, n)).equals(readFileSync(join(PIPE, 'viewer-template', n))); } catch { return true; } });
-  for (const n of stale) copyFileSync(join(PIPE, 'viewer-template', n), join(v, n));
+// Read without holding up the wizard (feedback c498): the session is on Google Drive, whose files can take seconds to
+// come in, and a synchronous read stalled every other button (What's new) until the viewer opened
+async function freshViewer(v) {
+  const same = async n => { try { const [a, b] = await Promise.all([readFileP(join(v, n)), readFileP(join(PIPE, 'viewer-template', n))]); return a.equals(b); } catch { return false; } };
+  const stale = []; for (const n of VIEWER_FILES) if (!(await same(n))) stale.push(n);
+  for (const n of stale) await copyFileP(join(PIPE, 'viewer-template', n), join(v, n));
   if (stale.length) console.log(`viewer code brought up to date in ${v}: ${stale.join(', ')}`);
 }
 // The port of the viewer of this session (8360-8369) or the site viewer of its site (8370-8379) that is open, or 0
