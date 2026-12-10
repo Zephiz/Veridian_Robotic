@@ -34,6 +34,16 @@ const made = (r.stdout.match(/New session: (.+)/) || [])[1];
 const sj = made ? JSON.parse(readFileSync(join(made.trim(), 'session.json'), 'utf8')) : {};
 check('new-session: made from the template (folders, READMEs, session.json)', r.status === 0 && made && ['robot', 'x5', 'frontcam', 'rearcam', 'export'].every(s => existsSync(join(made.trim(), s, 'README.txt'))) && sj.name === 'drive copy test' && sj.site === 'office' && sj.location === 'office' && !sj._help, (r.stdout + r.stderr).trim().slice(0, 200));
 
+// 4. a folder left half made by an earlier New session (template files only, raw session.json) is finished, no _2;
+//    a made session of the same name is never touched (a _2 is made beside it)
+const S = join(root, 'data', 'sessions'), d = new Date(), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const half = join(S, `${date}_half_made`); mkdirSync(join(half, 'robot'), { recursive: true }); writeFileSync(join(half, 'robot', 'README.txt'), 'x');
+const r2 = spawnSync(process.execPath, [join(HERE, '..', 'new-session.mjs'), 'half made', '--no-open'], { env: { ...process.env, ROBOT360_DATA: join(root, 'data') }, encoding: 'utf8' });
+const sj2 = existsSync(join(half, 'session.json')) ? JSON.parse(readFileSync(join(half, 'session.json'), 'utf8')) : {};
+check('new-session: a half-made folder is finished, not passed over for _2', r2.status === 0 && /Finished the session folder/.test(r2.stdout) && r2.stdout.includes('New session: ' + half) && sj2.created && !existsSync(half + '_2'), r2.stdout.trim().split('\n').join(' | ').slice(0, 200));
+const r3 = spawnSync(process.execPath, [join(HERE, '..', 'new-session.mjs'), 'half made', '--no-open'], { env: { ...process.env, ROBOT360_DATA: join(root, 'data') }, encoding: 'utf8' });
+check('new-session: a made session is left alone (a _2 beside it)', r3.status === 0 && r3.stdout.includes('New session: ' + half + '_2') && !/Finished/.test(r3.stdout), r3.stdout.trim().slice(0, 160));
+
 rmSync(root, { recursive: true, force: true });
 const bad = res.filter(x => !x).length;
 console.log(bad ? `${bad} of ${res.length} checks FAILED` : `all ${res.length} checks passed`);

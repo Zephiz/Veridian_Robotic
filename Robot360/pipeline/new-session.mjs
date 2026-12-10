@@ -1,7 +1,7 @@
 // Robot360 - make a new session folder:  node new-session.mjs ["short name"] [--site office --floor L3 --route l3-loop]
 // Creates sessions\YYYY-MM-DD_<name>\ as a copy of sessions\_template (folders for each recording, READMEs saying
 // what goes where, session.json), fills in the name and date, then opens it. Without a template it makes the folders itself.
-import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
@@ -16,7 +16,16 @@ if (!name) {
 }
 const slug = (name || 'run').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'run';
 const d = new Date(), date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-let dir = join(SESSIONS, `${date}_${slug}`); for (let i = 2; existsSync(dir); i++) dir = join(SESSIONS, `${date}_${slug}_${i}`);
+// a folder an earlier New session left half made (Google Drive dropped the copy, feedback d976) is finished, not passed
+// over for a _2 beside it: only the template's own files in it, and no session.json of a made session. Nothing is deleted.
+function halfMade(f) {
+  let sj = null; try { sj = JSON.parse(readFileSync(join(f, 'session.json'), 'utf8')); } catch { }
+  if (sj && sj.created && !sj._help) return false;
+  const ok = new Set(['README.txt', 'WHERE FILES GO.txt', 'session.json']);
+  try { return readdirSync(f, { recursive: true, withFileTypes: true }).every(e => e.isDirectory() || ok.has(e.name)); } catch { return false; }
+}
+let dir = join(SESSIONS, `${date}_${slug}`); for (let i = 2; existsSync(dir) && !halfMade(dir); i++) dir = join(SESSIONS, `${date}_${slug}_${i}`);
+if (existsSync(dir)) console.log(`Finished the session folder an earlier New session left half made (${dir}).`);
 const meta = { name: name || slug, created: d.toISOString(), location: '', operator: '', notes: '', inputs: {} };
 // repeat inspections: which site, floor and route this run belongs to (robot360 view --site <site>)
 for (const k of ['site', 'floor', 'route']) if (opt('--' + k)) meta[k] = opt('--' + k);

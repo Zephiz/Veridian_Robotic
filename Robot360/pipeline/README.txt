@@ -87,6 +87,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                             stands in for cloudflared: no internet). [--site-data <folder>] adds the site viewer
                              and --local-only (no fixtures; --site-data <folder from compare-synthetic> adds the site)
   npm run test:feedback      test\feedback-store.mjs: the Feedback button's store, HTTP side and CLI (no fixtures, 1 s)
+  test\drivecopy.mjs         New session on Google Drive: template copy retried on ECONNRESET/EBUSY, a file that keeps
+                             failing is skipped and named, new-session.mjs makes the session (no fixtures; also in test:quick)
   npm run test:space         test\space-synthetic.mjs: the free-space check before Process on made-up drives (temp folder,
                              session folder, Google Drive's cache) and the temp folder setting (no fixtures; also in test:quick)
   test\feedback-browser.mjs the Feedback button in a browser: picture of the screen (360, cloud), box, note, saved
