@@ -7,13 +7,17 @@ Full analysis with the feature matrix: <https://claude.ai/artifact/Yar8ewuKFEnbm
 Items already in [INSPECTION_VIEWER_PLAN.md](design/INSPECTION_VIEWER_PLAN.md) (site model, floors, split view, reveal,
 issues across runs, run report, measuring) are not repeated here.
 
+GitHub issues (synced 11 Dec): every open item here has an issue, linked at the end of its line as [#n]. The items
+before the demo are in [STATUS.md](STATUS.md) "Left before 17 Dec" ([#111](https://github.com/Zephiz/Veridian_Robotic/issues/111), [#112](https://github.com/Zephiz/Veridian_Robotic/issues/112), [#113](https://github.com/Zephiz/Veridian_Robotic/issues/113), [#114](https://github.com/Zephiz/Veridian_Robotic/issues/114)). A new item
+gets its issue link when the issue is made; strike the line through when the issue closes.
+
 ## Done (5-7 Dec)
 
 The quality-of-life shortlist (items 1-10: view links, plan zoom and hover pictures, snapshot and full 360 frame,
 brightness, double-click to go there, one-page PDF, note filters with assignee and due date, rooms, full screen and
 tablets, robot cover toggle) was built 5 Dec (PRs 11-12, `test/viewer-browser.mjs`), plus the path on the floor (PR 13),
 the icon-rail layout (PR 14), BIM compare (PR 15), the logo (PR 16) and draggable ruler ends on the plan (PR 20).
-Left from it: floor chevrons, and redrawing an existing room's corners (delete and redraw for now). The full table is in
+Left from it: floor chevrons, and redrawing an existing room's corners (delete and redraw for now) ([#126](https://github.com/Zephiz/Veridian_Robotic/issues/126)). The full table is in
 git history (this file before 8 Dec).
 
 ## Built 9 Dec (were in progress)
@@ -30,13 +34,13 @@ git history (this file before 8 Dec).
   Explored 9 Dec: prototype behind `?edges=1`, numbers and next steps in `docs/design/EDGE_SNAPPING.md`.
 - Measurement calibration: Claude measures chosen lengths with the ruler in the 360 view and the point cloud, the
   team measures the same lengths on site (tape or laser), and the difference calibrates the measuring. The tool is
-  built (Tape check, 9 Dec, see Measuring below); still to do: the measuring and taping itself.
+  built (Tape check, 9 Dec, see Measuring below); still to do: the measuring and taping itself ([#116](https://github.com/Zephiz/Veridian_Robotic/issues/116)).
 - ~~Feedback "Sent earlier": click a picture to see it large, open an item to read it in full.~~ Done 9 Dec (PR 65).
 - Local-first capture and storage (parked by Hafiz 10 Dec): collect, stitch and process on the laptop's own disk,
   delete the laptop's .insv, LRV, whole export and untrimmed camera files after a passed Process, and sync only the
   cut 4K video, camera viewer copies, robot log, gyro file and viewer outputs to Drive (about 0.33 GB per run instead
   of about 2 GB). Robot and X5 card copies stay as the backup. Plan with safeguards, sizes and open questions:
-  [design/LOCAL_FIRST_PLAN.md](design/LOCAL_FIRST_PLAN.md).
+  [design/LOCAL_FIRST_PLAN.md](design/LOCAL_FIRST_PLAN.md) ([#115](https://github.com/Zephiz/Veridian_Robotic/issues/115)).
 
 ## From Feedback
 
@@ -46,6 +50,9 @@ being answered (/feedback). Struck through once answered.
 - ~~fb-20261209-154410-df2a (9 Dec 15:43, 360 viewer, Share menu): "we should not join this after we generate the qr
   code": the options, the phone QR code and the outside QR code stacked into one long menu that had to be scrolled.~~
   Fixed 9 Dec: a picked option shows on its own with "‹ All share options"; Share outside is its own entry.
+- fb-20261209-102449-fee7 (9 Dec 10:23, Capture Wizard step 6, idea): "Use TCP tunnelling like ngrok so that JKR can
+  have live demo of the website". Built 9 Dec (PR 57): Share outside this network (Cloudflare quick tunnel). Open
+  again: edited 10 Dec 15:41 ("test" added), so it counts as open; left until Hafiz says whether to close it ([#129](https://github.com/Zephiz/Veridian_Robotic/issues/129)).
 - fb-20261209-182354-feb9 (9 Dec 18:21, site viewer run page, 360 view): "this should be collapse into a dropdown to
   save space". Done 9 Dec: over the 360 picture the Robot360 bar is always ‹ Back + one "360 ▾" menu. Kept for now
   (Hafiz 10 Dec 00:39): he plans to change the nav bar to buttons and will edit this item (Sent earlier > Edit).
@@ -96,58 +103,62 @@ being answered (/feedback). Struck through once answered.
 Towards the north star
 - Scheduled missions on the robot (DroneDeploy runs a daily 06:00 mission from a schedule screen): a capture agent on
   the GOS that runs a saved route of task points, holds at each stop, returns to the dock, and hands the session over
-  when a network is there.
-- Routes without coding: drive once and save the stops, or click stops on the floor plan.
-- Map library in the wizard: every map kept as a dated copy, load a saved map for route runs (plan: PR 19).
+  when a network is there ([#121](https://github.com/Zephiz/Veridian_Robotic/issues/121)).
+- Routes without coding: drive once and save the stops, or click stops on the floor plan ([#122](https://github.com/Zephiz/Veridian_Robotic/issues/122)).
+- ~~Map library in the wizard: every map kept as a dated copy, load a saved map for route runs (plan: PR 19).~~ Built 8 Dec
+  (PR 41, Map a floor tab). Still open: the live level 2 mapping test on the robot and the site build using accepted
+  map alignments ([#118](https://github.com/Zephiz/Veridian_Robotic/issues/118)).
 - Robot-side auto-stop: a script on the robot stops the path and camera recording when the route ends or the robot
   is back at its start, because the laptop often isn't reconnected when the robot returns. The X5 is stopped on
   reconnect and processing cuts the X5 copy where the robot stopped. On hold 8 Dec; Hafiz asked for it again 9 Dec:
   plan in [design/ROBOT_AUTOSTOP_PLAN.md](design/ROBOT_AUTOSTOP_PLAN.md). Anything on the robot needs his yes.
-- Automatic hand-over and processing after each run.
-- Notification with the run report link when processing finishes.
-- Live remote view: robot cameras (RTSP, read-only) and live position on the plan, to check an issue remotely.
-- Robot lights (1101/2) for dark sites, constant within a run; a capture-status colour (1101/14), with Hafiz's OK.
+  Phases 0 and 1 are built (navigation log, cut to the route); phase 2, the watcher on the robot, is open ([#117](https://github.com/Zephiz/Veridian_Robotic/issues/117)).
+- Automatic hand-over and processing after each run ([#121](https://github.com/Zephiz/Veridian_Robotic/issues/121)).
+- Notification with the run report link when processing finishes ([#121](https://github.com/Zephiz/Veridian_Robotic/issues/121)).
+- Live remote view: robot cameras (RTSP, read-only) and live position on the plan, to check an issue remotely ([#122](https://github.com/Zephiz/Veridian_Robotic/issues/122)).
+- Robot lights (1101/2) for dark sites, constant within a run; a capture-status colour (1101/14), with Hafiz's OK ([#122](https://github.com/Zephiz/Veridian_Robotic/issues/122)).
 - X5 on the robot instead of the laptop: a Bluetooth keeper on the robot with the X5 joined to the robot Wi-Fi
-  (needs a USB Wi-Fi dongle on the GOS: a robot config change). Options: [archive/X5_WIFI_OPTIONS.md](archive/X5_WIFI_OPTIONS.md).
+  (needs a USB Wi-Fi dongle on the GOS: a robot config change). Options: [archive/X5_WIFI_OPTIONS.md](archive/X5_WIFI_OPTIONS.md) ([#123](https://github.com/Zephiz/Veridian_Robotic/issues/123)).
 - Wake a switched-off X5 for scheduled runs (parked by Hafiz 9 Dec, keep in view): an ESP32 (e.g. ESP32-C3, about
   RM20) on the laptop's or robot's USB, sending the paired remote's wake beacon from the remote's address. The laptop
   replay and the robot's Bluetooth were ruled out. Findings are in [HARDWARE.md](HARDWARE.md) (Insta360 X5). First
-  test: does the ESP32 wake the X5 at all. Until then, keep the X5 from switching itself off on capture days.
+  test: does the ESP32 wake the X5 at all. Until then, keep the X5 from switching itself off on capture days ([#119](https://github.com/Zephiz/Veridian_Robotic/issues/119)).
 
 Inspection across runs ([design/INSPECTION_VIEWER_PLAN.md](design/INSPECTION_VIEWER_PLAN.md) section 6)
-- Change flags from stop scans (lidar at each stop, compared run to run).
-- Re-mapping with alignment: align a new map to the site's first map and keep issues and stops in place.
-- Full-detail tiles for measuring.
+- Change flags from stop scans (lidar at each stop, compared run to run) ([#124](https://github.com/Zephiz/Veridian_Robotic/issues/124)).
+- Re-mapping with alignment: align a new map to the site's first map and keep issues and stops in place. Map-to-map
+  alignment is built (PR 41); keeping the runs of an older map in the site is open ([#118](https://github.com/Zephiz/Veridian_Robotic/issues/118)).
+- Full-detail tiles for measuring ([#124](https://github.com/Zephiz/Veridian_Robotic/issues/124)).
 
 Review and issues
 - ~~Comments and history on each note.~~ Built 10 Dec: Comments and History tabs on the 360 viewer's note card and an expandable drawer per issue on the site page (typed commenter name never remembered, change log of status/severity/assignee/due/category/notes/points/observations/close/reopen, live sync from the Inspection panel, list badge + search, print report, run report and CSV export).
-- A note made in split view keeps both pictures (OpenSpace, May 2026).
-- Export to JKR's own system (Procore, Autodesk or BCF), once we know which they use.
-- Voice dictation into notes, with every field reviewed and names still typed.
-- People blur on stills and video.
+- A note made in split view keeps both pictures (OpenSpace, May 2026) ([#126](https://github.com/Zephiz/Veridian_Robotic/issues/126)).
+- Export to JKR's own system (Procore, Autodesk or BCF), once we know which they use ([#126](https://github.com/Zephiz/Veridian_Robotic/issues/126)).
+- Voice dictation into notes, with every field reviewed and names still typed ([#126](https://github.com/Zephiz/Veridian_Robotic/issues/126)).
+- People blur on stills and video ([#126](https://github.com/Zephiz/Veridian_Robotic/issues/126)).
 
 Measuring and as-built
 - Accuracy check: tape or laser-meter distances against the cloud (Hafiz believes about 1.5 cm; the lidar is rated
   about ±1 cm per point). Tool done 9 Dec: Measurements > Tape check (type tape lengths, error per measurement and
   overall, scale and camera-height fit, printed tape sheet and report). Still open: the office measurements themselves
-  (6-10 items on the office L3 run, taped on site), and a site-wide calibration if the runs agree.
+  (6-10 items on the office L3 run, taped on site), and a site-wide calibration if the runs agree ([#116](https://github.com/Zephiz/Veridian_Robotic/issues/116)).
 - Edge detection (Hafiz 9 Dec): snap ruler clicks to edges in the 360 picture and the cloud (door frames, corners,
   table edges), so a click near an edge takes the edge. Prototype 9 Dec (`?edges=1`: corners, wall-floor / ceiling
   lines, wall ends, top edges from the lidar map; `docs/design/EDGE_SNAPPING.md`). ~~On by default with edges computed
   in the pipeline, door / opening sides~~ done 9 Dec (Snap to edges toggle, data/edges.json, door sizes), plus the
   edge alignment of the 360 video to the map in processing. Still open: edges on the floor plan, the edge kind in the
-  measurement list and CSV, a whole real run checked on the PC, table / window edges.
+  measurement list and CSV, a whole real run checked on the PC, table / window edges ([#125](https://github.com/Zephiz/Veridian_Robotic/issues/125)).
 - Stabilization (Hafiz 9 Dec): tested on the 9 Dec office run, `docs/design/STEADY_VIEW.md`. ~~Steady view~~ done 9 Dec
   (Display menu, on by default). Not built, data says little to gain: pitch / roll removal (0.13 deg left after
   FlowState), bob removal by lidar re-projection (0.1-0.2 deg up/down). ~~Smooth the track's camera direction in
   processing~~ done 9 Dec (STEADY_VIEW.md "Open"; walking-rhythm error vs the edges about halved). Open: camera tilt
-  check on a new-mast run.
+  check on a new-mast run ([#127](https://github.com/Zephiz/Veridian_Robotic/issues/127)).
 - ~~Measurements to CSV.~~ Done (CSV button in the measurements panel, PR 5).
-- Area, slope and height profile.
+- Area, slope and height profile ([#127](https://github.com/Zephiz/Veridian_Robotic/issues/127)).
 - Drawing or BIM overlay and as-built deviation (plan 4.7). BIM overlay, element info, design measuring and 2-3 point
   alignment: prototype done 5 Dec (PR 15), waiting on a JKR model. Still open: drawing (PDF/DXF) overlay and the
-  automatic deviation check.
-- Planned vs actual progress by area.
+  automatic deviation check ([#120](https://github.com/Zephiz/Veridian_Robotic/issues/120)).
+- Planned vs actual progress by area ([#124](https://github.com/Zephiz/Veridian_Robotic/issues/124)).
 
 Feedback button
 - ~~"Sent earlier": click a picture to see it large, open an item to read its whole note and answer.~~ Done 9 Dec.
@@ -174,7 +185,7 @@ Feedback button
   box on it; + Snip in the header takes a fresh picture of the page and adds the part you drag like an attached image.
 
 Sharing and access
-- JKR-facing outputs without our tools: a static viewer, an index page per site with runs by date (plan 4.8), then hosted.
-- Public read-only link and simple roles (plan 4.8).
-- Offline package for a client laptop.
-- Search across runs and notes.
+- JKR-facing outputs without our tools: a static viewer, an index page per site with runs by date (plan 4.8), then hosted ([#128](https://github.com/Zephiz/Veridian_Robotic/issues/128)).
+- Public read-only link and simple roles (plan 4.8) ([#128](https://github.com/Zephiz/Veridian_Robotic/issues/128)).
+- Offline package for a client laptop ([#128](https://github.com/Zephiz/Veridian_Robotic/issues/128)).
+- Search across runs and notes ([#128](https://github.com/Zephiz/Veridian_Robotic/issues/128)).
