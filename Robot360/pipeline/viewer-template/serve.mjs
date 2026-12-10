@@ -236,6 +236,24 @@ async function notesApi(req, res, url) {
       const tmp = NOTES + '.tmp'; writeFileSync(tmp, JSON.stringify(data, null, 1)); renameSync(tmp, NOTES);
       return json(res, 200, { ok: true, count: data.items.length });
     }
+    const nc = /^\/api\/notes\/([A-Za-z0-9_-]{1,64})\/comment$/.exec(url.pathname);
+    if (nc && req.method === 'POST') {
+      const data = JSON.parse((await readBody(req, 1e5)).toString('utf8') || '{}');
+      const by = String(data.by || '').trim(), text = String(data.text || '').trim();
+      if (!by) return json(res, 400, { error: 'type your name (it is never filled in for you)' });
+      if (!text) return json(res, 400, { error: 'write a comment first' });
+      if (!existsSync(NOTES)) return json(res, 404, { error: 'no such note' });
+      const doc = JSON.parse(readFileSync(NOTES, 'utf8'));
+      const it = Array.isArray(doc.items) ? doc.items.find(x => x.id === nc[1]) : null;
+      if (!it) return json(res, 404, { error: 'no such note' });
+      const at = new Date().toISOString();
+      const comment = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at, by: by.slice(0, 80), text: text.slice(0, 2000) };
+      (it.comments = Array.isArray(it.comments) ? it.comments : []).push(comment);
+      it.updated = at; doc.updated = at;
+      writeFileSync(NOTES.replace(/\.json$/, '.bak.json'), readFileSync(NOTES));
+      const tmp = NOTES + '.tmp'; writeFileSync(tmp, JSON.stringify(doc, null, 1)); renameSync(tmp, NOTES);
+      return json(res, 200, { ok: true, comment, item: it });
+    }
     if (url.pathname === '/api/measurements' || url.pathname === '/api/rooms') {   // same file handling as the notes: previous version kept as .bak.json
       const F = join(NOTES_DIR, url.pathname === '/api/rooms' ? 'rooms.json' : 'measurements.json');
       if (req.method === 'GET') return existsSync(F) ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }), createReadStream(F).pipe(res)) : json(res, 200, { version: 1, items: [] });

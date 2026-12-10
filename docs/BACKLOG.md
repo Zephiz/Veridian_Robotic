@@ -120,7 +120,7 @@ Inspection across runs ([design/INSPECTION_VIEWER_PLAN.md](design/INSPECTION_VIE
 - Full-detail tiles for measuring.
 
 Review and issues
-- Comments and history on each note.
+- ~~Comments and history on each note.~~ Built 10 Dec: Comments and History tabs on the 360 viewer's note card and an expandable drawer per issue on the site page (typed commenter name never remembered, change log of status/severity/assignee/due/category/notes/points/observations/close/reopen, live sync from the Inspection panel, list badge + search, print report, run report and CSV export).
 - A note made in split view keeps both pictures (OpenSpace, May 2026).
 - Export to JKR's own system (Procore, Autodesk or BCF), once we know which they use.
 - Voice dictation into notes, with every field reviewed and names still typed.

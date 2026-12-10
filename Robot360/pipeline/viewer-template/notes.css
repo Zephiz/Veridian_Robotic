@@ -11,7 +11,7 @@
 #noteToast.on { opacity: 1; }
 
 /* card */
-#noteCard { width: 300px; padding: 10px 12px 12px; z-index: 7; user-select: text; box-shadow: 0 10px 30px #000a; background: rgba(18,21,28,.94);
+#noteCard { width: 316px; padding: 10px 12px 12px; z-index: 7; user-select: text; box-shadow: 0 10px 30px #000a; background: rgba(18,21,28,.94);
   max-height: calc(100vh - 96px); overflow-y: auto; }
 .nc-head { display: flex; align-items: center; gap: 8px; }
 .nc-dot { width: 12px; height: 12px; border-radius: 3px; flex: none; }
@@ -41,12 +41,32 @@
 .nc-catitem.on { background: rgba(79,179,255,.22); }
 .nc-catitem.cur { font-weight: 600; }
 .nc-meta { color: var(--dim); font-size: 11.5px; margin-top: 9px; line-height: 1.4; display: flex; flex-direction: column; gap: 2px; }
-.nc-btns { display: flex; gap: 8px; align-items: center; position: sticky; bottom: -12px; margin: 4px -12px -12px; padding: 8px 12px 12px; background: rgba(18,21,28,.98); border-radius: 0 0 10px 10px; }
+.nc-btns { display: flex; gap: 8px; align-items: center; position: sticky; bottom: -12px; margin: 8px -12px -12px; padding: 8px 12px 12px; background: #12151c; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; }
 .nc-btns .grow { flex: 1; }
 .nc-btns .primary { background: var(--acc); color: #001522; border-color: var(--acc); font-weight: 600; }
 .nc-btns .danger { color: #ff8a80; }
 .nc-btns .danger.solid { background: #e5484d; color: #fff; border-color: #e5484d; }
 .nc-ask { flex: 1; font-size: 12px; color: #ffb4ab; }
+
+/* comments and history inside the note card */
+.nc-act { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
+.nc-tabs { margin-bottom: 7px; }
+.nc-tabs button.on { background: rgba(79,179,255,.22); color: #e8eaef; border-color: var(--acc); }
+.nc-clist { max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+.nc-cempty { color: var(--dim); font-size: 11.5px; padding: 2px 0; }
+.nc-cmt, .nc-hist { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 7px; padding: 6px 8px; font-size: 12px; }
+.nc-cmt-h { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 11.5px; margin-bottom: 2px; }
+.nc-cmt-meta { color: var(--dim); font-size: 11px; white-space: nowrap; }
+.nc-cmt-txt { white-space: pre-wrap; word-break: break-word; line-height: 1.38; }
+.nc-cform { margin-top: 7px; display: flex; flex-direction: column; gap: 5px; }
+.nc-crow { display: flex; gap: 6px; align-items: center; }
+#noteCard input.nc-cby { height: 28px; padding: 0 8px; font-size: 12px; }
+#noteCard input.nc-ctxt { flex: 1; min-width: 0; width: auto; height: 28px; padding: 0 8px; font-size: 12px; }
+#noteCard input.nc-need { border-color: #ff6b5a; box-shadow: 0 0 0 1px #ff6b5a; }
+.nc-cpost { height: 28px; padding: 0 11px; font-size: 12px; flex: none; background: rgba(79,179,255,.18); border-color: rgba(79,179,255,.45); color: #9fd6ff; font-weight: 600; }
+.nc-cpost:hover { background: rgba(79,179,255,.28); }
+.nc-hist-s { line-height: 1.35; word-break: break-word; }
+.nc-hist-m { color: var(--dim); font-size: 11px; margin-top: 2px; }
 
 /* list */
 #notesPanel { left: 12px; width: 300px; display: flex; flex-direction: column; z-index: 3; }
@@ -71,6 +91,7 @@
 .np-time { height: 20px; padding: 0 6px; font-size: 11px; color: var(--acc); font-variant-numeric: tabular-nums; border-color: rgba(79,179,255,.4); }
 .np-st { font-size: 11px; padding: 0 6px; border-radius: 9px; border: 1px solid; }
 .np-moment, .np-by { font-size: 11px; color: var(--dim); }
+.np-cmt { font-size: 11px; color: #9fd6ff; }
 .np-empty { color: var(--dim); padding: 14px 10px; text-align: center; font-size: 12px; }
 .np-foot { display: flex; align-items: center; gap: 8px; padding: 8px 10px 4px; border-top: 1px solid var(--line); margin-top: 4px; }
 .np-foot button { height: 26px; margin-left: auto; font-size: 12px; }

@@ -21,8 +21,9 @@ data\ and media\ are written for that run).
                  every length" (saved as calib in measurements.json). Camera height: casts the 360 clicks again from
                  other heights and offers the one that fits the tape best ("Use" sets it and re-places them). Tape
                  sheet prints each measurement with a picture and a blank for the tape; Report prints the comparison
-  notes.js also  assigned to and due date (typed, never filled in), filters by category / severity / room, sort,
-                 Print = report of the listed notes (browser Print / Save as PDF)
+  notes.js also  assigned to and due date (typed, never filled in), comments (typed name) and change history on
+                 each note card (also shown on the site page, run reports, notes list, Print and CSV), filters by
+                 category / severity / room, sort, Print = report of the listed notes (browser Print / Save as PDF)
   tools.js       Share menu: link to this exact view (#view=time,direction,pitch,zoom,mode), S = picture of the
                  view stamped with run, time, position, direction; full 360 frame (full size when the export is there);
                  one-page PDF of the view (picture, plan, notes and measurements in view).

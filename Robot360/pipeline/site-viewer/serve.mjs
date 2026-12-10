@@ -22,7 +22,7 @@ import { SESSIONS, SITES, DATA_ROOT } from '../lib/paths.mjs';
 import { listenHost, printLan, shareInfo } from '../viewer-template/lan.mjs';
 import { feedbackApi, feedbackDir, codeVersion } from '../viewer-template/feedback-store.mjs';
 import { outsideApi, shareExtra, refuseOutsideWrite, fromOutside } from '../viewer-template/outside.mjs';
-import { buildSite, listSites, loadIssues, readTour, stillSource, notesForRun, applyNotesFromRun, observe, closeIssue, reopenIssue,
+import { buildSite, listSites, loadIssues, readTour, stillSource, notesForRun, applyNotesFromRun, observe, closeIssue, reopenIssue, addComment,
   issueSummary, issueInRun, renderReport, writeJsonAtomic, nearestFrame, camAt, applyCameraHeight, SAME_SPOT_M } from '../lib/site.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), TEMPLATE = join(HERE, '..', 'viewer-template');
@@ -159,6 +159,17 @@ async function api(req, res, url) {
     });
     return json(res, 200, { ok: true, item: it });
   }
+  m = /^\/api\/issues\/([A-Za-z0-9_-]{1,64})\/comment$/.exec(p);
+  if (m && M === 'POST') {
+    const b = await bodyJson(req);
+    if (b.run && !site.runs.some(R => R.id === b.run)) return json(res, 400, { error: 'unknown run' });
+    const out = await withIssues(doc => {
+      const it = doc.items.find(x => x.id === m[1]); if (!it) throw Object.assign(new Error('no such issue'), { code: 404 });
+      const comment = addComment(it, { run: b.run || null, by: b.by, text: b.text });
+      return { comment, item: it };
+    });
+    return json(res, 200, { ok: true, ...out });
+  }
   if (p === '/api/stop-name' && M === 'POST') {
     const b = await bodyJson(req), F = site.floors.find(f => f.id === b.floor), Rt = F && F.routes.find(x => x.id === b.route), s = Rt && Rt.stops.find(q => q.n === +b.stop);
     if (!s) return json(res, 404, { error: 'no such stop' });
@@ -197,6 +208,16 @@ async function runRoute(req, res, url, id, rest) {
     const body = await bodyJson(req); if (!body || !Array.isArray(body.items)) return json(res, 400, { error: 'expected {items: [...]}' });
     const out = await withIssues(doc => applyNotesFromRun(site, doc, r.R, body));
     return json(res, 200, { ok: true, count: body.items.length, ...out });
+  }
+  const cm = /^api\/notes\/([A-Za-z0-9_-]{1,64})\/comment$/.exec(rest);
+  if (cm && req.method === 'POST') {
+    const b = await bodyJson(req);
+    const out = await withIssues(doc => {
+      const it = doc.items.find(x => x.id === cm[1]); if (!it) throw Object.assign(new Error('no such note'), { code: 404 });
+      const comment = addComment(it, { run: r.R.id, by: b.by, text: b.text });
+      return { comment, item: it };
+    });
+    return json(res, 200, { ok: true, ...out });
   }
   if (rest === 'api/measurements') {   // measurements stay with their run (viewer/data/measurements.json), as in a single-run viewer
     const F = join(r.viewer, 'data', 'measurements.json');
@@ -301,7 +322,7 @@ const server = http.createServer(async (req, res) => {
     const rel = p === '/' ? 'site.html' : p.slice(1), f = inside(HERE, rel);
     if (!f || f.endsWith('.mjs')) { res.writeHead(404); return res.end('not found'); }
     return sendFile(req, res, f);
-  } catch (e) { return json(res, e.code === 404 ? 404 : 500, { error: String(e.message || e) }); }
+  } catch (e) { return json(res, e.code === 404 ? 404 : e.code === 400 ? 400 : 500, { error: String(e.message || e) }); }
 });
 const openUrl = u => { if (process.argv.includes('--open')) spawn(process.platform === 'win32' ? 'cmd' : 'xdg-open', process.platform === 'win32' ? ['/c', 'start', '', u] : [u], { windowsHide: true, detached: true, stdio: 'ignore' }).unref(); };
 let port = PORT;

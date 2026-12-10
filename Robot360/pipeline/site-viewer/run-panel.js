@@ -125,7 +125,8 @@ function renderPanel() {
     h.append(mk('b', '', '#' + it.num), mk('span', '', it.category), mk('span', 'chip ' + (STATE_CLS[s] || ''), STATE_LBL[s] || s));
     if (it.closed) h.append(mk('span', 'chip closed', it.closed.run === R.id ? 'closed here' : 'closed'));
     h.title = 'Show it in this run'; h.onclick = () => { location.hash = ''; location.hash = 'note=' + it.num; };
-    el.append(h, mk('div', 'txt', `${it.notes || ''}${it.firstRun !== R.id ? ` · since ${it.firstLabel}` : ''}`));
+    const cCnt = (it.comments || []).length;
+    el.append(h, mk('div', 'txt', `${it.notes || ''}${it.firstRun !== R.id ? ` · since ${it.firstLabel}` : ''}${cCnt ? ` · ${cCnt} comment${cCnt === 1 ? '' : 's'}` : ''}`));
     const acts = mk('div', 'acts');
     if (s !== 'new' && s !== 'closed') for (const st of ['present', 'gone', 'not visible']) {
       const b = mk('button', s === st ? 'on' : '', STATE_LBL[st]); b.onclick = () => act(it, 'observe', { state: st }); acts.append(b);
@@ -153,7 +154,13 @@ async function act(it, what, extra) {
     const j = await post(`/api/issues/${it.id}/${what}`, { run: R.id, by, ...extra });
     // keep the viewer's own copy in step, so a later save from a note card can't undo this
     const n = window.__notes && window.__notes.doc.items.find(x => x.id === it.id);
-    if (n) { n.status = j.item.status; n.updated = j.item.updated; window.__notes.render(); V.drawMap(); }
+    if (n) {
+      for (const k of ['status', 'updated', 'history', 'observations', 'closed', 'comments']) {
+        if (k in j.item) n[k] = j.item[k];
+      }
+      window.__notes.render(); V.drawMap();
+      if (window.__notes.refreshCard) window.__notes.refreshCard(n.id);
+    }
     say(what === 'observe' ? `#${it.num}: ${STATE_LBL[extra.state]} (marked by ${by})` : `#${it.num} ${what === 'close' ? 'closed' : 'reopened'} by ${by}`, 2500);
     await loadIssues();
   } catch (e) { say('Could not save: ' + e.message); }
