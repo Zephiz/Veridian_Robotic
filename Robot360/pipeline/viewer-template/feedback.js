@@ -840,6 +840,8 @@ function form(b, opt = {}) {
   const send = mk('button', 'fb-b fb-prim fb-send', 'Send'); send.type = 'button';
   retake.onclick = () => { if (!shot) return close(); carry = { note: ta.value, kind, name: name.value }; choose(); };   // the added pictures stay too (extras)
   if (!shot) retake.hidden = true;
+  // no main picture yet: Select area is the one way to take a part of the screen (+ Add area beside it read as the same)
+  if (!image) plus.hidden = true;
   if (image && ink) { const pa = mk('div', 'fb-picacts'); pa.append(retake, unmark); ink.el.insertBefore(pa, ink.el.children[1]); }   // under the picture
   else more.insertBefore(retake, more.children[1]);   // no picture yet: Select area with the other ways to add one
   foot.append(earlier, mk('span', 'fb-grow'), send);

@@ -55,8 +55,8 @@ check('Reselect and Remove area sit under the marked picture, not in the footer'
 await p.fill('.fb-card .fb-note', 'Remove the picture, keep me.');
 await p.screenshot({ path: join(SHOTS, '2_picture_buttons.png') });
 await p.click('.fb-card .fb-unmark'); await p.waitForSelector('.fb-card .fb-note');
-const s3 = await state(), hl = await p.evaluate(() => { const r = document.querySelector('.fb-card .fb-more .fb-retake'); return r && r.textContent; });
-check('Remove area: no picture now, the note kept, Select area offered in the Add pictures row', s3.pic === 0 && s3.note === 'Remove the picture, keep me.' && hl === 'Select area', JSON.stringify({ ...s3, hl }));
+const s3 = await state(), hl = await p.evaluate(() => { const r = document.querySelector('.fb-card .fb-more .fb-retake'), a = document.querySelector('.fb-card .fb-plus'); return r && r.textContent + (a && !a.hidden ? ' + Add area' : ''); });
+check('Remove area: no picture now, the note kept, Select area offered in the Add pictures row, + Add area hidden', s3.pic === 0 && s3.note === 'Remove the picture, keep me.' && hl === 'Select area', JSON.stringify({ ...s3, hl }));
 await p.screenshot({ path: join(SHOTS, '3_after_remove_area.png') });
 await p.keyboard.press('Escape');
 check('no page errors', !errs.length, errs.join(' | '));

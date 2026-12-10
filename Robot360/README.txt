@@ -126,8 +126,8 @@ FEEDBACK (tell us what is wrong, what you wish for, or ask)
       colour. Under the picture: Reselect marks a different part, Remove area takes the picture off (what you wrote
       stays; Select area adds one again).
     - Pick Something is wrong / Idea / Question, write what you see and what you expected, add your name if you like.
-    - More pictures (the Add pictures row under your name): + Add area selects another part of the screen as it is now;
-      Attach image takes a file; or paste one (Ctrl+V, e.g. from the Snipping Tool) or drop it on the box. Each is added
+    - More pictures (the Add pictures row under your name): + Add area selects another part of the screen as it is now
+      (once the note has its picture; before that, Select area takes it); Attach image takes a file; or paste one (Ctrl+V, e.g. from the Snipping Tool) or drop it on the box. Each is added
       under the note.
     - Something wrong with the Feedback box itself? Press Feedback again while it is open: a second box opens on it,
       and closing or sending that one brings yours back as it was.

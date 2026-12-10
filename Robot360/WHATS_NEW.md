@@ -5,7 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
-- Feedback box: the picture buttons are renamed and moved. Reselect and Remove area (new: takes the picture off, your note stays) sit under the picture; + Add area (was + Snip), Attach image and paste are one Add pictures row; with no picture, Select area is there too. The pen is thinner and the same colour as the shapes.
+- Feedback box: the picture buttons are renamed and moved. Reselect and Remove area (new: takes the picture off, your note stays) sit under the picture; + Add area (was + Snip), Attach image and paste are one Add pictures row; with no picture, Select area is there instead of + Add area. The pen is thinner and the same colour as the shapes.
 - Feedback box: "Mark again" is now "Retake area" and "Mark a part" is "Highlight area", and both keep what you wrote (the note, its kind, your name and added pictures).
 - Wizard: Update & restart and Quit no longer wait for a check (Check robot, file checks); they still wait for copying, collecting, creating, deleting, processing, recording and X5 commands, and say which one.
 - Feedback: the picture of the wizard no longer shows hidden texts ("How it works", "change") drawn over the page, and the Thank-you box has no + Snip or Hide.
