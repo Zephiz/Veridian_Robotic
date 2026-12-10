@@ -123,7 +123,7 @@ Feedback button
   feedback/deleted/. An item edited after its answer counts as open again.
 - ~~Hide the write-up and come back to it (Hafiz 10 Dec 08:59): a button on the Feedback box that hides an unfinished
   note (text, kind, name, pictures and highlights kept) so you can play, move or go to other places to confirm what you
-  saw, then reopen it and carry on where you left off.~~ Built 10 Dec (PR 84): Hide in the box's header; the button
+  saw, then reopen it and carry on where you left off.~~ Built 10 Dec (PR 85): Hide in the box's header; the button
   says "Feedback · draft" with an amber dot; leaving the page with a written draft asks first (the draft is kept on
   that page only).
 
