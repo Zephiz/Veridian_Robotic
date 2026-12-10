@@ -121,9 +121,11 @@ Feedback button
 - ~~Edit or delete a sent item from Sent earlier (Hafiz 9 Dec 18:36).~~ Done 9 Dec: Edit (note, kind, name, pictures off
   and on, kept snips) and Delete (asks first). The version before goes to feedback/history/, a deleted item to
   feedback/deleted/. An item edited after its answer counts as open again.
-- Hide the write-up and come back to it (Hafiz 10 Dec 08:59): a button on the Feedback box that hides an unfinished
+- ~~Hide the write-up and come back to it (Hafiz 10 Dec 08:59): a button on the Feedback box that hides an unfinished
   note (text, kind, name, pictures and highlights kept) so you can play, move or go to other places to confirm what you
-  saw, then reopen it and carry on where you left off. Parked: not built yet.
+  saw, then reopen it and carry on where you left off.~~ Built 10 Dec (PR 85): Hide in the box's header; the button
+  says "Feedback · draft" with an amber dot; leaving the page with a written draft asks first (the draft is kept on
+  that page only).
 
 Sharing and access
 - JKR-facing outputs without our tools: a static viewer, an index page per site with runs by date (plan 4.8), then hosted.

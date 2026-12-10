@@ -54,6 +54,13 @@ body.touch .fb-ov .fb-ib { height: 38px; min-width: 42px; }
 .fb-ov .fb-where { flex: 1; min-width: 0; color: #9aa1ad; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fb-ov .fb-x { width: 34px; height: 34px; border: none; background: transparent; color: #9aa1ad; font-size: 22px; line-height: 1; border-radius: 8px; cursor: pointer; }
 .fb-ov .fb-x:hover { background: rgba(255,255,255,.1); color: #fff; }
+/* Hide: keep the note and use the page (feedback.js hide / resume) */
+.fb-ov .fb-hide { height: 30px; padding: 0 12px; border: 1px solid rgba(255,255,255,.16); background: transparent; color: #cfd4dc; font: 13px "Segoe UI", system-ui, sans-serif; border-radius: 8px; cursor: pointer; }
+.fb-ov .fb-hide:hover, .fb-ov .fb-hide:focus-visible { background: rgba(255,255,255,.1); color: #fff; }
+#fbBtn.fb-draft { opacity: 1; }
+#fbBtn.fb-draft::after { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #ffb347; flex: none; }   /* a note is waiting */
+.fb-toast { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); z-index: 2147483000; padding: 8px 14px; border-radius: 10px; background: rgba(16,18,24,.92); border: 1px solid rgba(255,255,255,.14); color: #e8eaef; font: 13px "Segoe UI", system-ui, sans-serif; box-shadow: 0 6px 20px #0006; pointer-events: none; transition: opacity .5s; }
+.fb-toast.out { opacity: 0; }
 .fb-ov .fb-body { padding: 4px 16px 8px; display: flex; flex-direction: column; gap: 10px; }
 .fb-ov .fb-inkwrap { display: flex; flex-direction: column; gap: 4px; }
 .fb-ov .fb-prevbox { position: relative; align-self: center; max-width: 100%; line-height: 0; }

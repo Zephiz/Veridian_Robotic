@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- Feedback box: Hide keeps your unfinished note while you play or look around; press Feedback (it says "draft") to carry on writing.
 - A run's 360 view in the site shows its floor on the floor plan; with more floors, pick another there to open its newest run.
 - A note's Status and Severity buttons are one tidy joined row again, with "In progress" on one line.
 - Feedback is the small round button again, right after the page bar (Wizard · Site · 360 · Compare · Report), in the same place on every page and the run report.
