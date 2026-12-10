@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- Feedback box: pictures attached, pasted or dropped in the note are kept like added areas: they count on the Feedback button, show in the bar's kept pictures and stay after Hide or on another page.
 - Feedback box: click an added picture to see it large, with its caption (‹ › for the others); small areas are drawn up to fill the screen.
 - Feedback box: Reselect (↺) and Remove (×) are round icons on the picture's corner, and every added area has its own ↺ to take just that picture again, keeping its caption.
 - Feedback box: an area added with + Add area is kept like a snip kept with + on the bar: it counts on the Feedback button and stays after Hide or on another page.

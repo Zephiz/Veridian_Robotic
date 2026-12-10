@@ -129,8 +129,9 @@ FEEDBACK (tell us what is wrong, what you wish for, or ask)
     - Pick Something is wrong / Idea / Question, write what you see and what you expected, add your name if you like.
     - More pictures (the Add pictures row under your name): + Add area selects another part of the screen as it is now
       (once the note has its picture; before that, Select area takes it). It is kept like a snip kept with + on the bar:
-      counted on the Feedback button, and still there after Hide or on another page. Attach image takes a file; or paste one (Ctrl+V, e.g. from the Snipping Tool) or drop it on the box. Each is added
-      under the note.
+      counted on the Feedback button, and still there after Hide or on another page. Attach image takes a file; or
+      paste one (Ctrl+V, e.g. from the Snipping Tool) or drop it on the box. Each is added under the note and kept the
+      same way.
     - Something wrong with the Feedback box itself? Press Feedback again while it is open: a second box opens on it,
       and closing or sending that one brings yours back as it was.
     - Several places in one note: press + to keep a snip and move on (other pages too), then Note. Each kept snip and
