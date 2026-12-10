@@ -59,6 +59,16 @@ await drag(1100, 300, 1450, 600); await p.waitForSelector('.fb-card .fb-note');
 await p.waitForFunction(() => document.querySelectorAll('.fb-card .fb-body > .fb-extras .fb-extra').length === 1);
 check('+ Snip: the new snip is added like an attached image, the note and marks stay', await p.inputValue('.fb-card .fb-note') === 'Four things in one note.' && await p.evaluate(() => { const c = document.querySelector('.fb-ink'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; }) && await p.$eval('.fb-card .fb-extra .fb-extra-from', e => e.textContent).catch(() => '') !== '');
 
+// + Add area keeps its area like + on the bar (Hafiz 10 Dec: "the add area doesnt increase this count and when u click
+// hide and in draft, it wasnt save, they are the same feature"): one list on this PC, the count on Feedback, kept after Hide
+const keptN = () => p.evaluate(async () => (await (await fetch('/api/feedback/kept')).json()).kept.length);
+await p.waitForFunction(() => { const b = document.querySelector('#fbBtn .fb-btnbadge'); return b && b.textContent === '1'; }, null, { timeout: 5000 }).catch(() => { });
+check('+ Add area: kept like a + snip (kept list 1, count 1 on the Feedback button)', await keptN() === 1 && await p.evaluate(() => (document.querySelector('#fbBtn .fb-btnbadge') || {}).textContent === '1'));
+await p.click('.fb-card .fb-hide'); await p.waitForFunction(() => !document.querySelector('.fb-card'));
+await p.screenshot({ path: join(SHOTS, '2b_hidden_with_area.png') });
+await p.click('#fbBtn'); await p.waitForSelector('.fb-card .fb-note');
+check('+ Add area: still there after Hide and carry on (and still kept on this PC)', await nExtras() === 1 && await p.inputValue('.fb-card .fb-note') === 'Four things in one note.' && await keptN() === 1);
+
 // 1. paste and drop
 const putFile = async (how) => p.evaluate(async how => {
   const c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'); g.fillStyle = how === 'paste' ? '#3a7' : '#a37'; g.fillRect(0, 0, 320, 200); g.fillStyle = '#fff'; g.font = '40px sans-serif'; g.fillText(how, 40, 110);
@@ -103,6 +113,7 @@ const it1 = newItem(before);
 const pics1 = it1 ? it1.attachments.map(a => it1.pictures[a] || {}) : [];
 check('sent: 3 added pictures (+ snip, pasted, dropped), the shapes counted', it1 && it1.attachments.length === 3 && pics1[0].from === 'snip' && pics1[0].caption === 'Second place, from + Snip' && pics1[1].from === 'pasted' && pics1[2].from === 'dropped'
   && it1.context.marks && it1.context.marks.rect === 1 && it1.context.marks.arrow === 1 && it1.context.marks.ellipse === 1 && !it1.context.marks.line, it1 && JSON.stringify({ from: pics1.map(x => x.from), marks: it1.context.marks }));
+check('sent: the kept list is empty again (the area went with the note)', await keptN() === 0);
 await p.click('.fb-card .fb-foot .fb-prim');
 
 // paste in Edit (Sent earlier)
