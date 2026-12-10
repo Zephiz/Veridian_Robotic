@@ -145,6 +145,7 @@ async function init() {
   const bIdx = runsHere.indexOf(B);
   const A = runById(Q.get('a')) || [...runsHere.slice(0, bIdx)].reverse().find(has) || runsHere.slice(bIdx + 1).find(has) || B;
   panes[0].run = A.id; panes[1].run = B.id;
+  navLinks();   // 360 and Report work as soon as the two runs are known, not after every run's track and video loaded (Hafiz 10 Dec: they stayed grey)
   if (Q.get('az')) view.az = +Q.get('az'); if (Q.get('pitch')) view.pitch = +Q.get('pitch'); if (Q.get('fov')) view.fov = +Q.get('fov');
   if (Q.get('speed')) { view.speed = +Q.get('speed') || 1; $('speed').value = String(view.speed); }
   const F = S.floors.find(f => f.id === floor), Rt = F.routes.find(x => x.id === route);
@@ -598,7 +599,7 @@ function compareHere() {
 const NAV = window.R360Nav ? R360Nav.mount($('navSlot'), { page: 'compare', theme: 'dark', here: compareHere,
   label: () => { const a = runById(panes[0].run), b = runById(panes[1].run); return a && b ? `${a.label} | ${b.label}` : ''; },
   fold: () => innerWidth < 900,
-  links: { site: { href: './', tip: 'The site page: every run, the stops, issues across runs' }, '360': { off: 'Loading…' }, report: { off: 'Loading…' } } }) : null;
+  links: { site: { href: './', tip: 'The site page: every run, the stops, issues across runs' }, '360': { off: 'Finding the runs…' }, report: { off: 'Finding the runs…' } } }) : null;
 function navLinks() {
   if (!NAV || !S) return; const L = lead(), R = runById(L.run); if (!R) return;
   NAV.update({
@@ -608,7 +609,8 @@ function navLinks() {
     report: { href: `report/${encodeURIComponent(R.id)}`, tip: `The printable report of ${R.label}` },
   });
 }
-init().then(() => { navLinks(); setInterval(navLinks, 1500); }).catch(e => toast('Could not load: ' + e.message));
+setInterval(navLinks, 1500);   // follows the side you last played or dragged; works while the videos are still loading
+init().then(navLinks).catch(e => toast('Could not load: ' + e.message));
 // Feedback (feedback.js): the two runs, the stop and how they are shown; the WebGL view is redrawn for its picture
 window.feedbackDraw = () => draw();
 window.feedbackContext = () => { const c = window.__compare.state(); return { site: S && (S.name || S.id), floor, route, compare: c,

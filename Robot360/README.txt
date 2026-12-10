@@ -115,7 +115,8 @@ GETTING AROUND (the same bar on every page)
   of the wizard shows the whole list (Robot360\WHATS_NEW.md).
 
 FEEDBACK (tell us what is wrong, what you wish for, or ask)
-  The Feedback button is the last item of the bar, top left, on every page (360 view, site page, compare, wizard);
+  The Feedback button is the small pill right after the bar, top left, on every page (360 view, site page, compare,
+  run report, wizard);
   on a phone it is the speech-bubble icon next to the page menu.
     - Press it: the screen stands still. Drag a box around what you mean (or press Whole screen).
     - To point at something, draw on the picture with the highlighter (red, yellow or blue; finger or mouse; Undo, Clear).

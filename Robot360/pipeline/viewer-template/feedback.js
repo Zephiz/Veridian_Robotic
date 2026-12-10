@@ -226,21 +226,25 @@ function shoot() {
 
 // ---------------------------------------------------------------- the button
 let btn = null;
-// In the Robot360 bar (nav.js), after a divider, on every page (docs/design/UI_SYSTEM.md, Hafiz 9 Dec: "the feedback
-// button is on the top in one place then another at the bottom in wizard"): the bar is top left on every page, away from
-// the important buttons on the right. On a phone the bar folds into the rail, and the button shows its icon only.
-// A page without the bar can still put an element marked data-feedback-slot where it wants the button; else it goes
-// in the bottom left corner.
+// The previous small pill (icon + Feedback), right after the Robot360 bar (nav.js), outside its frame, on every page
+// (docs/design/UI_SYSTEM.md; Hafiz 9 Dec: "the feedback button is on the top in one place then another at the bottom
+// in wizard", 10 Dec: "keep the previous feedback button, just ensure it's in the same place across the pages"): the
+// bar is top left on every page, away from the important buttons on the right. On a phone the bar folds (into the
+// rail in the 360 view) and the pill shows its icon only. A page without the bar can still put an element marked
+// data-feedback-slot where it wants the button; else it goes in the bottom left corner.
 function mount() {
-  const slot = document.querySelector('.r360nav [data-feedback-slot]') || document.querySelector('[data-feedback-slot]');
+  const slot = document.querySelector('.r360bar [data-feedback-slot]') || document.querySelector('[data-feedback-slot]');
   btn = mk('button'); btn.type = 'button'; btn.id = 'fbBtn'; btn.title = 'Feedback: mark something on the screen and tell us about it (a problem, an idea or a question)';
   btn.setAttribute('data-feedback-ignore', '');
   btn.addEventListener('click', ev => { ev.stopPropagation(); start(); });
   shield(btn, true);
-  if (slot) { btn.className = 'fb-quiet-inline fb-btn-slot'; btn.innerHTML = `${ICON}<span class="fb-btn-lab">Feedback</span>`; slot.replaceWith(btn); paintBtn(); return; }
-  const bg = getComputedStyle(document.body).backgroundColor, m = /(\d+)\D+(\d+)\D+(\d+)/.exec(bg) || [0, 0, 0, 0];
-  const light = (0.3 * m[1] + 0.59 * m[2] + 0.11 * m[3]) > 140;
-  btn.className = 'fb-quiet fb-bl' + (light ? ' fb-light' : ''); btn.innerHTML = `${ICON}<span>Feedback</span>`; document.body.append(btn);
+  const bar = slot && slot.closest('.r360bar'), navEl = bar && bar.querySelector('.r360nav');
+  let light;
+  if (navEl) light = navEl.classList.contains('light');
+  else { const bg = getComputedStyle(document.body).backgroundColor, m = /(\d+)\D+(\d+)\D+(\d+)/.exec(bg) || [0, 0, 0, 0]; light = (0.3 * m[1] + 0.59 * m[2] + 0.11 * m[3]) > 140; }
+  btn.className = 'fb-quiet ' + (slot ? 'fb-inline' : 'fb-bl') + (light ? ' fb-light' : ''); btn.innerHTML = `${ICON}<span class="fb-btn-lab">Feedback</span>`;
+  if (slot) slot.replaceWith(btn); else document.body.append(btn);
+  paintBtn();
 }
 
 // ---------------------------------------------------------------- leave the page as it is (Hafiz 9 Dec)

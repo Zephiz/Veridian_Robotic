@@ -7,7 +7,8 @@
 //  - Wizard only on this PC (127.0.0.1 / localhost): phones, tablets and outside links never see it. Greyed when the
 //    capture wizard is not running (it listens on 127.0.0.1:8377 and opens as localhost:8377).
 //  - narrow screens (phones): ‹ Back stays, the places fold into one "Pages" menu at the same spot
-//  - Feedback (feedback.js) is the bar's last item, after a divider, on every page (docs/design/UI_SYSTEM.md)
+//  - Feedback (feedback.js): its own small pill right after the bar, on every page (docs/design/UI_SYSTEM.md, Hafiz
+//    10 Dec: "keep the previous feedback button, just ensure it's in the same place across the pages")
 // Used by the 360 viewer (layout.js), the site viewer's site page, compare page, run reports and run bar
 // (site-viewer/), and the capture wizard. Each page says what its places open:
 //   const nav = R360Nav.mount(hostElement, { page: 'site' | '360' | 'compare' | 'report' | 'wizard', theme: 'dark' | 'light',
@@ -57,11 +58,13 @@ function mount(host, cfg) {
   const menuBtn = mk('button', 'r360-menu'); menuBtn.type = 'button'; menuBtn.id = 'r360Menu';
   const drop = mk('div', 'r360-drop'); drop.hidden = true; drop.id = 'r360Drop';
   const wrapMenu = mk('span', 'r360-menuwrap'); wrapMenu.append(menuBtn, drop);
-  // Feedback is part of the bar (docs/design/UI_SYSTEM.md, Hafiz 9 Dec: in the same place on every page): feedback.js
-  // replaces this slot with its button; on a page without feedback.js (the run report) the empty slot is not shown
+  // Feedback sits right after the bar, outside its frame, as its own small pill (docs/design/UI_SYSTEM.md, Hafiz 10 Dec):
+  // the bar and the pill travel together (r360bar), so it is in the same place on every page. feedback.js replaces
+  // this slot with its button; on a page without feedback.js the empty slot is not shown
   const fbSlot = mk('span', 'r360-fbslot'); fbSlot.setAttribute('data-feedback-slot', '');
-  nav.append(back, places, wrapMenu, fbSlot);
-  if (cfg.prepend) host.prepend(nav); else host.append(nav);
+  nav.append(back, places, wrapMenu);
+  const box = mk('div', 'r360bar'); box.append(nav, fbSlot);
+  if (cfg.prepend) host.prepend(box); else host.append(box);
 
   const here = () => { try { return cfg.here ? cfg.here() : location.href; } catch { return location.href; } };
   const withBack = href => {
@@ -117,7 +120,7 @@ function mount(host, cfg) {
   }
   function fold() {
     const f = cfg.fold ? !!cfg.fold() : innerWidth < 760;
-    nav.classList.toggle('folded', f); if (!f) closeMenu();
+    nav.classList.toggle('folded', f); box.classList.toggle('folded', f); if (!f) closeMenu();
   }
   const closeMenu = () => { drop.hidden = true; menuBtn.classList.remove('on'); };
   // the menu is placed on the screen (fixed), so a scrolling rail or a header cannot cut it off: below the button,
@@ -148,7 +151,7 @@ function mount(host, cfg) {
   // click is never lost to a redraw
   const sig = () => JSON.stringify(Object.entries(links).map(([k, L]) => [k, L && [L.href, L.tip, L.off, !!L.go]]));
   let last = '';
-  const api = { el: nav, update(more) { Object.assign(links, more || {}); const s = sig(); if (s !== last) { last = s; render(); } }, refold: fold, get came() { return came; } };
+  const api = { el: box, nav, update(more) { Object.assign(links, more || {}); const s = sig(); if (s !== last) { last = s; render(); } }, refold: fold, get came() { return came; } };
   return api;
 }
 window.R360Nav = { mount, get came() { return came; }, safe, LOCAL };

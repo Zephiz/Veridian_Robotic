@@ -94,6 +94,8 @@ body:not(.phone) .ly-phoneonly { display: none !important; }
 body.phone .ly-topl .ly-sitebar { display: none; }
 /* on a phone the Robot360 bar is the rail's first group: ‹ Back and the Pages menu, without its own frame */
 .ly-rail .r360nav { border: 0; background: none; padding: 0; backdrop-filter: none; flex-direction: column; gap: 4px; }
+.ly-rail .r360bar { flex-direction: column; gap: 4px; }   /* the bar, then the Feedback pill (icon only), as on every page */
+body.ly.phone-p .ly-rail .r360bar { flex-direction: row; align-self: center; }
 .ly-rail .r360nav .r360-back, .ly-rail .r360nav .r360-menu { justify-content: center; padding: 0 6px; }
 body.ly.phone-p .ly-rail .r360nav { flex-direction: row; align-self: center; }
 body.ly.phone-l .ly-rail .r360nav .r360-bt, body.ly.phone-l .ly-rail .r360nav .r360-caret { display: none; }

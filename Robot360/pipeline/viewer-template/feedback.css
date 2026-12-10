@@ -99,13 +99,19 @@ body.touch .fb-ov .fb-b.fb-small { height: 32px; }
 .fb-quiet { position: fixed; z-index: 4; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px 0 7px; border-radius: 13px;
   border: 1px solid rgba(255,255,255,.12); background: rgba(16,18,24,.55); color: #cfd4dc; font: 12px "Segoe UI", system-ui, sans-serif; opacity: .7; cursor: pointer; }
 .fb-quiet:hover, .fb-quiet:focus-visible { opacity: 1; background: rgba(16,18,24,.85); }
-.fb-quiet svg, .fb-quiet-inline svg { width: 15px; height: 15px; }
+.fb-quiet svg { width: 15px; height: 15px; }
 body.touch button.fb-quiet { height: 32px; border-radius: 16px; }   /* finger-sized on touch screens, still small */
 .fb-quiet.fb-bl { left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 .fb-quiet.fb-light { background: rgba(255,255,255,.85); border-color: #d5dae0; color: #5b6470; }
 .fb-quiet.fb-light:hover { background: #fff; color: #222; }
-button.fb-quiet-inline.fb-btn-slot { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; font-size: 12px; background: transparent; border-color: transparent; opacity: .75; }
-button.fb-quiet-inline.fb-btn-slot:hover { opacity: 1; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.12); }
+/* right after the Robot360 bar (nav.js r360bar), the same pill on every page; the light one on the wizard and run report */
+.fb-quiet.fb-inline { position: static; flex: none; margin: 0; }
+/* the same pill whatever the page's own button style (the site and compare pages style every button) */
+.r360bar > button.fb-quiet { height: 26px; padding: 0 9px 0 7px; border-radius: 13px; border: 1px solid rgba(255,255,255,.12); background: rgba(16,18,24,.55); color: #cfd4dc; font: 12px "Segoe UI", system-ui, sans-serif; }
+.r360bar > button.fb-quiet:hover, .r360bar > button.fb-quiet:focus-visible { opacity: 1; background: rgba(16,18,24,.85); color: #e8eaef; }
+.r360bar > button.fb-quiet.fb-light { background: rgba(255,255,255,.85); border-color: #d5dae0; color: #5b6470; }
+.r360bar > button.fb-quiet.fb-light:hover, .r360bar > button.fb-quiet.fb-light:focus-visible { background: #fff; color: #222; }
+@media (pointer: coarse) { .r360bar > button.fb-quiet { height: 32px; border-radius: 16px; } }   /* finger-sized, still small, on every touch page */
 @media (max-width: 520px) {
   .fb-formwrap { align-items: flex-end; padding: 0; }
   .fb-ov .fb-card { width: 100%; border-radius: 14px 14px 0 0; max-height: 92dvh; padding-bottom: env(safe-area-inset-bottom, 0px); }
