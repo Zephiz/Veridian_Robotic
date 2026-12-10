@@ -114,7 +114,9 @@ function collect() {
   const walk = (el, clip, alpha, pk) => {
     if (el.nodeType !== 1 || IGNORE.has(el.tagName) || el.hasAttribute('data-feedback-ignore')) return;
     const cs = getComputedStyle(el);
-    if (cs.display === 'none') return;
+    if (cs.display === 'none' || cs.contentVisibility === 'hidden' && el.tagName !== 'DETAILS') return;
+    // anything else the browser does not show (inside content-visibility: hidden, e.g. a closed <details> elsewhere)
+    if (cs.display !== 'contents' && el.checkVisibility && !el.checkVisibility()) return;
     const a = alpha * num(cs.opacity === '' ? 1 : cs.opacity); if (a < 0.02) return;
     const pos = cs.position !== 'static', zi = cs.zIndex !== 'auto' && pos ? parseInt(cs.zIndex, 10) || 0 : 0;
     const key = [...pk, zi, pos ? 1 : 0, order++];
@@ -155,7 +157,11 @@ function collect() {
     // children: text (when visible) and elements
     const overflowClip = cs.overflow !== 'visible' || cs.overflowX !== 'visible' || cs.overflowY !== 'visible';
     const childClip = overflowClip && el !== document.body && el !== document.documentElement ? inter(fixedClip, box) : fixedClip;
+    // a closed <details> shows only its summary (feedback a519): browsers hide the rest with content-visibility, not
+    // display:none, so without this the wizard's closed "How it works" and "change" texts were drawn over the page
+    const shut = el.tagName === 'DETAILS' && !el.open;
     for (const n of el.childNodes) {
+      if (shut && !(n.nodeType === 1 && n.tagName === 'SUMMARY')) continue;
       if (n.nodeType === 3) { if (vis && !clear(cs.color) && n.data.trim()) text(n, cs, { key: [...key, 0, 0, order++], clip: childClip, alpha: a }); }
       else if (n.nodeType === 1) walk(n, childClip, a, key);
     }
@@ -852,6 +858,7 @@ function form(b, opt = {}) {
 }
 function done(id) {
   const card = ov && ov.querySelector('.fb-card'); if (!card) return;
+  for (const b of card.querySelectorAll('.fb-head .fb-plus, .fb-head .fb-hide')) b.remove();   // nothing to snip or hide now (feedback 5fca)
   card.querySelector('.fb-body').replaceChildren(mk('div', 'fb-thanks', 'Thank you, it is saved.'), mk('div', 'fb-dimtext', `We will look at it and answer here, under "Sent earlier" (${id}).`));
   const foot = card.querySelector('.fb-foot'); foot.querySelector('.fb-send').remove(); const rt = foot.querySelector('.fb-b:not(.fb-link)'); if (rt) rt.remove();
   const ok = mk('button', 'fb-b fb-prim', 'Close'); ok.type = 'button'; ok.onclick = close; foot.append(ok); ok.focus();

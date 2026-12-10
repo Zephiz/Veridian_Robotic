@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- Feedback: the picture of the wizard no longer shows hidden texts ("How it works", "change") drawn over the page, and the Thank-you box has no + Snip or Hide.
 - Feedback: copied a picture (e.g. with the Snipping Tool)? A "Use copied picture" pill under the bar makes it the note's picture, no snip needed (Ctrl+V does it too). The new left-most button opens the note without a snip.
 - Wizard: Open 360 viewer and Open site show "Starting…" with a spinner until the viewer is up, and What's new and the other buttons keep working meanwhile.
 - Measuring: Free, Level and Vertical are one tidy joined row, like a note's Status. A new note's hint says "click points around the object".
