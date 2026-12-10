@@ -1007,7 +1007,8 @@ const actions = {
       });
       return { ok: true, ...r, out: `${r.out}\n${note}${r.log.join('\n')}\n(${((Date.now() - t0) / 1000).toFixed(0)} s)` };
     } catch (e) {
-      if (op === 'check' && b.ok) return { ok: true, out: `${b.out.replace(/ · Bluetooth.*/, '')} (Bluetooth) · battery and card not read: the X5 Wi-Fi was not reached\n${e.message}${e.log ? '\n' + e.log.join('\n') : ''}` };
+      // half an answer: amber, not green (feedback fb-20261210-165321-f2f0 "why is this green")
+      if (op === 'check' && b.ok) return { ok: true, warn: true, out: `${b.out.replace(/ · Bluetooth.*/, '')} (Bluetooth) · battery and card not read: the X5 Wi-Fi was not reached\n${e.message}${e.log ? '\n' + e.log.join('\n') : ''}` };
       return { ok: false, error: e.message + '\n' + note + (e.log ? e.log.join('\n') : '') };
     }
   },
