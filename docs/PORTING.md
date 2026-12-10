@@ -17,7 +17,7 @@ threads is not carried over; their decisions are in the docs, `HANDOFF.md` and t
    that stitch), and a way to run commands on the gaming PC and the capture laptop if they process or capture.
 5. Make sure cloud agents have Node 22.13+, ffmpeg and Chromium with Playwright.
 6. Have the first agent run the smoke test at the end of section 3 and show you the output.
-7. If the new ADE is not Claude Code, do the four steps at the end of section 2 so the guardrails still run.
+7. If the new ADE is not Claude Code, follow the list at the end of section 2 so the guardrails still run.
 
 ## 1. Project instructions (paste into the new tool's rules)
 
