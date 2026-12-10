@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- Wizard: Check X5 shows amber, not green, when the X5 answered over Bluetooth but its Wi-Fi could not be reached (battery and card unknown).
 - Wizard: New session no longer stops half way when Google Drive drops the connection: the copy is tried again, and if Drive keeps failing it says to press New session again, which finishes the same folder.
 - Feedback box: + Add area shows whenever the note has a picture, also when it opens from Note with kept snips and no main picture.
 - Feedback box: Select area now always sets the note's main picture, also after keeping snips with + on the bar (it used to add one more kept snip); + Add area then shows.

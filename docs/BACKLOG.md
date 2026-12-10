@@ -82,6 +82,9 @@ being answered (/feedback). Struck through once answered.
   copy).~~ Fixed 10 Dec: new-session.mjs copies the template file by file with retries (lib/drivecopy.mjs); a README
   that still fails is skipped and named, the folders and session.json are always made; the wizard says to press New
   session again if Drive keeps failing, and that press finishes the half-made folder instead of making a _2.
+- ~~fb-20261210-165321-f2f0 (10 Dec 16:53, Capture Wizard step 2, Check X5): "why is this green", on "X5 not recording
+  (Bluetooth) · battery and card not read: the X5 Wi-Fi was not reached".~~ Fixed 10 Dec: half an answer (Bluetooth
+  yes, X5 Wi-Fi not reached) is amber with the Try this hint; a full answer stays green, a failure red.
 
 ## After the demo
 

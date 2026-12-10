@@ -1028,7 +1028,8 @@ async function doCams(b, action, box) {
 async function doX5(b, op, box = 'x5start') {
   await busy(b, 'Talking to the X5… (seconds over Bluetooth, up to a minute over its Wi-Fi)', async (job) => {
     const r = await api('x5', { op, session: S.session });
-    setOut(box, r.ok ? (r.out || '').split('\n')[0] : r.error, r.ok ? 'ok' : 'bad', r.out || r.error, job);
+    // warn: the X5 answered over Bluetooth but its Wi-Fi was not reached, so battery and card are unknown (amber, f2f0)
+    setOut(box, r.ok ? (r.out || '').split('\n')[0] : r.error, r.ok ? (r.warn ? 'warn' : 'ok') : 'bad', r.out || r.error, job);
   }, { box, readOnly: op === 'check' || op === 'status' });
 }
 // the result boxes each step shows (Clear the results on this page)
