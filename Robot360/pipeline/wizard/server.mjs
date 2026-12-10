@@ -655,7 +655,9 @@ const actions = {
     for (const [k, v] of Object.entries({ site, floor, route })) if (v && v.trim()) args.push('--' + k, v.trim());
     const r = await run(process.execPath, args, { timeoutMs: 60000 });
     const m = r.out.match(/New session: (.+)/);
-    return { ok: !!m, session: m ? basename(m[1].trim()) : null, out: r.out };
+    // Google Drive dropped the connection more often than the retries cover (feedback d976): say so plainly
+    const drive = !m && /ECONNRESET|EBUSY|ETIMEDOUT|connection reset/i.test(r.out);
+    return { ok: !!m, session: m ? basename(m[1].trim()) : null, out: drive ? 'Google Drive did not answer while the session folder was made. Wait a moment and press New session again.\n\n' + r.out : r.out };
   },
 
   // Route run: the active map (the one the run was localised on). Mapping run: the newest map named <site>-<floor>-<date>-<time>

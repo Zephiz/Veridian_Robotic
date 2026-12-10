@@ -77,6 +77,11 @@ being answered (/feedback). Struck through once answered.
   browser hides with content-visibility (checkVisibility).
 - ~~fb-20261210-134001-5fca (10 Dec 13:40, Capture Wizard, the Feedback box): "you dont need to add snip or hide button
   here in thank you".~~ Fixed 10 Dec (PR 90): the Thank-you box has only ×, Sent earlier and Close.
+- ~~fb-20261210-164144-d976 (10 Dec 16:41, Capture Wizard step 1, New session): the session folder stopped half made
+  with "ECONNRESET: connection reset by peer, copyfile ..._template\robot\README.txt" (Google Drive dropped the
+  copy).~~ Fixed 10 Dec: new-session.mjs copies the template file by file with retries (lib/drivecopy.mjs); a README
+  that still fails is skipped and named, the folders and session.json are always made; the wizard says to press New
+  session again if Drive keeps failing, and that press finishes the half-made folder instead of making a _2.
 
 ## After the demo
 
