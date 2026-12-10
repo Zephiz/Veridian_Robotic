@@ -22,15 +22,18 @@ Update this page when something lands; the dated detail goes in [HANDOFF.md](../
 
 ## Left before 17 Dec
 
-1. **Demo script** (below) agreed with Hafiz and rehearsed in the office.
+1. **Demo script** (below) agreed with Hafiz and rehearsed in the office ([#114](https://github.com/Zephiz/Veridian_Robotic/issues/114)).
 2. **Stop stills as files** (`stops.json` per session): stops are found when a site is built and shown on the plan and
-   in Compare; there is no per-session file yet.
-3. **PCD check in the QA report** (`tools/pcd-check/pcd_check.py` on the map's `full_cloud.pcd`).
-4. **Code freeze on 15 Dec**, then the rehearsal capture the day before the demo, processed.
+   in Compare; there is no per-session file yet ([#112](https://github.com/Zephiz/Veridian_Robotic/issues/112)).
+3. **PCD check in the QA report** (`tools/pcd-check/pcd_check.py` on the map's `full_cloud.pcd`) ([#113](https://github.com/Zephiz/Veridian_Robotic/issues/113)).
+4. **Code freeze on 15 Dec**, then the rehearsal capture the day before the demo, processed ([#114](https://github.com/Zephiz/Veridian_Robotic/issues/114)).
+5. **Check the cut to the route** at both the start and the end on the 10 Dec office run
+   (`2026-12-10_office_l3_route_2`; `lib/cut.mjs`, navigation log or planner path). Where the work is now ([#111](https://github.com/Zephiz/Veridian_Robotic/issues/111)).
 
-Waiting on others: a JKR BIM model (BIM compare); the level 2 mapping with Hafiz, which answers the open mapping
+Waiting on others: a JKR BIM model (BIM compare) ([#120](https://github.com/Zephiz/Veridian_Robotic/issues/120)); the level 2 mapping with Hafiz, which answers the open mapping
 questions (docs/design/MAPPING_WIZARD_PLAN.md, section 6). Not built yet: the site build using accepted map
-alignments (runs on an older map of a floor are still left out of the site).
+alignments (runs on an older map of a floor are still left out of the site) ([#118](https://github.com/Zephiz/Veridian_Robotic/issues/118)). Tape lengths for the
+office calibration sheet ([#116](https://github.com/Zephiz/Veridian_Robotic/issues/116)).
 
 ## Demo script (draft, to agree with Hafiz)
 
