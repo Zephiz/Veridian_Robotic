@@ -1,11 +1,23 @@
 # Porting Robot360 to a new agentic development environment
 
-Written 9 Dec 2026 (phase 1). Phase 2 updates "Work in flight" once the threads open on 9 Dec have finished.
+Written 9 Dec 2026 (phase 1), finished 10 Dec 2026 (phase 2: work in flight brought up to date after the 9-10 Dec
+threads, PRs 70-83).
 
 The goal: a new environment (ADE), with new agents as contributors, picks up this project in about 10 minutes.
 Almost everything lives in this repo and on Google Drive already. What the old setup kept outside them is below:
 the project instructions, the setup a new environment needs, and the work in flight. Chat history from the old
 threads is not carried over; their decisions are in the docs, `HANDOFF.md` and the merged PRs.
+
+## 0. The move, in order (Hafiz)
+
+1. Copy what only lives in the old Claude project's files into Drive (section 3, "Project files").
+2. In the new ADE, add the repo `Zephiz/Veridian_Robotic` and give each new agent access to it.
+3. Paste section 1 into the new ADE's project rules.
+4. Give the agents Google Drive access to `Sync_Workspace/Robot360_Data` (and `Tools/Insta360_SDK` for agents
+   that stitch), and a way to run commands on the gaming PC and the capture laptop if they process or capture.
+5. Make sure cloud agents have Node 22.13+, ffmpeg and Chromium with Playwright.
+6. Have the first agent run the smoke test at the end of section 3 and show you the output.
+7. If the new ADE is not Claude Code, do the four steps at the end of section 2 so the guardrails still run.
 
 ## 1. Project instructions (paste into the new tool's rules)
 
@@ -65,7 +77,7 @@ after Hafiz's go-ahead.
 | `docs/HARDWARE.md` | Robot, X5, robot cameras, network addresses |
 | `HANDOFF.md` | Dated log of every phase; the newest lines are the most recent work |
 | `docs/BACKLOG.md` | Everything planned after the demo, and the "From Feedback" list |
-| `docs/design/` | Design records (mapping wizard, auto-stop, edge snapping, BIM, SDK stitching, viewer plan) |
+| `docs/design/` | Design records: `UI_SYSTEM.md` (the layout every page follows; read it before any UI change), mapping wizard, auto-stop, edge snapping, steady view, BIM, SDK stitching, viewer plan |
 | `Robot360/README.txt`, `Robot360/pipeline/README.txt` | Operator guide; code map and every test |
 | `.claude/settings.json`, `.claude/hooks/` | Guardrails: `guard.mjs` asks before robot motion, clock, robot config, deletes, footage edits and turning the guardrails off; `stop-check.mjs` runs `npm run test:quick` and decode checks; `push-feedback.mjs` lists open Feedback after a push; `session-start.mjs` switches the git pre-commit check on |
 | `.claude/rules/` | Area rules (robot, pipeline, viewer, wizard) for the code they name |
@@ -98,19 +110,37 @@ If the new ADE is not Claude Code, it will not run `.claude/` by itself:
       `Robot360/README.txt`, "NEW LAPTOP SETUP".
 - [ ] **Capture Wizard**: `Capture Wizard.cmd` (or `npm run wizard`); it sets the data folder on first start.
 - [ ] **Cloud agents**: Node 22.13+ and ffmpeg in the environment; Chromium + Playwright for the browser checks.
+- [ ] **Project files**: the old Claude project's shared folder is not in the repo or on Drive and does not move by
+      itself. Download and keep in Drive (for example `Sync_Workspace/Robot360_Project_Files/`): `Reference/` (robot
+      manuals, OpenSpace and DroneDeploy references, the JKR proposal deck, SDK approval email), `tape-check/office-l3/`
+      (the office tape sheet and its `measurements.json`) and `ceo-showcase/` (the walkthrough video). The other
+      folders are screenshot evidence from finished PRs; keep them only if you want the history.
 - [ ] **Smoke test**: `npm run test:hooks`, `npm run test:feedback` (no fixtures needed), then `npm run test:quick`
       with fixtures (exit code 2 means fixtures or ffmpeg are missing).
 
-## 4. Work in flight (9 Dec 2026)
+## 4. Work in flight (10 Dec 2026)
 
-- **Feedback tool** (icons, Add snips, edit and delete): in progress in a cloud thread.
-- **Open Feedback items**: 2, both from the site viewer run page on 9 Dec (`fb-20261209-182354-feb9`,
-  `fb-20261209-182552-b1af`); listed in `docs/BACKLOG.md` "From Feedback", not answered yet.
-- **Edge snapping and edge alignment**: merged (PR 69). Left: reprocess the latest real run on the PC to run the
-  new edge alignment step on a whole run.
+Done since phase 1 (details in `HANDOFF.md`): Feedback tool with icon bar, + to keep snips across pages, edit and
+delete of sent items (PRs 70, 78, 81); steady 360 view and the camera direction wobble fix in processing (PRs 72, 74;
+the 9 Dec office run was reprocessed on the PC with it and with edge alignment); UI overhaul for every page
+(PRs 73, 75, 80, 82, `docs/design/UI_SYSTEM.md`); the data folder seen twice through two Drive accounts counts as one
+(PR 79); Drive time shifts no longer force a re-stitch.
+
+Still open:
+
 - **Calibration (tape check)**: waiting on Hafiz's tape lengths for the 9-item office sheet
-  (project files `tape-check/office-l3/`).
-- **Robot auto-stop**: phase 0 (nav-state logging) and phase 1 (cut to the route) are built; the watcher on the
-  robot waits on the robot (`docs/design/ROBOT_AUTOSTOP_PLAN.md`).
+  (`tape-check/office-l3/`, see "Project files" above). Then enter them in Measurements > Tape check.
+- **Robot auto-stop**: phases 0 and 1 are built (navigation state logged during route runs; processing cuts to the
+  route). The watcher on the robot waits on the robot (`docs/design/ROBOT_AUTOSTOP_PLAN.md`).
 - **ESP32 X5 wake**: waiting on the board.
-- **Before the demo**: the "Left before 17 Dec" list in `docs/STATUS.md` (code freeze 15 Dec).
+- **CEO showcase**: deck and walkthrough video, in the project files `ceo-showcase/` (move it with them).
+- **Feedback**: 1 open item, `fb-20261209-182354-feb9` (collapse the 360 view's bar into a dropdown). Hafiz kept it
+  open on 10 Dec and plans to edit it; see `docs/BACKLOG.md` "From Feedback".
+- **Before the demo**: the "Left before 17 Dec" list in `docs/STATUS.md` (code freeze 15 Dec, rehearsal capture the
+  day before).
+
+## 5. Decisions
+
+- Robot SSH password: stays in `CLAUDE.md`, `docs/HARDWARE.md` and `Robot360/README.txt` (Hafiz 9 Dec: "Just keep
+  it"), so any agent with repo access can read it. Only this guide's copy of the instructions leaves it out. If the
+  repo is shared more widely later, replace it there with "ask Hafiz".
