@@ -546,14 +546,14 @@ async function loadKept() {
   if (kept.length) addOn = true;   // still collecting: + stays on until the note is sent
   paintBtn(); return kept;
 }
-async function keepSnip(src, b) {
-  const c = ctxAt || context(null);
+async function keepSnip(src, b, at = null) {   // at: the page now (+ Add area), else as it was when Feedback was pressed
+  const c = at || ctxAt || context(null);
   const region = b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) } : { whole: true, w: innerWidth, h: innerHeight };
   // the page as it was when Feedback was pressed (view, mode, open menus, device, errors): stored, not shown
   const info = { page: c.page, where: c.where, link: c.link || c.url, region: b ? `${region.w}x${region.h}` : 'whole screen', context: { ...c, region } };
   const r = await fetch(API + '/kept', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: src, info }) });
   const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'HTTP ' + r.status);
-  kept = j.kept; paintBtn();
+  kept = j.kept; paintBtn(); return kept[kept.length - 1];
 }
 const capTimers = {};
 function captionKeptLater(id, caption) {   // typed under a kept snip: saved with it (on this PC) after a pause
@@ -742,7 +742,9 @@ function form(b, opt = {}) {
   const head = mk('div', 'fb-head'); head.append(mk('b', '', 'Feedback'), mk('span', 'fb-where', ctxAt.where || ctxAt.page));
   const hb = mk('button', 'fb-hide', 'Hide'); hb.type = 'button'; hb.title = 'Hide this box and keep your note: play, move or look around, then press Feedback to carry on';
   hb.onclick = hide; if (parked) hb.hidden = true;
-  // + Add area (Hafiz 10 Dec: "an option to add another snip", added as an attached image; was + Snip)
+  // + Add area (Hafiz 10 Dec: "an option to add another snip"; was + Snip). The area is kept like a snip kept with + on
+  // the bar (Hafiz 10 Dec: "the add area doesnt increase this count and when u click hide and in draft, it wasnt save,
+  // they are the same feature"): one list on this PC, the same count, still there after Hide or on another page
   const plus = mk('button', 'fb-b fb-small fb-plus', '+ Add area'); plus.type = 'button';
   plus.title = 'Select another part of the screen for this note: it is added like an attached image, your note stays';
   const x = mk('button', 'fb-x', '×'); x.type = 'button'; x.title = 'Cancel: throw this note away (Esc)'; x.onclick = close; head.append(hb, x);
@@ -798,14 +800,16 @@ function form(b, opt = {}) {
     plus.disabled = false;
     if (!s2) { say('The screen picture could not be taken on this browser: use Attach image or paste one.', true); return; }
     const keep = [...ov.childNodes], cls = ov.className;
-    picking = (bx, back) => {
+    picking = async (bx, back) => {
       picking = null; ov.className = cls; ov.replaceChildren(...keep);
-      if (!back) {
-        const c = context(null), region = bx ? { x: Math.round(bx.x), y: Math.round(bx.y), w: Math.round(bx.w), h: Math.round(bx.h) } : { whole: true, w: innerWidth, h: innerHeight };
-        extras.push({ src: crop(bx, s2), from: 'snip', page: c.page, where: c.where, link: c.link || c.url, name: `snip from ${c.page || 'this page'}`, caption: '', context: { ...c, region } });
-        say(''); paintExtras();
-      }
       ov.focus({ preventScroll: true });
+      if (back) return;
+      const c = context(null), region = bx ? { x: Math.round(bx.x), y: Math.round(bx.y), w: Math.round(bx.w), h: Math.round(bx.h) } : { whole: true, w: innerWidth, h: innerHeight };
+      const src = crop(bx, s2), e = { src, from: 'snip', page: c.page, where: c.where, link: c.link || c.url, name: `snip from ${c.page || 'this page'}`, caption: '', context: { ...c, region } };
+      extras.push(e); say(''); paintExtras();
+      if (parked) return;   // feedback on the box: its pictures stay with that note only
+      try { const k = await keepSnip(src, bx, c); if (k) { e.kid = k.id; if (e.caption) captionKeptLater(k.id, e.caption); if (!extras.includes(e)) dropKept(k.id); } }   // no repaint: a caption may be being typed
+      catch (err) { say('Added to this note, but not kept on this PC (' + err.message + '): it goes if the page is left.', true); }
     };
     choose(s2);
   };
