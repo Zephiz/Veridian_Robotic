@@ -118,7 +118,9 @@ FEEDBACK (tell us what is wrong, what you wish for, or ask)
   The Feedback button is the small pill right after the bar, top left, on every page (360 view, site page, compare,
   run report, wizard);
   on a phone it is the speech-bubble icon next to the page menu.
-    - Press it: the screen stands still. Drag a box around what you mean (or press Whole screen).
+    - Press it: the screen stands still. Drag a box around what you mean (or press Whole screen). Already copied a
+      picture (Snipping Tool, Win+Shift+S)? Click "Use copied picture" under the bar, or press Ctrl+V. The left-most
+      button opens the note without any picture.
     - To point at something, draw on the picture with the highlighter (red, yellow or blue; finger or mouse; Undo, Clear),
       or pick a shape beside the colours: box, ring, arrow or line (drag from start to end).
     - Pick Something is wrong / Idea / Question, write what you see and what you expected, add your name if you like.

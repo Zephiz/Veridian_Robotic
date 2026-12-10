@@ -406,6 +406,8 @@ function keys(ev) {
 //   ✎ Note (n)    with snips kept: write the note now, every kept snip goes with it
 //   × Close       (Esc)         🕘 Sent earlier, right-most (Hafiz 9 Dec)
 const BI = {
+  text: '<path d="M5 6h14M5 10h14M5 14h9M5 18h6"/>',
+  paste: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9.5 4V3h5v1"/><rect x="9" y="9" width="6" height="5" rx=".8"/><path d="M9 17h6"/>',
   snip: '<rect x="4" y="5" width="16" height="14" rx="1.5" stroke-dasharray="3.2 2.4"/>',
   add: '<rect x="3" y="7" width="13" height="13" rx="1.5" stroke-dasharray="3 2.3"/><path d="M19.5 2.5v7M16 6h7"/>',
   whole: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
@@ -437,21 +439,56 @@ function choose(pic0) {
   const cancel = barBtn('fb-cancel', 'close', 'Close (Esc): snips you kept stay kept');
   const earlier = barBtn('fb-earlier', 'earlier', 'Sent earlier: what was sent from here, with the answers; edit or delete one');   // right-most (Hafiz 9 Dec)
   const badge = mk('span', 'fb-badge'); add.append(badge);
+  // a picture already copied (Snipping Tool, Win+Shift+S, any screenshot): a pill under the bar with a preview, and a
+  // click makes it the note's picture, no snip needed (feedback d662; Hafiz 10 Dec: "show a pill below so users can
+  // click that as main image"). Shown when the browser lets us see a picture is there; where it can't tell without
+  // asking, it shows without a preview (a click asks once). Ctrl+V does the same.
+  const paste = mk('button', 'fb-clippill'); paste.type = 'button'; paste.hidden = true;
+  paste.title = 'Use the picture you copied as the note\'s picture (Ctrl+V does the same)';
+  paste.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${BI.paste}</svg><span>Use copied picture</span>`;
+  paste.onclick = () => clipPicture(true);
+  // the note straight away, without a snip (Hafiz 10 Dec, feedback d662's blue box): pictures can still be pasted,
+  // dropped, attached or snipped with + Snip in the box
+  const plain = barBtn('fb-plain', 'text', 'Note without a snip: write it straight away (paste, attach or + Snip pictures there if you like)');
   const sep = () => mk('span', 'fb-sep');
   const noteSep = sep();   // shown with Note only: no empty gap between two dividers while nothing is kept
-  bar.append(snip, add, whole, noteSep, note, sep(), cancel, earlier);
+  bar.append(plain, sep(), snip, add, whole, noteSep, note, sep(), cancel, earlier);
   if (parked) { add.hidden = true; earlier.hidden = true; }   // feedback on the box: one snip, one note
-  if (pick) { add.hidden = true; earlier.hidden = true; snip.hidden = true; cancel.title = 'Back to the note (Esc)'; cancel.setAttribute('aria-label', 'Back to the note'); }
+  async function clipPicture(asked) {   // asked: pressed, so the browser may ask to read the clipboard
+    const say = t => { hint.textContent = t; hint.classList.add('err'); };
+    try {
+      for (const it of await navigator.clipboard.read()) {
+        const t = it.types.find(x => /^image\//.test(x));
+        if (t) { const blob = await it.getType(t); if (!asked) return blob; return usePasted(new File([blob], 'pasted picture', { type: t })); }
+      }
+      if (asked) say('No picture copied: copy one (e.g. Win+Shift+S), then press this again or Ctrl+V');
+    } catch { if (asked) say('This browser did not let the page read the clipboard: press Ctrl+V instead'); }
+    return false;
+  }
+  if (!pick && navigator.clipboard && navigator.clipboard.read) {
+    (async () => {
+      let st = 'prompt'; try { st = (await navigator.permissions.query({ name: 'clipboard-read' })).state; } catch { }
+      if (st === 'denied') return;
+      if (st !== 'granted') { paste.hidden = false; paste.classList.add('fb-maybe'); paste.querySelector('span').textContent = 'Use a copied picture'; return; }
+      const blob = await clipPicture(false); if (!blob || !ov || !top.isConnected) return;
+      const im = mk('img', 'fb-clipthumb'); im.alt = 'The copied picture'; im.src = URL.createObjectURL(blob); im.onload = () => URL.revokeObjectURL(im.src);
+      paste.prepend(im); paste.querySelector('svg').remove(); paste.hidden = false; paste.classList.add('fb-has');
+    })();
+  }
+  plain.onclick = () => form(null, { noShot: true });
+  if (pick) { plain.hidden = true; plain.nextElementSibling.hidden = true; add.hidden = true; earlier.hidden = true; snip.hidden = true; cancel.title = 'Back to the note (Esc)'; cancel.setAttribute('aria-label', 'Back to the note'); }
   const hint = mk('div', 'fb-hint');
   const tray = mk('div', 'fb-tray');   // the kept snips, small, under the bar
-  top.append(bar, hint, tray); ov.append(top);
+  top.append(bar, hint, paste, tray); ov.append(top);
   const paint = () => {
     const n = kept.length;
     snip.classList.toggle('cur', !addOn); add.classList.toggle('cur', addOn);
     badge.textContent = n || ''; badge.hidden = !n;
-    note.hidden = !n || !!parked || !!pick; noteSep.hidden = note.hidden; note.querySelector('.fb-iblab').textContent = `Note (${n})`;
+    note.hidden = !n || !!parked || !!pick; noteSep.hidden = note.hidden;
+    plain.hidden = !!pick || (!!n && !note.hidden);   // with snips kept, Note (n) on the right does it
+    plain.nextElementSibling.hidden = plain.hidden; note.querySelector('.fb-iblab').textContent = `Note (${n})`;
     hint.textContent = pick ? 'Drag around another part for this note (Esc: back to the note)' : addOn ? (n ? `${n} kept · drag to keep another, or open another page and press Feedback · Note when done` : 'Drag a box to keep it · snip more here or on other pages · then Note')
-      : 'Drag around what you mean';
+      : 'Drag around what you mean · or Ctrl+V a picture you copied';
     tray.replaceChildren(...kept.map(s => {
       const t = mk('div', 'fb-kept'), im = mk('img'); im.src = `${API}/kept/${s.id}.jpg`; im.alt = 'Kept snip'; im.title = `Kept from ${s.page || 'a page'}${s.where && s.where !== s.page ? ' · ' + s.where : ''}`;
       const x = mk('button', 'fb-extra-x', '×'); x.type = 'button'; x.title = 'Drop this snip';
@@ -488,6 +525,12 @@ function choose(pic0) {
   stage.addEventListener('pointercancel', () => { p0 = null; top.classList.remove('away'); });
   paint(); paintFloat();
   ov.focus();
+}
+// a pasted or copied picture as the note's own picture, in place of a snip (feedback d662)
+async function usePasted(f) {
+  if (!ov || !ov.classList.contains('fb-choose') || picking) return false;
+  let src; try { src = await fileJpeg(f); } catch { const h = ov.querySelector('.fb-hint'); if (h) { h.textContent = 'The copied picture could not be read.'; h.classList.add('err'); } return false; }
+  form(null, { image: src, from: f._how || 'clipboard' }); return true;
 }
 // ---------------------------------------------------------------- snips kept with + (feedback-store.mjs: on this PC)
 let kept = [];   // [{ id: 'k1', page, where, link, at }]
@@ -682,8 +725,8 @@ addEventListener('beforeunload', ev => {   // a written draft is not lost by a s
 // opt.keptOnly: from Note on the bar: no box marked here, the kept snips are the pictures
 function form(b, opt = {}) {
   addEventListener('keydown', keys, true);
-  const region = opt.keptOnly ? { none: true, kept: kept.length } : b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) } : { whole: true, w: innerWidth, h: innerHeight };
-  const image = shot && !opt.keptOnly ? crop(b) : null;
+  const region = opt.image ? { pasted: opt.from || 'clipboard' } : opt.noShot ? { none: true } : opt.keptOnly ? { none: true, kept: kept.length } : b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) } : { whole: true, w: innerWidth, h: innerHeight };
+  const image = opt.image || (shot && !opt.keptOnly && !opt.noShot ? crop(b) : null);
   ov.replaceChildren(); ov.className = 'fb-ov fb-formwrap';
   const card = mk('div', 'fb-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Feedback');
   const head = mk('div', 'fb-head'); head.append(mk('b', '', 'Feedback'), mk('span', 'fb-where', ctxAt.where || ctxAt.page));
@@ -701,7 +744,7 @@ function form(b, opt = {}) {
   let imageCaption = '';
   const mainCap = image ? capInput('', 'Caption for this picture (optional)', v => { imageCaption = v; }) : null;
   if (mainCap) { mainCap.classList.add('fb-maincap'); body.append(mainCap); }
-  else if (!opt.keptOnly) body.append(mk('div', 'fb-noshot', 'The screen picture could not be taken on this browser: the note and where you were are still sent.'));
+  else if (!opt.keptOnly && !opt.noShot) body.append(mk('div', 'fb-noshot', 'The screen picture could not be taken on this browser: the note and where you were are still sent.'));
   let kind = 'problem';
   const kinds = mk('div', 'fb-kinds');
   for (const [k, label] of KINDS) {
@@ -828,6 +871,10 @@ function addTarget() {   // where pasted or dropped pictures go: the item being 
   const c = ov.querySelector('.fb-card'); return c && c._addFiles ? c._addFiles : null;
 }
 addEventListener('paste', ev => {
+  if (ov && ov.classList.contains('fb-choose') && !picking) {   // marking: the pasted picture is the note's picture
+    const fs = imageFiles(ev.clipboardData, 'pasted'); if (!fs.length) return;
+    ev.preventDefault(); ev.stopPropagation(); usePasted(fs[0]); return;
+  }
   const add = addTarget(); if (!add) return;
   const fs = imageFiles(ev.clipboardData, 'pasted'); if (!fs.length) return;
   ev.preventDefault(); ev.stopPropagation(); add(fs);
@@ -838,12 +885,13 @@ const dropping = on => { const c = ov && (ov.querySelector('.fb-editing') || ov.
 addEventListener('dragover', ev => {
   if (!ov || !hasFiles(ev)) return;
   ev.preventDefault(); ev.stopPropagation();
-  const ok = !!addTarget(); ev.dataTransfer.dropEffect = ok ? 'copy' : 'none';
+  const ok = !!addTarget() || (ov.classList.contains('fb-choose') && !picking); ev.dataTransfer.dropEffect = ok ? 'copy' : 'none';
   if (ok) { dropping(true); clearTimeout(dropT); dropT = setTimeout(() => dropping(false), 250); }
 }, true);
 addEventListener('drop', ev => {
   if (!ov || !hasFiles(ev)) return;
   ev.preventDefault(); ev.stopPropagation(); dropping(false);
+  if (ov.classList.contains('fb-choose') && !picking) { const fs = imageFiles(ev.dataTransfer, 'dropped'); if (fs.length) usePasted(fs[0]); return; }
   const add = addTarget(); if (add) add(imageFiles(ev.dataTransfer, 'dropped'));
 }, true);
 // a picture from this device as a JPEG, at most MAX_SIDE across (PNG, WebP, GIF, JPEG: what the browser can open)

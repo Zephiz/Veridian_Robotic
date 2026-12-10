@@ -42,7 +42,7 @@ try {
     return { w: r.width, h: r.height, n: btns.length, icons: btns.every(e => e.querySelector('svg')), tips: btns.every(e => e.title.length > 4), text: b.innerText.trim(),
       cur: (b.querySelector('.fb-ib.cur') || {}).className || '', last: btns[btns.length - 1].classList.contains('fb-earlier'), hint: document.querySelector('.fb-hint').textContent };
   });
-  check('bar: icon buttons with tooltips, Snip on', bar.icons && bar.tips && bar.n === 5 && /fb-snip/.test(bar.cur), `${bar.n} buttons, ${Math.round(bar.w)}x${Math.round(bar.h)} px`);
+  check('bar: icon buttons with tooltips, Snip on', bar.icons && bar.tips && bar.n === 6 && /fb-snip/.test(bar.cur), `${bar.n} buttons, ${Math.round(bar.w)}x${Math.round(bar.h)} px`);
   check('bar: no words on it (the hint under it says what to do)', bar.text === '' && /Drag around/.test(bar.hint), `"${bar.text}" · hint "${bar.hint}"`);
   check('bar: Sent earlier right-most', bar.last);
   await page.screenshot({ path: join(SHOTS, '1_bar_icons.png'), clip: { x: 468, y: 0, width: 600, height: 90 } });

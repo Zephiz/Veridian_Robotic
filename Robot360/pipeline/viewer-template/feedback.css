@@ -197,3 +197,8 @@ body.touch .fb-ov .fb-inktools .fb-shape { width: 34px; height: 32px; }
 #fbBtnBox.fb-float { position: fixed; z-index: 2147483001; margin: 0; box-sizing: border-box; }
 #fbBtnBox.fb-float-free { width: auto; height: 26px; }
 .fb-ov .fb-inktools .fb-inkhint { flex-basis: 100%; order: 5; font-size: 12px; }   /* the hint on its own line under the pens and shapes */
+/* the copied picture, straight in (feedback d662): a pill under the bar with its preview */
+.fb-ov .fb-clippill { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 4px; border-radius: 20px; border: 1px solid rgba(110,240,160,.5); background: rgba(16,18,24,.88); color: #c9ffe0; font: 600 13px "Segoe UI", system-ui, sans-serif; cursor: pointer; box-shadow: 0 4px 14px #0006; }
+.fb-ov .fb-clippill:hover, .fb-ov .fb-clippill:focus-visible { background: rgba(30,60,45,.95); color: #fff; }
+.fb-ov .fb-clippill.fb-maybe { height: 32px; padding: 0 12px; border-color: rgba(255,255,255,.2); color: #cfd4dc; font-weight: 400; }
+.fb-ov .fb-clippill .fb-clipthumb { height: 32px; max-width: 56px; object-fit: cover; border-radius: 16px 6px 6px 16px; }
