@@ -214,7 +214,8 @@ table.iss td.empty { padding: 12px 0; border-top: 0; }
 
 /* ---- the Robot360 bar (nav.css) is first in the top row of the site and compare pages ---- */
 #navSlot { display: contents; }
-.sp-top .r360nav, .cp-top .r360nav { flex: none; }
+.sp-top .r360bar, .cp-top .r360bar { flex: none; }
+.sv-page .r360bar > button.fb-quiet { min-height: 0; }   /* the Feedback pill keeps its own size (feedback.css) */
 .sv-btn.pri { border-color: var(--acc); color: #9fd6ff; font-weight: 600; }
 .sv-btn.pri:hover { background: #4fb3ff26; }
 .run.here { background: #4fb3ff12; box-shadow: inset 3px 0 0 var(--acc); padding-left: 8px; margin-left: -8px; border-radius: 6px; }

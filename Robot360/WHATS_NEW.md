@@ -5,6 +5,8 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- Feedback is the small round button again, right after the page bar (Wizard · Site · 360 · Compare · Report), in the same place on every page and the run report.
+- Compare: 360 and Report in the page bar work straight away, instead of staying grey until every run had loaded.
 - Drop-down lists in the viewer, site page and Compare (stops, dates, categories, speed) open dark with readable text instead of white with pale grey.
 - Feedback: + keeps snips in the wizard even when its data folder is not set yet (sending the note still needs it, and the message says where to set it). No empty gap in the Feedback bar before anything is kept.
 

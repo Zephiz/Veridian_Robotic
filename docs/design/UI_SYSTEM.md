@@ -9,8 +9,9 @@ Before and after screenshots: project files `ui-overhaul/`.
 ## 1. The rules
 
 1. **Four regions, each with one job.** On every page:
-   - **Top left, the app bar:** `‹ Back` · `Wizard Site 360 Compare Report` · `Feedback`. Same order, same look,
-     same place on every page (nav.js). Feedback is part of it, so it can't drift.
+   - **Top left, the app bar:** `‹ Back` · `Wizard Site 360 Compare Report`, then the small round **Feedback** pill
+     right after it (outside the bar's frame, the look it had before; Hafiz 10 Dec). Same order, same look, same
+     place on every page (nav.js mounts the bar and the pill's slot together, so it can't drift).
    - **Under it, what you are looking at:** the run (360 view), the site name (site page), the floor and stop
      (compare). One line; details open on a click.
    - **Left edge (360 view only), the view rail:** how you look (360 | Cloud, then that mode's view buttons), the
@@ -47,7 +48,7 @@ Legend: **keep** (stays where it is), **move** (to where it says), **cut** (remo
 | Page bar in the 360 view | `360 ▾` dropdown (feb9, to save space) | **move** to buttons `Wizard Site 360 Compare Report`, as on every other page. It sits in the top-left corner that was already taken by the dropdown and the run box, so it covers no more of the picture: the run box moves under it (below). Folds to the menu on phones only. |
 | `‹ Back` | arrow, "Back", then the page and moment as grey text | **keep**, shorter: `‹ Back`; the page and moment it returns to are in its tooltip. |
 | Greyed places (no site yet) | greyed with a tooltip | **keep**: shows what exists, tooltip says why not. |
-| Feedback | top left beside the run box (360), after the site name (site page), after the title (compare), bottom left corner (wizard), last rail button (phones) | **move** into the app bar, after a divider, on every page. Still away from the important buttons on the right (Hafiz 9 Dec). |
+| Feedback | top left beside the run box (360), after the site name (site page), after the title (compare), bottom left corner (wizard), last rail button (phones) | **move** right after the app bar, on every page: the small translucent pill it always was (light on the wizard and report), 8 px after the bar, centred on it; icon only where the bar folds. Still away from the important buttons on the right (Hafiz 9 Dec; 10 Dec: "keep the previous feedback button, just ensure it's in the same place"). |
 
 ### 360 view and point cloud (viewer-template)
 | Item | Was | Decision |

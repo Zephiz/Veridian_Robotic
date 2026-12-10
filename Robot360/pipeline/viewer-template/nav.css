@@ -31,16 +31,12 @@
 .r360nav.folded .r360-back .r360-sub { display: none; }
 body.touch .r360-back, body.touch .r360-i, body.touch .r360-menu { height: 34px; }
 @media print { .r360nav { display: none !important; } }
-/* Feedback (feedback.js) is the bar's last item, after a divider, on every page (docs/design/UI_SYSTEM.md) */
+/* the bar and, right after it, the Feedback pill (feedback.js): together, in the same place on every page (UI_SYSTEM.md) */
+.r360bar { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .r360-fbslot { display: none; }
-.r360nav .fb-btn-slot { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; margin: 0 0 0 5px; padding: 0 10px 0 8px; border-radius: 7px;
-  border: 0 !important; background: none !important; color: var(--ndim) !important; opacity: 1 !important; font: inherit; cursor: pointer; }
-.r360nav .fb-btn-slot::before { content: ''; position: absolute; left: -5px; top: 6px; bottom: 6px; width: 1px; background: var(--nline); }
-.r360nav .fb-btn-slot:hover, .r360nav .fb-btn-slot:focus-visible { background: var(--nhov) !important; color: var(--nfg) !important; }
-.r360nav .fb-btn-slot svg { width: 16px; height: 16px; flex: none; }
-.r360nav.folded .fb-btn-slot .fb-btn-lab { display: none; }
-.r360nav.folded .fb-btn-slot { padding: 0 8px; }
-body.touch .r360nav .fb-btn-slot { height: 34px; }
+.r360bar.folded .fb-btn-lab { display: none; }
+.r360bar.folded .fb-quiet.fb-inline { padding: 0 7px; }
+@media print { .r360bar .fb-quiet { display: none !important; } }
 /* ‹ Back: a plain accent link, then a divider before the places */
 .r360-back { border: 0 !important; margin-right: 5px; position: relative; }
 .r360-back::after { content: ''; position: absolute; right: -6px; top: 6px; bottom: 6px; width: 1px; background: var(--nline); }

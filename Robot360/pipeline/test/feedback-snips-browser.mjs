@@ -117,8 +117,8 @@ try {
   // menu did beside the run box); it folds into one menu on a phone (section 8)
   ({ ctx, page } = await open(A, { width: 2048, height: 1064 }));
   const nav = await page.evaluate(() => { const n = document.getElementById('r360nav'), r = n.getBoundingClientRect(), p = document.getElementById('lyPill').getBoundingClientRect();
-    return { folded: n.classList.contains('folded'), w: r.width, places: [...n.querySelectorAll('.r360-places .r360-i')].map(e => e.textContent), fb: n.contains(document.getElementById('fbBtn')), under: p.top >= r.bottom - 1 }; });
-  check('feb9: bar as buttons at 2048 px, Feedback in it, the run box under it', !nav.folded && nav.fb && nav.under && nav.places.includes('Site') && nav.places.includes('Compare'), `${Math.round(nav.w)} px wide: ${nav.places.join(' · ')}`);
+    return { folded: n.classList.contains('folded'), w: r.width, places: [...n.querySelectorAll('.r360-places .r360-i')].map(e => e.textContent), fb: n.nextElementSibling === document.getElementById('fbBtn'), under: p.top >= r.bottom - 1 }; });
+  check('feb9: bar as buttons at 2048 px, the Feedback pill after it, the run box under it', !nav.folded && nav.fb && nav.under && nav.places.includes('Site') && nav.places.includes('Compare'), `${Math.round(nav.w)} px wide: ${nav.places.join(' · ')}`);
   await page.screenshot({ path: join(SHOTS, '9_bar_buttons.png'), clip: { x: 0, y: 0, width: 700, height: 300 } });
 
   // ---- 7. b1af: the same number of rail buttons in 360 and Cloud; the cloud's views and cuts in menus
