@@ -55,7 +55,7 @@ function readInChild(file) {
   return JSON.parse(r.stdout);
 }
 
-// { files, samples: [{ t, x, y, z, yaw (deg), loc: undefined }], nav: [], headers, footers, bad, source }
+// { files, samples: [{ t, x, y, z, yaw (deg), loc: undefined }], nav: [], headers, footers, bad, source, planner }
 export async function readBagPoses(file) {
   const sqlite = await loadSqlite();
   if (!sqlite) return readInChild(file);
@@ -80,7 +80,18 @@ export async function readBagPoses(file) {
       }
     }
     samples.sort((a, b) => a.t - b.t);
-    return { files: [file], samples, nav: [], headers: [], footers: [], bad, source };
+    // /local_path (nav_msgs/Path) is the robot's planner path. It is published only while the robot navigates its
+    // route: on 8 and 9 Dec it ran from the moment the robot set off to the moment it reached the last route point,
+    // and was silent while the robot was driven back afterwards. Its first and last header stamps (robot clock) give
+    // the route's start and end when the wizard's navigation log (robot\navstate.jsonl) is missing.
+    let planner = null;
+    const lp = topic('/local_path');
+    if (lp !== undefined) {
+      let first = null, last = null, n = 0;
+      for (const r of rows(lp)) { try { const t = new Cdr(Buffer.from(r.data)).header().t; if (first === null) first = t; last = t; n++; } catch { /* skip */ } }
+      if (n >= 10 && last > first) planner = { start: first, end: last, n };
+    }
+    return { files: [file], samples, nav: [], headers: [], footers: [], bad, source, planner };
   } finally { db.close(); }
 }
 

@@ -24,7 +24,7 @@ import { writeReport } from './lib/qa.mjs';
 import { writeLas, checkLas, mapTime } from './lib/las.mjs';
 import { findEdges, edgesDoc, readCloudBin } from './lib/edges.mjs';
 import { edgeYaw, edgeOverlay, edgeAlignSummary, EDGE_MIN_SHARP } from './lib/edgealign.mjs';
-import { cutWindow, cutFrames, cutInputArgs, navSpan } from './lib/cut.mjs';
+import { cutWindow, cutFrames, cutInputArgs, navSpan, plannerSpan } from './lib/cut.mjs';
 import { STITCH_SIZES, DEFAULT_STITCH, STITCH_VERSION, EXE, sdkExportName, sdkExportSize, findStitcher, stitch, sdkSearched } from './lib/stitch.mjs';
 
 const VERSION = 1;
@@ -358,7 +358,8 @@ async function main() {
   let cut = null; const c0 = () => (cut ? cut.c0 : 0);
   if (plog && !flag('--no-cut') && cfg.cut !== false) {
     log('\n  Cutting the video to the route (stage 4 continued)');
-    const nav = plog.clock === 'robot' ? navSpan(join(sess, 'robot', 'navstate.jsonl')) : null;
+    // the wizard's navigation log first, else the planner path in the on-board recording (runs before 9 Dec 14:30)
+    const nav = plog.clock === 'robot' ? (navSpan(join(sess, 'robot', 'navstate.jsonl')) || plannerSpan(plog.planner)) : null;
     const w = cutWindow({ samples: plog.samples, nav });
     // export frame 0 on the robot clock, near enough for a cut with margins (export start and gyro lag not known yet)
     const R = map.poses[0].t + fit.D + GYRO_LAG_DEFAULT, total = Math.round(pe.duration * fps);

@@ -8,6 +8,9 @@
 //   - from the wizard's navigation-state log (robot\navstate.jsonl, lib/navlog.mjs): the first "navigating" and the
 //     last "navigation complete" / error after it, to the second (the robot's own Time field), then sharpened with
 //     the robot's movement in the on-board recording;
+//   - else from the robot's planner path in the on-board recording (/local_path, read in lib/bag.mjs): it is
+//     published only while the robot navigates, so its first and last message are the route's start and end (runs
+//     from before the navigation log existed, e.g. 9 Dec, when the robot was driven back after the route);
 //   - otherwise from the movement alone: the first and last moment the robot is away from where it stood.
 import { existsSync, readFileSync } from 'node:fs';
 import { robotTimeS } from './robotproto.mjs';
@@ -27,6 +30,9 @@ export function moveSpan(S, { from = null, to = null, dist = 0.2, turn = 10 } = 
   const last = [...S].reverse().find(p => p.t <= b.t && away(p, b, dist, turn));
   return first && last && last.t > first.t ? { first: first.t, last: last.t } : null;
 }
+
+// The on-board recording's planner span (readBagPoses().planner, robot clock) in navSpan's shape, or null.
+export const plannerSpan = p => p && p.end > p.start ? { start: p.start, end: p.end, endWhy: 'the robot stopped navigating', src: 'planner path in the on-board recording' } : null;
 
 // navstate.jsonl -> the route's start and end on the robot clock (whole seconds), or null.
 export function navSpan(file) {
@@ -48,11 +54,11 @@ export function cutWindow({ samples, nav = null, before = CUT_BEFORE, after = CU
   let start = mv.first, end = mv.last, how = { start: 'the robot starts moving', end: 'the robot stops moving' };
   if (nav && inside(nav.start)) {
     const m = moveSpan(samples, { from: nav.start - 2 });
-    start = m ? Math.min(m.first, nav.start + 2) : nav.start; how.start = 'the route starts (navigation log)';
+    start = m ? Math.min(m.first, nav.start + 2) : nav.start; how.start = `the route starts (${nav.src || 'navigation log'})`;
   }
   if (nav && nav.end !== null && inside(nav.end) && nav.end > start) {
     const m = moveSpan(samples, { from: start, to: nav.end + 2 });
-    end = m ? Math.max(m.last, nav.end - 2) : nav.end; how.end = `the route ends: ${nav.endWhy} (navigation log)`;
+    end = m ? Math.max(m.last, nav.end - 2) : nav.end; how.end = `the route ends: ${nav.endWhy} (${nav.src || 'navigation log'})`;
   }
   return { from: Math.max(t0, start - before), to: Math.min(t1, end + after), start, end, how };
 }

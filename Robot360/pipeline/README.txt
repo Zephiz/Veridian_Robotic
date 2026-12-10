@@ -30,7 +30,8 @@ How it fits together: docs\HOW_IT_WORKS.md. Robot and camera side: docs\HARDWARE
   lib\bag.mjs            reads the robot's on-board recording (ros2 bag .db3: /ODOM, else /tf) as path samples
   lib\poselog.mjs        reads older sessions' laptop pose_log*.jsonl; turns path samples into keyframes for sync and track
   lib\robotproto.mjs     the robot's UDP/TCP protocol (16-byte header + JSON), as the development guide describes it
-  lib\cut.mjs            route runs cut to the route (start and end from robot\navstate.jsonl or the robot's movement)
+  lib\cut.mjs            route runs cut to the route (start and end from robot\navstate.jsonl, else the on-board
+                         recording's planner path /local_path, else the robot's movement)
   lib\navlog.mjs         read-only navigation-state log during a route run (1007/1 + pose) -> robot\navstate.jsonl
   lib\frontcam.mjs       records the robot's front and rear cameras on the NOS, copies and checks them (docs\HARDWARE.md)
   lib\stitch.mjs         finds the Insta360 MediaSDK and stitches the X5 clip (4K default, 8K on request)
