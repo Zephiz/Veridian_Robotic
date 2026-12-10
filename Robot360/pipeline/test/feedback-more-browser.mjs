@@ -102,6 +102,10 @@ await putFile('paste'); await p.waitForFunction(() => document.querySelectorAll(
 check('paste: Ctrl+V with a picture adds it (the note text stays)', await nExtras() === 2 && await p.inputValue('.fb-card .fb-note') === 'Four things in one note.');
 await putFile('drop'); await p.waitForFunction(() => document.querySelectorAll('.fb-card .fb-body > .fb-extras .fb-extra').length === 3, null, { timeout: 5000 }).catch(() => { });
 check('drop: a picture dropped on the box is added', await nExtras() === 3);
+// pasted and dropped pictures wait in the kept list too (Hafiz 10 Dec: "the attach image doesnt show" in the bar's kept snips)
+await p.waitForFunction(async () => (await (await fetch('/api/feedback/kept')).json()).kept.length === 3, null, { timeout: 5000 }).catch(() => { });
+const kk = await p.evaluate(async () => ({ from: (await (await fetch('/api/feedback/kept')).json()).kept.map(k => k.from), badge: (document.querySelector('#fbBtn .fb-btnbadge') || {}).textContent }));
+check('pasted and dropped pictures kept like areas (kept list 3, count 3 on Feedback)', kk.from.join(',') === 'snip,pasted,dropped' && kk.badge === '3', JSON.stringify(kk));
 await p.evaluate(() => { const t = document.querySelector('.fb-card .fb-note'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
 await p.keyboard.insertText(' Text still pastes.');
 check('paste: text still goes in the note', /Text still pastes\.$/.test(await p.inputValue('.fb-card .fb-note')));

@@ -547,11 +547,11 @@ async function loadKept() {
   if (kept.length) addOn = true;   // still collecting: + stays on until the note is sent
   paintBtn(); return kept;
 }
-async function keepSnip(src, b, at = null) {   // at: the page now (+ Add area), else as it was when Feedback was pressed
-  const c = at || ctxAt || context(null);
-  const region = b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) } : { whole: true, w: innerWidth, h: innerHeight };
+async function keepSnip(src, b, at = null, pic = null) {   // at: the page now (+ Add area), else as it was when Feedback was pressed
+  const c = at || ctxAt || context(null);   // pic: { from, name } for a picture attached, pasted or dropped in the box
+  const region = pic ? { [pic.from]: true } : b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) } : { whole: true, w: innerWidth, h: innerHeight };
   // the page as it was when Feedback was pressed (view, mode, open menus, device, errors): stored, not shown
-  const info = { page: c.page, where: c.where, link: c.link || c.url, region: b ? `${region.w}x${region.h}` : 'whole screen', context: { ...c, region } };
+  const info = { page: c.page, where: c.where, link: c.link || c.url, region: pic ? pic.from + ' picture' : b ? `${region.w}x${region.h}` : 'whole screen', context: { ...c, region }, ...(pic ? { from: pic.from, name: pic.name } : {}) };
   const r = await fetch(API + '/kept', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: src, info }) });
   const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'HTTP ' + r.status);
   kept = j.kept; paintBtn(); return kept[kept.length - 1];
@@ -780,15 +780,19 @@ function form(b, opt = {}) {
   // the snips kept with + (here or on other pages) go with this note, before any attached image
   if (kept.length && !parked) {
     const ks = kept.slice(0, MAX_EXTRA);
-    Promise.all(ks.map(k => keptJpeg(k).then(src => ({ src, from: 'snip', page: k.page, where: k.where, link: k.link, name: `snip from ${k.page || 'a page'}`, kid: k.id, caption: k.caption || '', context: k.context })).catch(() => null)))
+    Promise.all(ks.map(k => keptJpeg(k).then(src => ({ src, from: k.from || 'snip', page: k.page, where: k.where, link: k.link, name: k.from && k.from !== 'snip' ? k.name || 'added picture' : `snip from ${k.page || 'a page'}`, kid: k.id, caption: k.caption || '', context: k.context })).catch(() => null)))
       .then(list => { extras = [...list.filter(e => e && !extras.some(x => x.kid === e.kid)), ...extras].slice(0, MAX_EXTRA); paintExtras(); });   // not twice after Mark again
   }
   // pictures from a file, pasted (Ctrl+V, e.g. from a snipping tool) or dropped on the box (Hafiz 10 Dec)
   async function addFiles(fs) {
     for (const f of fs) {
       if (extras.length >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); break; }
-      try { extras.push({ src: await fileJpeg(f), from: f._how || 'file', name: (f.name || 'pasted picture').slice(0, 120) }); say(''); }
+      // kept on this PC like an added area (Hafiz 10 Dec: "the attach image doesnt show" in the kept snips): the same
+      // count, still there after Hide or on another page
+      let e = null;
+      try { e = { src: await fileJpeg(f), from: f._how || 'file', name: (f.name || 'pasted picture').slice(0, 120), caption: '' }; extras.push(e); say(''); }
       catch { say(`${f.name || 'The pasted picture'} could not be read as a picture.`, true); }
+      if (e) { paintExtras(); keepArea(e, e.src, null, context(null), { from: e.from, name: e.name }); }
     }
     paintExtras();
   }
@@ -811,9 +815,9 @@ function form(b, opt = {}) {
     };
     choose(s2);
   }
-  async function keepArea(e, src, bx, c) {   // the area in this PC's kept list too (not for feedback on the box)
+  async function keepArea(e, src, bx, c, pic = null) {   // the area (or picture) in this PC's kept list too (not for feedback on the box)
     if (parked) return;
-    try { const k = await keepSnip(src, bx, c); if (k) { e.kid = k.id; if (e.caption) captionKeptLater(k.id, e.caption); if (!extras.includes(e)) dropKept(k.id); } }   // no repaint: a caption may be being typed
+    try { const k = await keepSnip(src, bx, c, pic); if (k) { e.kid = k.id; if (e.caption) captionKeptLater(k.id, e.caption); if (!extras.includes(e)) dropKept(k.id); } }   // no repaint: a caption may be being typed
     catch (err) { say('Added to this note, but not kept on this PC (' + err.message + '): it goes if the page is left.', true); }
   }
   plus.onclick = () => {
@@ -835,7 +839,7 @@ function form(b, opt = {}) {
   function paintExtras() {
     thumbs.replaceChildren(...extras.map((e, i) => {
       const t = mk('div', 'fb-extra' + (e.kid ? ' fb-extra-snip' : '')), im = mk('img'); im.src = e.src; im.alt = e.name || 'Attached picture';
-      im.title = e.kid ? `Snip kept on ${e.page || 'a page'}${e.where && e.where !== e.page ? ' · ' + e.where : ''}` : e.name || '';
+      im.title = e.kid && e.from === 'snip' ? `Snip kept on ${e.page || 'a page'}${e.where && e.where !== e.page ? ' · ' + e.where : ''}` : e.name || '';
       const rm = mk('button', 'fb-extra-x', '×'); rm.type = 'button'; rm.title = e.kid ? 'Drop this snip' : 'Remove this picture';
       rm.onclick = () => { extras.splice(i, 1); if (e.kid) dropKept(e.kid); paintExtras(); };
       // click to see it large (Hafiz 10 Dec: "able to click on the image and it will enlarge"); ‹ › through the added
@@ -1102,7 +1106,7 @@ function editItem(list, it) {
   addKept.onclick = async () => {
     for (const k of kept.filter(k => !adds.some(a => a.kid === k.id))) {
       if (nExtra() >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); break; }
-      try { adds.push({ src: await keptJpeg(k), from: 'snip', page: k.page, where: k.where, link: k.link, name: `snip from ${k.page || 'a page'}`, kid: k.id, caption: k.caption || '', context: k.context }); } catch { }
+      try { adds.push({ src: await keptJpeg(k), from: k.from || 'snip', page: k.page, where: k.where, link: k.link, name: k.from && k.from !== 'snip' ? k.name || 'added picture' : `snip from ${k.page || 'a page'}`, kid: k.id, caption: k.caption || '', context: k.context }); } catch { }
     }
     paint();
   };

@@ -234,7 +234,9 @@ export function addKept(key, body = {}, code = null) {   // code: the server's c
   const L = listKept(key); if (L.length >= MAX_ATTACH) throw Object.assign(new Error(`at most ${MAX_ATTACH} snips with one note: send this one first`), { code: 400 });
   const D = keptDir(key); mkdirSync(D, { recursive: true });
   let n = L.reduce((m, s) => Math.max(m, +s.id.slice(1)), 0) + 1;
-  const s = { id: 'k' + n, ...infoOf({ ...(body.info || {}), from: 'snip' }, code), at: new Date().toISOString() };
+  // from: a snipped area, or a picture attached, pasted or dropped in the note box (Hafiz 10 Dec: they all wait together)
+  const from = ['file', 'pasted', 'dropped'].includes(body.info && body.info.from) ? body.info.from : 'snip';
+  const s = { id: 'k' + n, ...infoOf({ ...(body.info || {}), from }, code), at: new Date().toISOString() };
   writeAtomic(join(D, s.id + '.jpg'), b); L.push(s); writeAtomic(join(D, 'kept.json'), JSON.stringify(L, null, 1));
   return L;
 }
