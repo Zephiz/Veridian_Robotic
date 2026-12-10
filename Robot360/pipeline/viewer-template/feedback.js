@@ -296,9 +296,11 @@ addEventListener('keyup', ev => { if (ov) ev.stopPropagation(); }, true);
 
 // ---------------------------------------------------------------- 1-2: the picture, then the box
 let ov = null, shot = null, ctxAt = null;
+let picking = null;   // + Snip in the note box: (box, back) => ..., while another part of the screen is dragged
 let extras = [];   // pictures attached to this note: { src: JPEG data URL, from: 'file', name }
 async function start() {
   if (draft) return resume();
+  if (ov && !parked) return feedbackOnBox();
   if (ov || away) return;
   away = { el: document.activeElement }; extras = [];
   btn.classList.add('on');
@@ -307,15 +309,75 @@ async function start() {
   catch (e) { console.warn('feedback picture failed', e); shot = null; }
   btn.classList.remove('on');
   ctxAt = context(null);
+  openOv();
+  if (!shot) return form(null, null);
+  choose();
+}
+function openOv() {
   ov = mk('div', 'fb-ov'); ov.setAttribute('data-feedback-ignore', '');
   shield(ov, false);
   ov.tabIndex = -1;
-  document.body.append(ov);
+  document.body.append(ov); paintFloat();
+}
+// Feedback on the Feedback box itself (Hafiz 10 Dec: "feedback button can still be pressed even when the feedback menu
+// is open"): while the box is open a copy of the button sits over it, where the button is. Pressing it takes a picture
+// with the box in it and opens a second, plain box (no + or kept snips, no Hide); closing or sending that one brings the
+// first back as it was.
+let parked = null, floatBtn = null;   // parked: the first box while feedback is given on it
+function paintFloat() {
+  if (!ov || parked || !btn || !btn.isConnected) { if (floatBtn) floatBtn.remove(); floatBtn = null; return; }
+  if (!floatBtn) {
+    floatBtn = mk('button'); floatBtn.type = 'button'; floatBtn.id = 'fbBtnBox'; floatBtn.setAttribute('data-feedback-ignore', '');
+    floatBtn.title = 'Feedback on this Feedback box: mark what is wrong with it, or what you wish it did';
+    floatBtn.addEventListener('click', ev => { ev.stopPropagation(); feedbackOnBox(); });
+    shield(floatBtn, true);
+  }
+  floatBtn.className = btn.className.replace(/\bfb-bl\b/, '') + ' fb-float';
+  floatBtn.innerHTML = `${ICON}<span class="fb-btn-lab">Feedback</span>`;
+  const r = btn.getBoundingClientRect(), cs = getComputedStyle(btn), lab = btn.querySelector('.fb-btn-lab');
+  for (const k of ['backgroundColor', 'color', 'border', 'borderRadius', 'padding', 'font', 'opacity', 'boxShadow']) floatBtn.style[k] = cs[k];   // looks as the button does where it is
+  floatBtn.querySelector('.fb-btn-lab').hidden = !!lab && getComputedStyle(lab).display === 'none';   // icon only where the button is (a phone's rail)
+  // where the button is; where the box covers it (a phone's rail under the box), the top left corner instead
+  const card = ov.querySelector('.fb-card'), cr = card && card.getBoundingClientRect();
+  const under = cr && r.width && r.left < cr.right && r.right > cr.left && r.top < cr.bottom && r.bottom > cr.top;
+  Object.assign(floatBtn.style, r.width && !under ? { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' } : { left: '10px', top: '10px', width: r.width ? r.width + 'px' : '', height: r.height ? r.height + 'px' : '' });
+  floatBtn.classList.toggle('fb-float-free', !r.width);
+  document.body.append(floatBtn);
+}
+addEventListener('resize', () => { if (floatBtn) paintFloat(); });
+function boxPart() {   // which part of the box is open, for the second box's "where"
+  if (!ov) return '';
+  if (ov.classList.contains('fb-choose')) return picking ? 'adding a snip' : 'the marking bar';
+  if (ov.querySelector('.fb-editing')) return 'editing a sent item';
+  if (ov.querySelector('.fb-earliercard') || ov.querySelector('.fb-list:not([hidden]) .fb-item, .fb-list:not([hidden]) .fb-detail')) return 'Sent earlier';
+  return 'the note box';
+}
+async function feedbackOnBox() {
+  if (!ov || parked) return;
+  closeLb();
+  const part = boxPart();
+  ov.removeAttribute('data-feedback-ignore');   // this picture shows the box
+  let s = null; try { s = await shoot(); } catch (e) { console.warn('feedback picture failed', e); }
+  ov.setAttribute('data-feedback-ignore', '');
+  parked = { ov, shot, ctxAt, extras, away, addOn, picking };
+  ov.remove(); removeEventListener('keydown', keys, true);
+  ov = null; extras = []; addOn = false; picking = null; away = { el: document.activeElement };
+  shot = s;
+  const c = context(null);
+  ctxAt = { ...c, feedbackBox: part, where: `Feedback box (${part}) · ${c.where || c.page}` };
+  openOv();
   if (!shot) return form(null, null);
   choose();
 }
 function close() {
   closeLb(); if (ov) ov.remove(); ov = null; shot = null; extras = []; removeEventListener('keydown', keys, true);
+  if (parked) {   // the second box is done: the first one back, as it was
+    const p = parked; parked = null;
+    ({ ov, shot, ctxAt, extras, away, addOn, picking } = p);
+    document.body.append(ov); addEventListener('keydown', keys, true); paintFloat(); paintBtn(); ov.focus({ preventScroll: true });
+    return;
+  }
+  paintFloat();
   draft = null; paintBtn();
   const el = away && away.el;   // the focus back where it was, the page not told it ever left (not to the button)
   try { if (el && el !== document.body && el !== btn && el.isConnected && el.focus) el.focus({ preventScroll: true }); } catch { }
@@ -327,6 +389,7 @@ function keys(ev) {
     if (ev.key === 'Escape') closeLb(); else if (ev.key === 'ArrowLeft') lb._step(-1); else if (ev.key === 'ArrowRight') lb._step(1);
     if (/^(Escape|Arrow)/.test(ev.key)) ev.preventDefault(); ev.stopPropagation(); return;
   }
+  if (picking && ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); picking(null, true); return; }
   const opened = ov.querySelector('.fb-list .fb-detail');
   if (ev.key === 'Escape' && opened) { ev.preventDefault(); ev.stopPropagation(); opened.parentNode.querySelector('.fb-allsent').click(); return; }   // an opened item: back to the list
   if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); return; }
@@ -357,12 +420,14 @@ function barBtn(cls, icon, tip, label) {
   return b;
 }
 let addOn = false;   // + is on: boxes are kept, not opened in the note
-function choose() {
-  ov.replaceChildren(); ov.className = 'fb-ov fb-choose';
+// pic: with + Snip from the note box, the fresh picture to drag on (picking says where the box goes)
+function choose(pic0) {
+  const pick = picking && pic0 ? picking : null;
+  ov.replaceChildren(); ov.className = 'fb-ov fb-choose' + (pick ? ' fb-picking' : '');
   addEventListener('keydown', keys, true);
   // its own layer, so the drag (pointer capture) ends with this step and never catches the note box's clicks
   const stage = mk('div', 'fb-stage'); ov.append(stage);
-  const pic = mk('img', 'fb-shot'); pic.src = shot.toDataURL('image/jpeg', 0.9); pic.draggable = false; stage.append(pic);
+  const pic = mk('img', 'fb-shot'); pic.src = (pick ? pic0 : shot).toDataURL('image/jpeg', 0.9); pic.draggable = false; stage.append(pic);
   const dim = mk('div', 'fb-dim'), sel = mk('div', 'fb-sel'); sel.hidden = true; stage.append(dim, sel);
   const top = mk('div', 'fb-bartop'), bar = mk('div', 'fb-bar'); bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Feedback');
   const snip = barBtn('fb-snip', 'snip', 'Snip: drag a box around what you mean, then write the note');
@@ -375,6 +440,8 @@ function choose() {
   const sep = () => mk('span', 'fb-sep');
   const noteSep = sep();   // shown with Note only: no empty gap between two dividers while nothing is kept
   bar.append(snip, add, whole, noteSep, note, sep(), cancel, earlier);
+  if (parked) { add.hidden = true; earlier.hidden = true; }   // feedback on the box: one snip, one note
+  if (pick) { add.hidden = true; earlier.hidden = true; snip.hidden = true; cancel.title = 'Back to the note (Esc)'; cancel.setAttribute('aria-label', 'Back to the note'); }
   const hint = mk('div', 'fb-hint');
   const tray = mk('div', 'fb-tray');   // the kept snips, small, under the bar
   top.append(bar, hint, tray); ov.append(top);
@@ -382,8 +449,8 @@ function choose() {
     const n = kept.length;
     snip.classList.toggle('cur', !addOn); add.classList.toggle('cur', addOn);
     badge.textContent = n || ''; badge.hidden = !n;
-    note.hidden = !n; noteSep.hidden = !n; note.querySelector('.fb-iblab').textContent = `Note (${n})`;
-    hint.textContent = addOn ? (n ? `${n} kept · drag to keep another, or open another page and press Feedback · Note when done` : 'Drag a box to keep it · snip more here or on other pages · then Note')
+    note.hidden = !n || !!parked || !!pick; noteSep.hidden = note.hidden; note.querySelector('.fb-iblab').textContent = `Note (${n})`;
+    hint.textContent = pick ? 'Drag around another part for this note (Esc: back to the note)' : addOn ? (n ? `${n} kept · drag to keep another, or open another page and press Feedback · Note when done` : 'Drag a box to keep it · snip more here or on other pages · then Note')
       : 'Drag around what you mean';
     tray.replaceChildren(...kept.map(s => {
       const t = mk('div', 'fb-kept'), im = mk('img'); im.src = `${API}/kept/${s.id}.jpg`; im.alt = 'Kept snip'; im.title = `Kept from ${s.page || 'a page'}${s.where && s.where !== s.page ? ' · ' + s.where : ''}`;
@@ -391,13 +458,13 @@ function choose() {
       x.onclick = async () => { await dropKept(s.id); paint(); };
       t.append(im, x, capInput(s.caption, 'Caption', v => captionKeptLater(s.id, v))); return t;
     }));
-    tray.hidden = !n;
+    tray.hidden = !n || !!parked || !!pick;
   };
   snip.onclick = () => { addOn = false; paint(); };
   add.onclick = () => { addOn = !addOn; paint(); };
-  whole.onclick = () => (addOn ? keep(null) : form(null));
+  whole.onclick = () => (pick ? pick(null) : addOn ? keep(null) : form(null));
   note.onclick = () => form(null, { keptOnly: true });
-  cancel.onclick = close; earlier.onclick = sentEarlier;
+  cancel.onclick = pick ? () => pick(null, true) : close; earlier.onclick = sentEarlier;
   async function keep(b) {
     if (kept.length >= MAX_EXTRA) { hint.textContent = `${MAX_EXTRA} snips kept, the most for one note: press Note to write it`; hint.classList.add('err'); return; }
     hint.classList.remove('err'); hint.textContent = 'Keeping…';
@@ -414,11 +481,12 @@ function choose() {
   stage.addEventListener('pointerup', ev => {
     if (!p0) return; const b = boxOf(p0, pt(ev)); p0 = null; top.classList.remove('away');
     if (b.w < 12 || b.h < 12) { sel.hidden = true; dim.classList.remove('cut'); return; }
+    if (pick) { setTimeout(() => pick(b)); return; }
     if (addOn) { keep(b); return; }
     setTimeout(() => form(b));   // after this pointer's click has gone to the stage
   });
   stage.addEventListener('pointercancel', () => { p0 = null; top.classList.remove('away'); });
-  paint();
+  paint(); paintFloat();
   ov.focus();
 }
 // ---------------------------------------------------------------- snips kept with + (feedback-store.mjs: on this PC)
@@ -476,13 +544,13 @@ function sentEarlier() {
   const list = mk('div', 'fb-list');
   const foot = mk('div', 'fb-foot'), back = mk('button', 'fb-b fb-back', '‹ Back to marking'); back.type = 'button';
   back.onclick = () => (shot ? choose() : form(null)); foot.append(back);
-  card.append(head, list, foot); ov.append(card); loadList(list); back.focus();
+  card.append(head, list, foot); ov.append(card); paintFloat(); loadList(list); back.focus();
 }
-function crop(b) {   // the box (CSS px) out of the screen picture, at most MAX_SIDE across
-  const k = shot.width / innerWidth, s = b || { x: 0, y: 0, w: innerWidth, h: innerHeight };
+function crop(b, from = shot) {   // the box (CSS px) out of the screen picture, at most MAX_SIDE across
+  const k = from.width / innerWidth, s = b || { x: 0, y: 0, w: innerWidth, h: innerHeight };
   const sw = s.w * k, sh = s.h * k, f = Math.min(1, MAX_SIDE / Math.max(sw, sh));
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * f)); c.height = Math.max(1, Math.round(sh * f));
-  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(shot, s.x * k, s.y * k, sw, sh, 0, 0, c.width, c.height);
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(from, s.x * k, s.y * k, sw, sh, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.85);
 }
 
@@ -492,27 +560,58 @@ function crop(b) {   // the box (CSS px) out of the screen picture, at most MAX_
 // the same place on the full-size JPEG sent.
 const INKS = [['red', 'rgba(255,40,40,0.6)'], ['yellow', 'rgba(255,221,0,0.5)'], ['blue', 'rgba(40,140,255,0.55)']];
 let inkNow = 0;   // the colour stays chosen for the next feedback on this page
+// Shapes, as in a snipping tool (Hafiz 10 Dec): the see-through pen, or a box, a ring, an arrow or a line, drawn solid
+// and thin in the same colour from where the drag starts to where it ends
+const SHAPES = [
+  ['pen', 'Highlighter pen', '<path d="M4 20c3-1 4-4 7-7s6-5 9-8"/>'],
+  ['rect', 'Box', '<rect x="4" y="6" width="16" height="12" rx="1"/>'],
+  ['ellipse', 'Ring', '<ellipse cx="12" cy="12" rx="8.5" ry="6.5"/>'],
+  ['arrow', 'Arrow', '<path d="M5 19L19 5M10 5h9v9"/>'],
+  ['line', 'Line', '<path d="M5 19L19 5"/>'],
+];
+let shapeNow = 'pen';
 function highlighter(src) {
   const el = mk('div', 'fb-inkwrap'), box = mk('div', 'fb-prevbox'), im = mk('img', 'fb-prev'), cv = mk('canvas', 'fb-ink');
   im.src = src; im.alt = 'The part of the screen you marked'; im.draggable = false;
   box.append(im, cv);
   const tools = mk('div', 'fb-inktools');
-  const hint = mk('span', 'fb-dimtext', 'Draw on the picture to highlight');
+  const hint = mk('span', 'fb-dimtext fb-inkhint', 'Draw on the picture to highlight');
   const undo = mk('button', 'fb-b fb-small', 'Undo'), clr = mk('button', 'fb-b fb-small', 'Clear');
   undo.type = clr.type = 'button';
   const pens = INKS.map(([name, col], i) => { const b = mk('button', 'fb-pen' + (i === inkNow ? ' on' : '')); b.type = 'button'; b.title = `${name[0].toUpperCase() + name.slice(1)} pen`; b.setAttribute('aria-label', b.title); b.style.background = col.replace(/[\d.]+\)$/, '1)');
     b.onclick = () => { inkNow = i; pens.forEach((p, k) => p.classList.toggle('on', k === i)); }; return b; });
-  tools.append(...pens, hint, mk('span', 'fb-grow'), undo, clr);
+  const shapes = SHAPES.map(([k, tip, path]) => { const b = mk('button', 'fb-shape' + (k === shapeNow ? ' on' : '')); b.type = 'button'; b.dataset.shape = k; b.title = tip; b.setAttribute('aria-label', tip);
+    b.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+    b.onclick = () => { shapeNow = k; shapes.forEach(x => x.classList.toggle('on', x === b)); hint.textContent = k === 'pen' ? 'Draw on the picture to highlight' : `Drag on the picture: ${tip.toLowerCase()}`; }; return b; });
+  if (shapeNow !== 'pen') hint.textContent = `Drag on the picture: ${SHAPES.find(x => x[0] === shapeNow)[1].toLowerCase()}`;
+  tools.append(...pens, mk('span', 'fb-inksep'), ...shapes, hint, mk('span', 'fb-grow'), undo, clr);
   el.append(box, tools);
   const lines = []; let cur = null;
   const width = (w, h) => Math.max(6, Math.min(w, h) * 0.035);   // a highlighter, not a pen
   function stroke(c, w, h, L) {
     if (!L.pts.length) return;
+    if (L.shape && L.shape !== 'pen') return shape(c, w, h, L);
     c.lineCap = c.lineJoin = 'round'; c.strokeStyle = INKS[L.ink][1]; c.lineWidth = width(w, h);
     const P = L.pts; c.beginPath(); c.moveTo(P[0][0] * w, P[0][1] * h);
     if (P.length === 1) c.lineTo(P[0][0] * w + 0.1, P[0][1] * h);   // a dot
     for (const p of P.slice(1)) c.lineTo(p[0] * w, p[1] * h);
     c.stroke();   // one stroke per line: it doesn't darken where it crosses itself
+  }
+  function shape(c, w, h, L) {
+    const [a, b] = [L.pts[0], L.pts[L.pts.length - 1]], x0 = a[0] * w, y0 = a[1] * h, x1 = b[0] * w, y1 = b[1] * h;
+    const lw = Math.max(2.5, Math.min(w, h) * 0.008);
+    c.save(); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = INKS[L.ink][1].replace(/[\d.]+\)$/, '0.95)'); c.lineWidth = lw;
+    c.beginPath();
+    if (L.shape === 'rect') c.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+    else if (L.shape === 'ellipse') c.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2);
+    else {
+      c.moveTo(x0, y0); c.lineTo(x1, y1);
+      if (L.shape === 'arrow') {   // the head at the end of the drag
+        const ang = Math.atan2(y1 - y0, x1 - x0), hl = Math.max(10, lw * 4.5);
+        for (const s of [-1, 1]) { c.moveTo(x1, y1); c.lineTo(x1 - hl * Math.cos(ang + s * 0.45), y1 - hl * Math.sin(ang + s * 0.45)); }
+      }
+    }
+    c.stroke(); c.restore();
   }
   function paint() {
     const r = im.getBoundingClientRect(), k = devicePixelRatio || 1;
@@ -524,15 +623,22 @@ function highlighter(src) {
   }
   im.addEventListener('load', paint); new ResizeObserver(paint).observe(im);
   const at = ev => { const r = im.getBoundingClientRect(); return [clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1)]; };
-  cv.addEventListener('pointerdown', ev => { ev.preventDefault(); cv.setPointerCapture(ev.pointerId); cur = { ink: inkNow, pts: [at(ev)] }; lines.push(cur); paint(); });
-  cv.addEventListener('pointermove', ev => { if (!cur) return; const p = at(ev), q = cur.pts[cur.pts.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.003) { cur.pts.push(p); paint(); } });
-  const end = () => { cur = null; };
+  cv.addEventListener('pointerdown', ev => { ev.preventDefault(); cv.setPointerCapture(ev.pointerId); cur = { ink: inkNow, shape: shapeNow, pts: [at(ev)] }; lines.push(cur); paint(); });
+  cv.addEventListener('pointermove', ev => {
+    if (!cur) return; const p = at(ev);
+    if (cur.shape !== 'pen') { cur.pts[1] = p; paint(); return; }   // a shape: from the start to here
+    const q = cur.pts[cur.pts.length - 1]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.003) { cur.pts.push(p); paint(); }
+  });
+  const end = () => {   // a shape needs a drag: a click alone draws nothing
+    if (cur && cur.shape !== 'pen') { const [a, b] = [cur.pts[0], cur.pts[1]]; if (!b || Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.01) { lines.splice(lines.indexOf(cur), 1); paint(); } }
+    cur = null;
+  };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   undo.onclick = () => { lines.pop(); paint(); };
   clr.onclick = () => { lines.length = 0; paint(); };
   paint();
   return {
-    el, count: () => lines.length,
+    el, count: () => lines.length, shapes: () => lines.reduce((o, L) => (o[L.shape || 'pen'] = (o[L.shape || 'pen'] || 0) + 1, o), {}),
     async merged() {   // the picture with the lines drawn in, as the JPEG to send
       if (!lines.length) return src;
       if (!im.complete) await im.decode().catch(() => { });
@@ -553,18 +659,18 @@ function highlighter(src) {
 let draft = null;   // the hidden box: { ov, focus }
 const toast = t => { const e = mk('div', 'fb-toast', t); e.setAttribute('data-feedback-ignore', ''); document.body.append(e); setTimeout(() => e.classList.add('out'), 2600); setTimeout(() => e.remove(), 3200); };
 function hide() {
-  if (!ov || draft) return;
+  if (!ov || draft || parked) return;
   closeLb();
   draft = { ov, focus: ov.querySelector('.fb-note') }; ov.remove(); ov = null; removeEventListener('keydown', keys, true);
   const el = away && away.el; away = null;   // the page has its focus and keys again
   try { if (el && el !== document.body && el !== btn && el.isConnected && el.focus) el.focus({ preventScroll: true }); } catch { }
-  paintBtn(); toast('Note kept. Use the page, then press Feedback to carry on.');
+  paintBtn(); paintFloat(); toast('Note kept. Use the page, then press Feedback to carry on.');
 }
 function resume() {
   if (!draft || ov) return;
   away = { el: document.activeElement };
   ov = draft.ov; const ta = draft.focus; draft = null;
-  document.body.append(ov); addEventListener('keydown', keys, true); paintBtn();
+  document.body.append(ov); addEventListener('keydown', keys, true); paintBtn(); paintFloat();
   if (ta) setTimeout(() => { ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; }, 30);
 }
 addEventListener('beforeunload', ev => {   // a written draft is not lost by a stray link: the browser asks first
@@ -582,8 +688,11 @@ function form(b, opt = {}) {
   const card = mk('div', 'fb-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Feedback');
   const head = mk('div', 'fb-head'); head.append(mk('b', '', 'Feedback'), mk('span', 'fb-where', ctxAt.where || ctxAt.page));
   const hb = mk('button', 'fb-hide', 'Hide'); hb.type = 'button'; hb.title = 'Hide this box and keep your note: play, move or look around, then press Feedback to carry on';
-  hb.onclick = hide;
-  const x = mk('button', 'fb-x', '×'); x.type = 'button'; x.title = 'Cancel: throw this note away (Esc)'; x.onclick = close; head.append(hb, x);
+  hb.onclick = hide; if (parked) hb.hidden = true;
+  // + Snip (Hafiz 10 Dec: "an option to add another snip" in the header, added as an attached image)
+  const plus = mk('button', 'fb-b fb-plus', '+ Snip'); plus.type = 'button';
+  plus.title = 'Snip another part of the screen for this note: it is added like an attached image, your note stays';
+  const x = mk('button', 'fb-x', '×'); x.type = 'button'; x.title = 'Cancel: throw this note away (Esc)'; x.onclick = close; head.append(plus, hb, x);
   card.append(head);
   const body = mk('div', 'fb-body');
   const ink = image ? highlighter(image) : null;
@@ -611,19 +720,39 @@ function form(b, opt = {}) {
   attach.onclick = () => file.click();
   const say = (t, err) => { msg.className = 'fb-msg' + (err ? ' err' : ''); msg.textContent = t; };
   // the snips kept with + (here or on other pages) go with this note, before any attached image
-  if (kept.length) {
+  if (kept.length && !parked) {
     const ks = kept.slice(0, MAX_EXTRA);
     Promise.all(ks.map(k => keptJpeg(k).then(src => ({ src, from: 'snip', page: k.page, where: k.where, link: k.link, name: `snip from ${k.page || 'a page'}`, kid: k.id, caption: k.caption || '', context: k.context })).catch(() => null)))
       .then(list => { extras = [...list.filter(Boolean), ...extras].slice(0, MAX_EXTRA); paintExtras(); });
   }
-  file.onchange = async () => {
-    const fs = [...file.files]; file.value = '';
+  // pictures from a file, pasted (Ctrl+V, e.g. from a snipping tool) or dropped on the box (Hafiz 10 Dec)
+  async function addFiles(fs) {
     for (const f of fs) {
       if (extras.length >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); break; }
-      try { extras.push({ src: await fileJpeg(f), from: 'file', name: f.name.slice(0, 120) }); say(''); }
-      catch { say(`${f.name} could not be read as a picture.`, true); }
+      try { extras.push({ src: await fileJpeg(f), from: f._how || 'file', name: (f.name || 'pasted picture').slice(0, 120) }); say(''); }
+      catch { say(`${f.name || 'The pasted picture'} could not be read as a picture.`, true); }
     }
     paintExtras();
+  }
+  card._addFiles = addFiles;
+  file.onchange = () => { const fs = [...file.files]; file.value = ''; addFiles(fs); };
+  plus.onclick = async () => {
+    if (extras.length >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); return; }
+    plus.disabled = true; let s2 = null;
+    try { s2 = await shoot(); } catch (e) { console.warn('feedback picture failed', e); }   // the page as it is now (the box is never in it)
+    plus.disabled = false;
+    if (!s2) { say('The screen picture could not be taken on this browser: use Attach image or paste one.', true); return; }
+    const keep = [...ov.childNodes], cls = ov.className;
+    picking = (bx, back) => {
+      picking = null; ov.className = cls; ov.replaceChildren(...keep);
+      if (!back) {
+        const c = context(null), region = bx ? { x: Math.round(bx.x), y: Math.round(bx.y), w: Math.round(bx.w), h: Math.round(bx.h) } : { whole: true, w: innerWidth, h: innerHeight };
+        extras.push({ src: crop(bx, s2), from: 'snip', page: c.page, where: c.where, link: c.link || c.url, name: `snip from ${c.page || 'this page'}`, caption: '', context: { ...c, region } });
+        say(''); paintExtras();
+      }
+      ov.focus({ preventScroll: true });
+    };
+    choose(s2);
   };
   function paintExtras() {
     thumbs.replaceChildren(...extras.map((e, i) => {
@@ -631,15 +760,15 @@ function form(b, opt = {}) {
       im.title = e.kid ? `Snip kept on ${e.page || 'a page'}${e.where && e.where !== e.page ? ' · ' + e.where : ''}` : e.name || '';
       const rm = mk('button', 'fb-extra-x', '×'); rm.type = 'button'; rm.title = e.kid ? 'Drop this snip' : 'Remove this picture';
       rm.onclick = () => { extras.splice(i, 1); if (e.kid) dropKept(e.kid); paintExtras(); };
-      t.append(im, rm); if (e.kid) t.append(mk('span', 'fb-extra-from', e.page || 'snip'));
+      t.append(im, rm); if (e.from === 'snip') t.append(mk('span', 'fb-extra-from', e.page || 'snip'));
       t.append(capInput(e.caption, 'Caption', v => { e.caption = v; if (e.kid) captionKeptLater(e.kid, v); }));
       return t;
     }));
     if (mainCap) mainCap.hidden = !extras.length;
     thumbs.hidden = !extras.length;
-    attach.disabled = extras.length >= MAX_EXTRA;
+    attach.disabled = plus.disabled = extras.length >= MAX_EXTRA;
   }
-  more.append(attach, file);
+  more.append(attach, file, mk('span', 'fb-dimtext fb-pastehint', 'or paste (Ctrl+V) or drop pictures here'));
   body.append(kinds, ta, name, more, thumbs, msg);
   paintExtras();
   card.append(body);
@@ -653,14 +782,14 @@ function form(b, opt = {}) {
   card.append(foot);
   const list = mk('div', 'fb-list'); list.hidden = true; card.append(list);
   earlier.onclick = () => { list.hidden = !list.hidden; earlier.classList.toggle('on', !list.hidden); if (!list.hidden) loadList(list); };
-  ov.append(card);
+  ov.append(card); paintFloat();
   setTimeout(() => ta.focus(), 30);
   send.onclick = async () => {
     const note = ta.value.trim();
     if (!note) { msg.className = 'fb-msg err'; msg.textContent = 'Write a few words first: what you see, and what you expected.'; ta.focus(); return; }
     if (!image && !extras.length && opt.keptOnly) { msg.className = 'fb-msg err'; msg.textContent = 'The kept snips are still loading.'; return; }
     send.disabled = true; send.textContent = 'Sending…'; msg.className = 'fb-msg'; msg.textContent = '';
-    const item = { note, kind, name: name.value.trim(), context: { ...ctxAt, region, highlights: ink ? ink.count() : 0, added: extras.map(e => ({ from: e.from, name: e.name, page: e.page, where: e.where, link: e.link, caption: e.caption || '', context: e.context })) }, image: ink ? await ink.merged() : image,
+    const item = { note, kind, name: name.value.trim(), context: { ...ctxAt, region, highlights: ink ? ink.count() : 0, marks: ink ? ink.shapes() : {}, added: extras.map(e => ({ from: e.from, name: e.name, page: e.page, where: e.where, link: e.link, caption: e.caption || '', context: e.context })) }, image: ink ? await ink.merged() : image,
       imageCaption: mainCap && !mainCap.hidden ? imageCaption.trim() : '',
       attachments: extras.map(e => e.src) };
     try {
@@ -684,6 +813,39 @@ function done(id) {
   const foot = card.querySelector('.fb-foot'); foot.querySelector('.fb-send').remove(); const rt = foot.querySelector('.fb-b:not(.fb-link)'); if (rt) rt.remove();
   const ok = mk('button', 'fb-b fb-prim', 'Close'); ok.type = 'button'; ok.onclick = close; foot.append(ok); ok.focus();
 }
+// Paste (Ctrl+V: a picture copied from a snipping tool, a screenshot or a file) and drag-and-drop (Hafiz 10 Dec) add
+// pictures to the note open in the box, or to the sent item being edited. Text pastes into the note as usual.
+function imageFiles(dt, how) {
+  if (!dt) return [];
+  let fs = [...(dt.files || [])].filter(f => /^image\//.test(f.type));
+  if (!fs.length && dt.items) fs = [...dt.items].filter(i => i.kind === 'file' && /^image\//.test(i.type)).map(i => i.getAsFile()).filter(Boolean);
+  for (const f of fs) try { f._how = how; } catch { }
+  return fs;
+}
+function addTarget() {   // where pasted or dropped pictures go: the item being edited, else the note
+  if (!ov || picking || lb) return null;
+  const e = ov.querySelector('.fb-editing'); if (e && e._addFiles) return e._addFiles;
+  const c = ov.querySelector('.fb-card'); return c && c._addFiles ? c._addFiles : null;
+}
+addEventListener('paste', ev => {
+  const add = addTarget(); if (!add) return;
+  const fs = imageFiles(ev.clipboardData, 'pasted'); if (!fs.length) return;
+  ev.preventDefault(); ev.stopPropagation(); add(fs);
+}, true);
+const hasFiles = ev => ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files');
+let dropT = 0;
+const dropping = on => { const c = ov && (ov.querySelector('.fb-editing') || ov.querySelector('.fb-card')); if (c) c.classList.toggle('fb-dropping', on); };
+addEventListener('dragover', ev => {
+  if (!ov || !hasFiles(ev)) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const ok = !!addTarget(); ev.dataTransfer.dropEffect = ok ? 'copy' : 'none';
+  if (ok) { dropping(true); clearTimeout(dropT); dropT = setTimeout(() => dropping(false), 250); }
+}, true);
+addEventListener('drop', ev => {
+  if (!ov || !hasFiles(ev)) return;
+  ev.preventDefault(); ev.stopPropagation(); dropping(false);
+  const add = addTarget(); if (add) add(imageFiles(ev.dataTransfer, 'dropped'));
+}, true);
 // a picture from this device as a JPEG, at most MAX_SIDE across (PNG, WebP, GIF, JPEG: what the browser can open)
 async function fileJpeg(f) {
   const url = URL.createObjectURL(f);
@@ -820,14 +982,15 @@ function editItem(list, it) {
     const fresh = kept.filter(k => !adds.some(a => a.kid === k.id));
     addKept.hidden = !fresh.length; addKept.textContent = `Add ${fresh.length} kept snip${fresh.length > 1 ? 's' : ''}`; addKept.disabled = room <= 0;
   }
-  file.onchange = async () => {
-    const fs = [...file.files]; file.value = '';
+  async function addFiles(fs) {
     for (const f of fs) {
       if (nExtra() >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); break; }
-      try { adds.push({ src: await fileJpeg(f), from: 'file', name: f.name.slice(0, 120) }); say(''); } catch { say(`${f.name} could not be read as a picture.`, true); }
+      try { adds.push({ src: await fileJpeg(f), from: f._how || 'file', name: (f.name || 'pasted picture').slice(0, 120) }); say(''); } catch { say(`${f.name || 'The pasted picture'} could not be read as a picture.`, true); }
     }
     paint();
-  };
+  }
+  d._addFiles = addFiles;
+  file.onchange = () => { const fs = [...file.files]; file.value = ''; addFiles(fs); };
   addKept.onclick = async () => {
     for (const k of kept.filter(k => !adds.some(a => a.kid === k.id))) {
       if (nExtra() >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); break; }
@@ -835,7 +998,7 @@ function editItem(list, it) {
     }
     paint();
   };
-  const more = mk('div', 'fb-more'); more.append(attach, addKept, file);
+  const more = mk('div', 'fb-more'); more.append(attach, addKept, file, mk('span', 'fb-dimtext fb-pastehint', 'or paste (Ctrl+V) or drop pictures here'));
   const foot = mk('div', 'fb-acts'), save = mk('button', 'fb-b fb-prim fb-save', 'Save'), no = mk('button', 'fb-b', 'Cancel');
   save.type = no.type = 'button'; no.onclick = () => showItem(list, it);
   save.onclick = async () => {

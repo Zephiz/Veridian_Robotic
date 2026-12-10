@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- Feedback box: paste a picture (Ctrl+V, e.g. from the Snipping Tool) or drop one on the box; + Snip in its header adds another part of the screen to the same note; the highlighter has a box, ring, arrow and line; and the Feedback button still works while the box is open, to give feedback on the box itself.
 - Feedback: write a caption under each kept snip and picture, so one note can list several changes, each with its own picture. You can change captions later in Sent earlier > Edit.
 - Feedback box: Hide keeps your unfinished note while you play or look around; press Feedback (it says "draft") to carry on writing.
 - A run's 360 view in the site shows its floor on the floor plan; with more floors, pick another there to open its newest run.

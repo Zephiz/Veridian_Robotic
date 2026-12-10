@@ -119,8 +119,13 @@ FEEDBACK (tell us what is wrong, what you wish for, or ask)
   run report, wizard);
   on a phone it is the speech-bubble icon next to the page menu.
     - Press it: the screen stands still. Drag a box around what you mean (or press Whole screen).
-    - To point at something, draw on the picture with the highlighter (red, yellow or blue; finger or mouse; Undo, Clear).
+    - To point at something, draw on the picture with the highlighter (red, yellow or blue; finger or mouse; Undo, Clear),
+      or pick a shape beside the colours: box, ring, arrow or line (drag from start to end).
     - Pick Something is wrong / Idea / Question, write what you see and what you expected, add your name if you like.
+    - More pictures: + Snip (top of the box) snips another part of the screen as it is now; Attach image takes a file;
+      or paste one (Ctrl+V, e.g. from the Snipping Tool) or drop it on the box. Each is added under the note.
+    - Something wrong with the Feedback box itself? Press Feedback again while it is open: a second box opens on it,
+      and closing or sending that one brings yours back as it was.
     - Several places in one note: press + to keep a snip and move on (other pages too), then Note. Each kept snip and
       picture has a caption line under it: write what to change there. The note says what they have in common.
     - Not sure yet? Hide (top of the box) keeps the note, picture and marks and gives you the page back: play, move,
