@@ -131,6 +131,11 @@ Feedback button
   note box and in Edit; shown under the picture in Sent earlier and in `robot360 feedback show`. Each snip also keeps
   the page state (view, mode, open menus), the app version, the device and the last 5 browser errors, not shown in
   the box.
+- ~~Four more for the Feedback box (Hafiz 10 Dec 12:57): paste a picture with Ctrl+V or drag and drop; shapes in the
+  highlighter like a snipping tool; the Feedback button still works while the box is open, to give feedback on the box
+  itself; + to add another snip after the main picture.~~ Built 10 Dec (PR 87): paste and drop (also in Edit); box,
+  ring, arrow and line beside the pen colours; a copy of the Feedback button over the open box opens a second, plain
+  box on it; + Snip in the header takes a fresh picture of the page and adds the part you drag like an attached image.
 
 Sharing and access
 - JKR-facing outputs without our tools: a static viewer, an index page per site with runs by date (plan 4.8), then hosted.
