@@ -16,7 +16,7 @@ import { keyframesFromLog, videoWindow } from '../lib/poselog.mjs';
 import { readImu, activity, gyroBias, yawRate } from '../lib/insv.mjs';
 import { fitRobot, xcorrMotion } from '../lib/sync.mjs';
 import { buildTrack, findEvents } from '../lib/track.mjs';
-import { cutWindow, cutFrames, cutInputArgs, navSpan, moveSpan } from '../lib/cut.mjs';
+import { cutWindow, cutFrames, cutInputArgs, navSpan, moveSpan, plannerSpan } from '../lib/cut.mjs';
 
 const argv = process.argv.slice(2);
 const FIX = argv.find(a => !a.startsWith('--')) || process.env.ROBOT360_FIXTURES_ROUTE2 || join(DATA_ROOT, 'fixtures', 'route2');
@@ -50,6 +50,10 @@ try {
   // ---- where the route is
   const mv = moveSpan(S);
   check('robot movement (no nav log)', `moves ${fmt(Rv(mv.first))} - ${fmt(Rv(mv.last))} in the export (README: walks off at about 0:13)`, Math.abs(Rv(mv.first) - 13) < 1.5 && Rv(mv.last) > 90 && Rv(mv.last) < 106);
+  // the robot's planner path (/local_path) runs while it navigates: on 8 Dec from the walk-off to the last route point
+  const ps = plannerSpan(plog.planner), wp = ps && cutWindow({ samples: S, nav: ps });
+  check('planner path (no nav log)', ps ? `navigates ${fmt(Rv(ps.start))} - ${fmt(Rv(ps.end))}; cut end ${fmt(Rv(wp.end))} vs. movement ${fmt(Rv(mv.last))}` : 'no /local_path in the recording',
+    !!ps && Math.abs(Rv(ps.start) - Rv(mv.first)) < 2 && Math.abs(wp.end - mv.last) < 1.5 && /planner path/.test(wp.how.end));
   const w = cutWindow({ samples: S });
   const R = poses[0].t + fit.D + 0.19;           // what process-session uses before the export start and gyro lag are known
   const total = Math.round(pv.duration * fps), cut = cutFrames(w, { R, fps, frames: total });

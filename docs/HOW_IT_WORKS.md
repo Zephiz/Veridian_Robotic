@@ -93,7 +93,8 @@ row warns but doesn't stop Process.
 4. **Getting the stitched 360 export.** Stitches first if `export\` is empty.
    Then a route run is **cut to the route** (`lib/cut.mjs`): the viewer keeps from 3 s before the robot sets off to
    5 s after it stops. Start and end come from the wizard's navigation log (`robot\navstate.jsonl`) when there is one,
-   else from the robot's movement in the on-board recording. Only the 4K copy is cut; the export and the originals stay
+   else from the robot's planner path in the on-board recording (`/local_path`, published only while the robot
+   navigates, so a walk back by hand after the route is left out; 9 Dec run), else from the robot's movement. Only the 4K copy is cut; the export and the originals stay
    whole, and `viewer.json` `masterFrame0` maps paused full-size stills back to the export. `--no-cut` (or
    session.json `"cut": false`) keeps everything; mapping runs are never cut.
 5. **Making the 4K playback copy** for the viewer (decode-checked), plus one small picture per second for the
