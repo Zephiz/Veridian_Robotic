@@ -138,6 +138,9 @@ export function buildSite(siteId, { sessionsDir, sitesDir, log = console.log } =
     for (const s of found) {
       let rs = s.tp !== null ? Rt.stops.find(q => q.tp === s.tp && !used.has(q.n)) : null;
       if (!rs) { let bd = STOP_MATCH_M; for (const q of Rt.stops) { const d = Math.hypot(q.x - s.x, q.y - s.y); if (!used.has(q.n) && d <= bd) { bd = d; rs = q; } } }
+      // a hold right after one at the same place (within 5 s: it shuffled and stood still again) is the same stop, not a
+      // new one (9 Dec: two holds 2 cm apart made stop 3 a copy of stop 2). A loop back to a stop later is a new visit.
+      if (!rs && s.tp === null) { const m = matched.find(q => Math.hypot(q.x - s.x, q.y - s.y) <= STOP_MATCH_M && s.from - q.to <= 5); if (m) { m.to = Math.max(m.to, s.to); continue; } }
       if (!rs) { rs = { n: Rt.stops.reduce((m, q) => Math.max(m, q.n), 0) + 1, name: '', x: s.x, y: s.y, tp: s.tp, firstRun: r.id }; Rt.stops.push(rs); }
       if (rs.tp == null && s.tp != null) rs.tp = s.tp;
       used.add(rs.n);
