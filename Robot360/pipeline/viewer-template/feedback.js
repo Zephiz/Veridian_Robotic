@@ -25,6 +25,7 @@ const API = '/api/feedback';
 const MAX_SIDE = 1600;
 const MAX_EXTRA = 8;   // more pictures with one note: kept snips (+) and attached images (feedback-store MAX_ATTACH)
 const KINDS = [['problem', 'Something is wrong'], ['idea', 'Idea'], ['question', 'Question']];
+const RESELECT_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg>';
 const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>';
 
 // ---------------------------------------------------------------- where the person is
@@ -768,7 +769,7 @@ function form(b, opt = {}) {
   const PH = { problem: 'What is wrong? What did you expect to see?', idea: 'What would make this better?', question: 'What would you like to know?' };
   const ta = mk('textarea', 'fb-note'); ta.rows = 4; ta.maxLength = 4000; ta.placeholder = PH[kind];
   const name = mk('input', 'fb-name'); name.type = 'text'; name.maxLength = 80; name.placeholder = 'Your name (optional)'; name.autocomplete = 'off';
-  if (was) { ta.value = was.note; name.value = was.name; }
+  if (was) { ta.value = was.note; name.value = was.name; if (mainCap && was.caption) { mainCap.value = imageCaption = was.caption; } }
   const msg = mk('div', 'fb-msg');
   // pictures from this device (Hafiz 9 Dec: Attach image is enough; no extra screen picture from inside the box)
   const more = mk('div', 'fb-more'), thumbs = mk('div', 'fb-extras');
@@ -793,11 +794,12 @@ function form(b, opt = {}) {
   }
   card._addFiles = addFiles;
   file.onchange = () => { const fs = [...file.files]; file.value = ''; addFiles(fs); };
-  plus.onclick = async () => {
-    if (extras.length >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); return; }
-    plus.disabled = true; let s2 = null;
-    try { s2 = await shoot(); } catch (e) { console.warn('feedback picture failed', e); }   // the page as it is now (the box is never in it)
-    plus.disabled = false;
+  // a fresh picture of the page as it is now (the box is never in it), then drag the part: + Add area and ↺ on an added
+  // area. done(src, context with region, box, page context)
+  async function snipArea(btn, done) {
+    if (btn) btn.disabled = true; let s2 = null;
+    try { s2 = await shoot(); } catch (e) { console.warn('feedback picture failed', e); }
+    if (btn) btn.disabled = false;
     if (!s2) { say('The screen picture could not be taken on this browser: use Attach image or paste one.', true); return; }
     const keep = [...ov.childNodes], cls = ov.className;
     picking = async (bx, back) => {
@@ -805,21 +807,44 @@ function form(b, opt = {}) {
       ov.focus({ preventScroll: true });
       if (back) return;
       const c = context(null), region = bx ? { x: Math.round(bx.x), y: Math.round(bx.y), w: Math.round(bx.w), h: Math.round(bx.h) } : { whole: true, w: innerWidth, h: innerHeight };
-      const src = crop(bx, s2), e = { src, from: 'snip', page: c.page, where: c.where, link: c.link || c.url, name: `snip from ${c.page || 'this page'}`, caption: '', context: { ...c, region } };
-      extras.push(e); say(''); paintExtras();
-      if (parked) return;   // feedback on the box: its pictures stay with that note only
-      try { const k = await keepSnip(src, bx, c); if (k) { e.kid = k.id; if (e.caption) captionKeptLater(k.id, e.caption); if (!extras.includes(e)) dropKept(k.id); } }   // no repaint: a caption may be being typed
-      catch (err) { say('Added to this note, but not kept on this PC (' + err.message + '): it goes if the page is left.', true); }
+      say(''); await done(crop(bx, s2), { ...c, region }, bx, c);
     };
     choose(s2);
+  }
+  async function keepArea(e, src, bx, c) {   // the area in this PC's kept list too (not for feedback on the box)
+    if (parked) return;
+    try { const k = await keepSnip(src, bx, c); if (k) { e.kid = k.id; if (e.caption) captionKeptLater(k.id, e.caption); if (!extras.includes(e)) dropKept(k.id); } }   // no repaint: a caption may be being typed
+    catch (err) { say('Added to this note, but not kept on this PC (' + err.message + '): it goes if the page is left.', true); }
+  }
+  plus.onclick = () => {
+    if (extras.length >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); return; }
+    snipArea(plus, async (src, cx, bx, c) => {
+      const e = { src, from: 'snip', page: c.page, where: c.where, link: c.link || c.url, name: `snip from ${c.page || 'this page'}`, caption: '', context: cx };
+      extras.push(e); paintExtras(); await keepArea(e, src, bx, c);
+    });
   };
+  // ↺ on an added area (Hafiz 10 Dec: "give the same reselect icon to the add area image so that we keep the caption but
+  // can change only that specific image"): that one picture is taken again, its caption and place in the list stay
+  const reselectExtra = (e, btn) => snipArea(btn, async (src, cx, bx, c) => {
+    const old = e.kid; delete e.kid;
+    Object.assign(e, { src, page: c.page, where: c.where, link: c.link || c.url, name: `snip from ${c.page || 'this page'}`, context: cx });
+    paintExtras();
+    if (old && !parked) await dropKept(old);
+    await keepArea(e, src, bx, c);
+  });
   function paintExtras() {
     thumbs.replaceChildren(...extras.map((e, i) => {
       const t = mk('div', 'fb-extra' + (e.kid ? ' fb-extra-snip' : '')), im = mk('img'); im.src = e.src; im.alt = e.name || 'Attached picture';
       im.title = e.kid ? `Snip kept on ${e.page || 'a page'}${e.where && e.where !== e.page ? ' · ' + e.where : ''}` : e.name || '';
       const rm = mk('button', 'fb-extra-x', '×'); rm.type = 'button'; rm.title = e.kid ? 'Drop this snip' : 'Remove this picture';
       rm.onclick = () => { extras.splice(i, 1); if (e.kid) dropKept(e.kid); paintExtras(); };
-      t.append(im, rm); if (e.from === 'snip') t.append(mk('span', 'fb-extra-from', e.page || 'snip'));
+      t.append(im, rm);
+      if (e.from === 'snip') {
+        const re = mk('button', 'fb-extra-re'); re.type = 'button'; re.innerHTML = RESELECT_SVG;
+        re.title = 'Reselect: take this area again (its caption stays)'; re.setAttribute('aria-label', 'Reselect this area');
+        re.onclick = () => reselectExtra(e, re);
+        t.append(re, mk('span', 'fb-extra-from', e.page || 'snip'));
+      }
       t.append(capInput(e.caption, 'Caption', v => { e.caption = v; if (e.kid) captionKeptLater(e.kid, v); }));
       return t;
     }));
@@ -835,18 +860,21 @@ function form(b, opt = {}) {
   card.append(body);
   const foot = mk('div', 'fb-foot');
   const earlier = mk('button', 'fb-b fb-link', 'Sent earlier'); earlier.type = 'button';
-  const retake = mk('button', 'fb-b fb-small fb-retake', image ? '↺ Reselect' : 'Select area'); retake.type = 'button';   // names: Hafiz 10 Dec (were Retake area / Highlight area)
-  retake.title = image ? 'Mark a different part of the screen for this note (what you wrote stays)' : 'Mark a part of the screen for this note (what you wrote stays)';
+  // on the marked picture, round icons on its corner like the × on an added picture (Hafiz 10 Dec: "make it like icon"):
+  // ↺ Reselect and × remove; with no picture, Select area is a button in the Add pictures row
+  const retake = mk('button', image ? 'fb-picicon fb-retake' : 'fb-b fb-small fb-retake', image ? '' : 'Select area'); retake.type = 'button';   // names: Hafiz 10 Dec (were Retake area / Highlight area)
+  if (image) { retake.innerHTML = RESELECT_SVG; retake.setAttribute('aria-label', 'Reselect'); }
+  retake.title = image ? 'Reselect: mark a different part of the screen (what you wrote stays)' : 'Mark a part of the screen for this note (what you wrote stays)';
   // the marked picture off the note (Hafiz 10 Dec: "u cannot remove the highlighted area once taken"): what you wrote and
   // the added pictures stay; Select area marks one again
-  const unmark = mk('button', 'fb-b fb-small fb-unmark', '× Remove area'); unmark.type = 'button'; unmark.title = 'Take the marked picture off this note (what you wrote stays)';
+  const unmark = mk('button', 'fb-picicon fb-unmark', '×'); unmark.type = 'button'; unmark.title = 'Remove this picture from the note (what you wrote stays)'; unmark.setAttribute('aria-label', 'Remove picture');
   unmark.onclick = () => { carry = { note: ta.value, kind, name: name.value }; form(null, { noShot: true }); };
   const send = mk('button', 'fb-b fb-prim fb-send', 'Send'); send.type = 'button';
-  retake.onclick = () => { if (!shot) return close(); carry = { note: ta.value, kind, name: name.value }; choose(); };   // the added pictures stay too (extras)
+  retake.onclick = () => { if (!shot) return close(); carry = { note: ta.value, kind, name: name.value, caption: imageCaption }; choose(); };   // the added pictures stay too (extras)
   if (!shot) retake.hidden = true;
   // no main picture yet: Select area is the one way to take a part of the screen (+ Add area beside it read as the same)
   if (!image) plus.hidden = true;
-  if (image && ink) { const pa = mk('div', 'fb-picacts'); pa.append(retake, unmark); ink.el.insertBefore(pa, ink.el.children[1]); }   // under the picture
+  if (image && ink) { const pa = mk('div', 'fb-picacts'); pa.append(retake, unmark); ink.el.firstElementChild.append(pa); }   // on the picture's corner
   else more.insertBefore(retake, more.children[1]);   // no picture yet: Select area with the other ways to add one
   foot.append(earlier, mk('span', 'fb-grow'), send);
   card.append(foot);

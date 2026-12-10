@@ -203,7 +203,12 @@ body.touch .fb-ov .fb-inktools .fb-shape { width: 34px; height: 32px; }
 .fb-ov .fb-clippill.fb-maybe { height: 32px; padding: 0 12px; border-color: rgba(255,255,255,.2); color: #cfd4dc; font-weight: 400; }
 .fb-ov .fb-clippill .fb-clipthumb { height: 32px; max-width: 56px; object-fit: cover; border-radius: 16px 6px 6px 16px; }
 /* picture buttons where they act (Hafiz 10 Dec): Retake area / Remove area under the marked picture; one Add pictures row */
-.fb-ov .fb-picacts { display: flex; gap: 6px; justify-content: center; }
+.fb-ov .fb-picacts { position: absolute; top: -9px; right: -9px; display: flex; gap: 6px; z-index: 2; line-height: 0; }
+.fb-ov .fb-picicon, .fb-ov .fb-extra-re { width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); background: #151922; color: #e8eaef; font-size: 16px; line-height: 1; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.fb-ov .fb-picicon:hover, .fb-ov .fb-extra-re:hover { background: #2a3040; }
+.fb-ov .fb-extra-re { position: absolute; top: -7px; right: 21px; width: 22px; height: 22px; }
+.fb-ov .fb-picicon, .fb-ov .fb-extra-re { min-width: 0; min-height: 0; flex: none; box-sizing: border-box; }
+body.touch .fb-ov .fb-picicon { width: 30px; height: 30px; min-width: 30px; max-width: 30px; }
 .fb-ov .fb-more { align-items: center; }
 .fb-ov .fb-morelab { font-size: 12px; font-weight: 600; color: #9aa1ad; text-transform: uppercase; letter-spacing: .04em; margin-right: 2px; }
 .fb-ov .fb-more .fb-plus { height: 26px; padding: 0 10px; font-size: 12px; }

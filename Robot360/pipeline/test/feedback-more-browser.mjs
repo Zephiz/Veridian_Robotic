@@ -69,6 +69,19 @@ await p.screenshot({ path: join(SHOTS, '2b_hidden_with_area.png') });
 await p.click('#fbBtn'); await p.waitForSelector('.fb-card .fb-note');
 check('+ Add area: still there after Hide and carry on (and still kept on this PC)', await nExtras() === 1 && await p.inputValue('.fb-card .fb-note') === 'Four things in one note.' && await keptN() === 1);
 
+// ↺ on the added area (Hafiz 10 Dec: "the same reselect icon to the add area image so that we keep the caption but can
+// change only that specific image")
+await p.fill('.fb-card .fb-body > .fb-extras .fb-extra .fb-cap', 'Keep this caption');
+const src0 = await p.$eval('.fb-card .fb-body > .fb-extras .fb-extra img', i => i.src);
+await p.click('.fb-card .fb-extras .fb-extra .fb-extra-re'); await p.waitForSelector('.fb-choose.fb-picking');
+await drag(200, 250, 600, 500); await p.waitForSelector('.fb-card .fb-note');
+await p.waitForFunction(s => { const i = document.querySelector('.fb-card .fb-body > .fb-extras .fb-extra img'); return i && i.src !== s; }, src0, { timeout: 5000 }).catch(() => { });
+await p.waitForTimeout(900);
+const re1 = await p.evaluate(async s => { const i = document.querySelector('.fb-card .fb-body > .fb-extras .fb-extra img'); const k = (await (await fetch('/api/feedback/kept')).json()).kept;
+  return { changed: !!i && i.src !== s, cap: document.querySelector('.fb-card .fb-body > .fb-extras .fb-extra .fb-cap').value, n: document.querySelectorAll('.fb-card .fb-body > .fb-extras .fb-extra').length, kept: k.length, keptCap: k[0] && k[0].caption }; }, src0);
+await p.screenshot({ path: join(SHOTS, '2c_reselect_added_area.png') });
+check('↺ on an added area: only that picture taken again, its caption kept (here and in the kept list)', re1.changed && re1.cap === 'Keep this caption' && re1.n === 1 && re1.kept === 1 && re1.keptCap === 'Keep this caption', JSON.stringify(re1));
+
 // 1. paste and drop
 const putFile = async (how) => p.evaluate(async how => {
   const c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'); g.fillStyle = how === 'paste' ? '#3a7' : '#a37'; g.fillRect(0, 0, 320, 200); g.fillStyle = '#fff'; g.font = '40px sans-serif'; g.fillText(how, 40, 110);

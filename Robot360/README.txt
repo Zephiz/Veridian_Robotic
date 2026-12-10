@@ -123,8 +123,9 @@ FEEDBACK (tell us what is wrong, what you wish for, or ask)
       button opens the note without any picture.
     - To point at something, draw on the picture with the pen (red, yellow or blue; finger or mouse; Undo, Clear),
       or pick a shape beside the colours: box, ring, arrow or line (drag from start to end). Pen and shapes are the same
-      colour. Under the picture: Reselect marks a different part, Remove area takes the picture off (what you wrote
-      stays; Select area adds one again).
+      colour. On the picture's corner: ↺ marks a different part (Reselect), × takes the picture off (what you wrote
+      stays; Select area adds one again). An added area has the same ↺: it takes only that picture again, its caption
+      stays.
     - Pick Something is wrong / Idea / Question, write what you see and what you expected, add your name if you like.
     - More pictures (the Add pictures row under your name): + Add area selects another part of the screen as it is now
       (once the note has its picture; before that, Select area takes it). It is kept like a snip kept with + on the bar:
