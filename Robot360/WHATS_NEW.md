@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- Feedback: write a caption under each kept snip and picture, so one note can list several changes, each with its own picture. You can change captions later in Sent earlier > Edit.
 - Feedback box: Hide keeps your unfinished note while you play or look around; press Feedback (it says "draft") to carry on writing.
 - A run's 360 view in the site shows its floor on the floor plan; with more floors, pick another there to open its newest run.
 - A note's Status and Severity buttons are one tidy joined row again, with "In progress" on one line.
