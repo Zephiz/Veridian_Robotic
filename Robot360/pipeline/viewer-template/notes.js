@@ -415,7 +415,7 @@ function refreshAll() { refreshList(); render(); V.drawMap(); V.drawTimeline(); 
 // ---------------- drawing a new note ----------------
 function bannerText() {
   const k = drawing.dirs.length;
-  banner.textContent = k === 0 ? 'New note: click points around the thing (drag still looks around) · one click + Enter drops a pin · Esc cancels'
+  banner.textContent = k === 0 ? 'New note: click points around the object (drag still looks around) · one click + Enter drops a pin · Esc cancels'
     : `${k} point${k > 1 ? 's' : ''} · keep clicking around it · double-click, Enter or click the first point to finish · Backspace undoes · Esc cancels`;
 }
 function startDrawing() {

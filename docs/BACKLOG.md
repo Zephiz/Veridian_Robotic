@@ -54,6 +54,17 @@ being answered (/feedback). Struck through once answered.
 - ~~fb-20261210-083118-e394 (10 Dec 08:30, site viewer run page, a note's card): "In progress" was cut off and the
   three-part Status pill had an odd middle button.~~ Fixed 10 Dec (PR 82): segmented buttons are joined, rounded at
   the ends only, labels on one line (layout.css; site.css's .seg frame no longer leaks into the run pages).
+- ~~fb-20261210-094319-c498 (10 Dec 09:43, Capture Wizard step 5, another laptop): "while waiting for 360 viewer to
+  open, other functions such as opening the whats new modal stalls (waits for the 360 to open)".~~ Fixed 10 Dec (PR 88,
+  Hafiz 13:11: "place the loading for the buttons in wizard"): Open 360 viewer / Open site say "Starting the … viewer"
+  with a spinner until the viewer answers with its link; QA report, Viewer folder and Open session folder say
+  "Opening…". The wizard server no longer reads the session's viewer files on Drive synchronously, which held up
+  every other request (What's new) meanwhile.
+- ~~fb-20261210-112909-d446 (10 Dec 11:28, site viewer run page, new note hint): "text: click pionts around the
+  object".~~ Fixed 10 Dec (PR 88): the hints say "object" instead of "thing".
+- ~~fb-20261210-113041-a131 (10 Dec 11:30, site viewer run page, measuring bar): "similar section issue with the one in
+  notes that u have fixed": Free / Level / Vertical, the middle one oddly shaped.~~ Fixed 10 Dec (PR 88): one joined
+  row like a note's Status row.
 
 ## After the demo
 

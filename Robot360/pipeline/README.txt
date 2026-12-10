@@ -100,6 +100,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
   test\feedback-captions-browser.mjs  a caption under each kept snip and picture: kept with the snip, shown in the note box,
                              saved per picture, shown in Sent earlier, changed in Edit; each snip keeps what was open,
                              the app version, the device and the last browser errors (stored, not shown)
+  test\wizard-opening-browser.mjs  the wizard's Results buttons while they wait: "Starting the 360 viewer…" until the
+                             viewer answers, What's new still opens meanwhile (the opening is stood in for)
   test\feedback-more-browser.mjs  paste and drop a picture, shapes in the highlighter, + Snip in the box header, Feedback
                              on the open box (a second box; the first comes back as it was), paste in Edit
   test\feedback-hide-browser.mjs  Hide in the Feedback box: the note is kept while the page is used, Feedback carries on

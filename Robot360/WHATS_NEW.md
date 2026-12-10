@@ -5,6 +5,8 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- Wizard: Open 360 viewer and Open site show "Starting…" with a spinner until the viewer is up, and What's new and the other buttons keep working meanwhile.
+- Measuring: Free, Level and Vertical are one tidy joined row, like a note's Status. A new note's hint says "click points around the object".
 - Feedback box: paste a picture (Ctrl+V, e.g. from the Snipping Tool) or drop one on the box; + Snip in its header adds another part of the screen to the same note; the highlighter has a box, ring, arrow and line; and the Feedback button still works while the box is open, to give feedback on the box itself.
 - Feedback: write a caption under each kept snip and picture, so one note can list several changes, each with its own picture. You can change captions later in Sent earlier > Edit.
 - Feedback box: Hide keeps your unfinished note while you play or look around; press Feedback (it says "draft") to carry on writing.
