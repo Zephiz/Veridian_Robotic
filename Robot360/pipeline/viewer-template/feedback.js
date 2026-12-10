@@ -876,6 +876,9 @@ function form(b, opt = {}) {
     if (mainCap) mainCap.hidden = !extras.length;
     thumbs.hidden = !extras.length;
     attach.disabled = plus.disabled = extras.length >= MAX_EXTRA;
+    // + Add area once the note has any picture: the main one or added ones such as snips kept with + on the bar (Hafiz
+    // 10 Dec: "why is the add area still hidden" after Note); with none at all, Select area alone takes the first
+    plus.hidden = !image && !extras.length;
   }
   // where each picture button sits (Hafiz 10 Dec: "the placement is weird for + snip and retake area"): Reselect and
   // Remove area on the marked picture, under it; adding pictures in one row with the added ones under it
@@ -899,8 +902,6 @@ function form(b, opt = {}) {
   // + on the bar (Hafiz 10 Dec: "the select area here adds image area instead of main area")
   retake.onclick = () => { if (!shot) return close(); carry = { note: ta.value, kind, name: name.value, caption: imageCaption }; addOn = false; choose(); };   // the added pictures stay too (extras)
   if (!shot) retake.hidden = true;
-  // no main picture yet: Select area is the one way to take a part of the screen (+ Add area beside it read as the same)
-  if (!image) plus.hidden = true;
   if (image && ink) { const pa = mk('div', 'fb-picacts'); pa.append(retake, unmark); ink.el.firstElementChild.append(pa); }   // on the picture's corner
   else more.insertBefore(retake, more.children[1]);   // no picture yet: Select area with the other ways to add one
   foot.append(earlier, mk('span', 'fb-grow'), send);

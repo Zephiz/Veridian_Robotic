@@ -75,6 +75,8 @@ await drag(200, 200, 600, 500); await p.waitForFunction(async () => (await (awai
 await p.click('.fb-bar .fb-notego'); await p.waitForSelector('.fb-card .fb-note');
 await p.waitForFunction(() => document.querySelectorAll('.fb-card .fb-body > .fb-extras .fb-extra').length === 1);
 await p.fill('.fb-card .fb-note', 'Kept one, then the main one.');
+const plusKept = await p.evaluate(() => { const a = document.querySelector('.fb-card .fb-plus'); return !!a && !a.hidden; });
+check('Note with a kept snip and no main picture: + Add area shown beside Select area', plusKept);
 await p.click('.fb-card .fb-more .fb-retake'); await p.waitForSelector('.fb-choose .fb-bar');
 await drag(800, 300, 1400, 700);
 const back = await p.waitForSelector('.fb-card .fb-note', { timeout: 5000 }).then(() => true).catch(() => false);

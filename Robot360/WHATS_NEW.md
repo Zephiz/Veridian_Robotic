@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- Feedback box: + Add area shows whenever the note has a picture, also when it opens from Note with kept snips and no main picture.
 - Feedback box: Select area now always sets the note's main picture, also after keeping snips with + on the bar (it used to add one more kept snip); + Add area then shows.
 - Feedback box: attached, pasted and dropped pictures have a ↺ too: it picks another file in that picture's place and keeps its caption.
 - Feedback box: pictures attached, pasted or dropped in the note are kept like added areas: they count on the Feedback button, show in the bar's kept pictures and stay after Hide or on another page.
