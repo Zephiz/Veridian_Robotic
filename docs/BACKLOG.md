@@ -50,9 +50,9 @@ being answered (/feedback). Struck through once answered.
 - ~~fb-20261209-154410-df2a (9 Dec 15:43, 360 viewer, Share menu): "we should not join this after we generate the qr
   code": the options, the phone QR code and the outside QR code stacked into one long menu that had to be scrolled.~~
   Fixed 9 Dec: a picked option shows on its own with "‹ All share options"; Share outside is its own entry.
-- fb-20261209-102449-fee7 (9 Dec 10:23, Capture Wizard step 6, idea): "Use TCP tunnelling like ngrok so that JKR can
-  have live demo of the website". Built 9 Dec (PR 57): Share outside this network (Cloudflare quick tunnel). Open
-  again: edited 10 Dec 15:41 ("test" added), so it counts as open; left until Hafiz says whether to close it ([#129](https://github.com/Zephiz/Veridian_Robotic/issues/129)).
+- ~~fb-20261209-102449-fee7 (9 Dec 10:23, Capture Wizard step 6, idea): "Use TCP tunnelling like ngrok so that JKR can
+  have live demo of the website".~~ Built 9 Dec (PR 57): Share outside this network (Cloudflare quick tunnel). Its
+  10 Dec edit only added "test"; closed again as duplicate 11 Dec (Hafiz: Q1 okay) ([#129](https://github.com/Zephiz/Veridian_Robotic/issues/129)).
 - fb-20261209-182354-feb9 (9 Dec 18:21, site viewer run page, 360 view): "this should be collapse into a dropdown to
   save space". Done 9 Dec: over the 360 picture the Robot360 bar is always ‹ Back + one "360 ▾" menu. Kept for now
   (Hafiz 10 Dec 00:39): he plans to change the nav bar to buttons and will edit this item (Sent earlier > Edit).
