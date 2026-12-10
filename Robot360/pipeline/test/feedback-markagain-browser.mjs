@@ -1,4 +1,4 @@
-// Browser check: "Retake area" / "Highlight area" (once Mark again / Mark a part) in the Feedback box keep what was typed (Hafiz 10 Dec: "the mark again or
+// Browser check: "Reselect" / "Select area" (once Mark again / Mark a part, then Retake area / Highlight area) in the Feedback box keep what was typed (Hafiz 10 Dec: "the mark again or
 // mark a part resets the text"): the note, its kind, the name and the added pictures stay; only the picture changes.
 // Sends nothing.
 //   ROBOT360_DATA=<scratch> node viewer-template/serve.mjs --session <any session>          (8360)
@@ -35,9 +35,9 @@ await p.click('.fb-card .fb-retake'); await p.waitForSelector('.fb-choose .fb-ba
 await drag(800, 300, 1500, 700); await p.waitForSelector('.fb-card .fb-note'); await p.waitForTimeout(300);
 const s1 = await state();
 await p.screenshot({ path: join(SHOTS, '1_after_mark_again.png') });
-check('Retake area: note, kind, name and the added picture kept; the picture is the new part', s1.note === 'Keep me.' && s1.kind === s0.kind && s0.kind !== 'Something is wrong' && s1.name === 'Tester' && s1.extras === 1 && s1.pic !== s0.pic, JSON.stringify({ s0, s1 }));
+check('Reselect: note, kind, name and the added picture kept; the picture is the new part', s1.note === 'Keep me.' && s1.kind === s0.kind && s0.kind !== 'Something is wrong' && s1.name === 'Tester' && s1.extras === 1 && s1.pic !== s0.pic, JSON.stringify({ s0, s1 }));
 await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-// Note without a snip, then Highlight area
+// Note without a snip, then Select area
 await p.click('#fbBtn'); await p.waitForSelector('.fb-choose .fb-bar'); await p.click('.fb-bar .fb-plain'); await p.waitForSelector('.fb-card .fb-note');
 const fresh = await state();
 check('a new box starts empty (nothing carried over from before)', fresh.note === '' && fresh.name === '' && fresh.extras === 0, JSON.stringify(fresh));
@@ -45,7 +45,19 @@ await p.fill('.fb-card .fb-note', 'Written first, then a picture.');
 await p.click('.fb-card .fb-retake'); await p.waitForSelector('.fb-choose .fb-bar');
 await drag(400, 300, 900, 600); await p.waitForSelector('.fb-card .fb-note');
 const s2 = await state();
-check('Highlight area: the note kept, now with the picture', s2.note === 'Written first, then a picture.' && s2.pic > 0, JSON.stringify(s2));
+check('Select area: the note kept, now with the picture', s2.note === 'Written first, then a picture.' && s2.pic > 0, JSON.stringify(s2));
+await p.keyboard.press('Escape');
+// Remove area: the marked picture off, what was written stays; Select area is offered again
+await p.click('#fbBtn'); await p.waitForSelector('.fb-choose .fb-bar');
+await drag(300, 200, 700, 500); await p.waitForSelector('.fb-card .fb-note');
+const where = await p.evaluate(() => ({ retakeUnderPic: !!document.querySelector('.fb-inkwrap .fb-picacts .fb-retake'), removeUnderPic: !!document.querySelector('.fb-inkwrap .fb-picacts .fb-unmark'), footRetake: !!document.querySelector('.fb-foot .fb-retake') }));
+check('Reselect and Remove area sit under the marked picture, not in the footer', where.retakeUnderPic && where.removeUnderPic && !where.footRetake, JSON.stringify(where));
+await p.fill('.fb-card .fb-note', 'Remove the picture, keep me.');
+await p.screenshot({ path: join(SHOTS, '2_picture_buttons.png') });
+await p.click('.fb-card .fb-unmark'); await p.waitForSelector('.fb-card .fb-note');
+const s3 = await state(), hl = await p.evaluate(() => { const r = document.querySelector('.fb-card .fb-more .fb-retake'); return r && r.textContent; });
+check('Remove area: no picture now, the note kept, Select area offered in the Add pictures row', s3.pic === 0 && s3.note === 'Remove the picture, keep me.' && hl === 'Select area', JSON.stringify({ ...s3, hl }));
+await p.screenshot({ path: join(SHOTS, '3_after_remove_area.png') });
 await p.keyboard.press('Escape');
 check('no page errors', !errs.length, errs.join(' | '));
 await b.close();

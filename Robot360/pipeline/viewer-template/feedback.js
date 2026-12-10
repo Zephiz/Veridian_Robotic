@@ -302,7 +302,7 @@ addEventListener('keyup', ev => { if (ov) ev.stopPropagation(); }, true);
 
 // ---------------------------------------------------------------- 1-2: the picture, then the box
 let ov = null, shot = null, ctxAt = null;
-let picking = null;   // + Snip in the note box: (box, back) => ..., while another part of the screen is dragged
+let picking = null;   // + Add area in the note box: (box, back) => ..., while another part of the screen is dragged
 let extras = [];   // pictures attached to this note: { src: JPEG data URL, from: 'file', name }
 async function start() {
   if (draft) return resume();
@@ -428,7 +428,7 @@ function barBtn(cls, icon, tip, label) {
   return b;
 }
 let addOn = false;   // + is on: boxes are kept, not opened in the note
-// pic: with + Snip from the note box, the fresh picture to drag on (picking says where the box goes)
+// pic: with + Add area from the note box, the fresh picture to drag on (picking says where the box goes)
 function choose(pic0) {
   const pick = picking && pic0 ? picking : null;
   ov.replaceChildren(); ov.className = 'fb-ov fb-choose' + (pick ? ' fb-picking' : '');
@@ -454,8 +454,8 @@ function choose(pic0) {
   paste.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${BI.paste}</svg><span>Use copied picture</span>`;
   paste.onclick = () => clipPicture(true);
   // the note straight away, without a snip (Hafiz 10 Dec, feedback d662's blue box): pictures can still be pasted,
-  // dropped, attached or snipped with + Snip in the box
-  const plain = barBtn('fb-plain', 'text', 'Note without a snip: write it straight away (paste, attach or + Snip pictures there if you like)');
+  // dropped, attached or snipped with + Add area in the box
+  const plain = barBtn('fb-plain', 'text', 'Note without a snip: write it straight away (paste, attach or + Add area pictures there if you like)');
   const sep = () => mk('span', 'fb-sep');
   const noteSep = sep();   // shown with Note only: no empty gap between two dividers while nothing is kept
   bar.append(plain, sep(), snip, add, whole, noteSep, note, sep(), cancel, earlier);
@@ -636,11 +636,14 @@ function highlighter(src) {
   tools.append(...pens, mk('span', 'fb-inksep'), ...shapes, hint, mk('span', 'fb-grow'), undo, clr);
   el.append(box, tools);
   const lines = []; let cur = null;
-  const width = (w, h) => Math.max(6, Math.min(w, h) * 0.035);   // a highlighter, not a pen
+  // the pen: the shapes' colour and a little thicker than their lines (Hafiz 10 Dec: "make the highlighter smaller in
+  // size and same color"); it was a wide see-through marker
+  const width = (w, h) => Math.max(3.5, Math.min(w, h) * 0.012);
+  const solid = L => INKS[L.ink][1].replace(/[\d.]+\)$/, '0.95)');
   function stroke(c, w, h, L) {
     if (!L.pts.length) return;
     if (L.shape && L.shape !== 'pen') return shape(c, w, h, L);
-    c.lineCap = c.lineJoin = 'round'; c.strokeStyle = INKS[L.ink][1]; c.lineWidth = width(w, h);
+    c.lineCap = c.lineJoin = 'round'; c.strokeStyle = solid(L); c.lineWidth = width(w, h);
     const P = L.pts; c.beginPath(); c.moveTo(P[0][0] * w, P[0][1] * h);
     if (P.length === 1) c.lineTo(P[0][0] * w + 0.1, P[0][1] * h);   // a dot
     for (const p of P.slice(1)) c.lineTo(p[0] * w, p[1] * h);
@@ -649,7 +652,7 @@ function highlighter(src) {
   function shape(c, w, h, L) {
     const [a, b] = [L.pts[0], L.pts[L.pts.length - 1]], x0 = a[0] * w, y0 = a[1] * h, x1 = b[0] * w, y1 = b[1] * h;
     const lw = Math.max(2.5, Math.min(w, h) * 0.008);
-    c.save(); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = INKS[L.ink][1].replace(/[\d.]+\)$/, '0.95)'); c.lineWidth = lw;
+    c.save(); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = solid(L); c.lineWidth = lw;
     c.beginPath();
     if (L.shape === 'rect') c.rect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
     else if (L.shape === 'ellipse') c.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, 0, 0, Math.PI * 2);
@@ -739,10 +742,10 @@ function form(b, opt = {}) {
   const head = mk('div', 'fb-head'); head.append(mk('b', '', 'Feedback'), mk('span', 'fb-where', ctxAt.where || ctxAt.page));
   const hb = mk('button', 'fb-hide', 'Hide'); hb.type = 'button'; hb.title = 'Hide this box and keep your note: play, move or look around, then press Feedback to carry on';
   hb.onclick = hide; if (parked) hb.hidden = true;
-  // + Snip (Hafiz 10 Dec: "an option to add another snip" in the header, added as an attached image)
-  const plus = mk('button', 'fb-b fb-plus', '+ Snip'); plus.type = 'button';
-  plus.title = 'Snip another part of the screen for this note: it is added like an attached image, your note stays';
-  const x = mk('button', 'fb-x', '×'); x.type = 'button'; x.title = 'Cancel: throw this note away (Esc)'; x.onclick = close; head.append(plus, hb, x);
+  // + Add area (Hafiz 10 Dec: "an option to add another snip", added as an attached image; was + Snip)
+  const plus = mk('button', 'fb-b fb-small fb-plus', '+ Add area'); plus.type = 'button';
+  plus.title = 'Select another part of the screen for this note: it is added like an attached image, your note stays';
+  const x = mk('button', 'fb-x', '×'); x.type = 'button'; x.title = 'Cancel: throw this note away (Esc)'; x.onclick = close; head.append(hb, x);
   card.append(head);
   const body = mk('div', 'fb-body');
   const ink = image ? highlighter(image) : null;
@@ -820,18 +823,26 @@ function form(b, opt = {}) {
     thumbs.hidden = !extras.length;
     attach.disabled = plus.disabled = extras.length >= MAX_EXTRA;
   }
-  more.append(attach, file, mk('span', 'fb-dimtext fb-pastehint', 'or paste (Ctrl+V) or drop pictures here'));
+  // where each picture button sits (Hafiz 10 Dec: "the placement is weird for + snip and retake area"): Reselect and
+  // Remove area on the marked picture, under it; adding pictures in one row with the added ones under it
+  more.append(mk('span', 'fb-morelab', 'Add pictures'), plus, attach, file, mk('span', 'fb-dimtext fb-pastehint', 'or paste (Ctrl+V) or drop them here'));
   body.append(kinds, ta, name, more, thumbs, msg);
   paintExtras();
   card.append(body);
   const foot = mk('div', 'fb-foot');
   const earlier = mk('button', 'fb-b fb-link', 'Sent earlier'); earlier.type = 'button';
-  const retake = mk('button', 'fb-b fb-retake', b ? 'Retake area' : 'Highlight area'); retake.type = 'button';   // names: Hafiz 10 Dec
-  retake.title = b ? 'Mark a different part of the screen for this note (what you wrote stays)' : 'Mark a part of the screen for this note (what you wrote stays)';
+  const retake = mk('button', 'fb-b fb-small fb-retake', image ? '↺ Reselect' : 'Select area'); retake.type = 'button';   // names: Hafiz 10 Dec (were Retake area / Highlight area)
+  retake.title = image ? 'Mark a different part of the screen for this note (what you wrote stays)' : 'Mark a part of the screen for this note (what you wrote stays)';
+  // the marked picture off the note (Hafiz 10 Dec: "u cannot remove the highlighted area once taken"): what you wrote and
+  // the added pictures stay; Select area marks one again
+  const unmark = mk('button', 'fb-b fb-small fb-unmark', '× Remove area'); unmark.type = 'button'; unmark.title = 'Take the marked picture off this note (what you wrote stays)';
+  unmark.onclick = () => { carry = { note: ta.value, kind, name: name.value }; form(null, { noShot: true }); };
   const send = mk('button', 'fb-b fb-prim fb-send', 'Send'); send.type = 'button';
   retake.onclick = () => { if (!shot) return close(); carry = { note: ta.value, kind, name: name.value }; choose(); };   // the added pictures stay too (extras)
   if (!shot) retake.hidden = true;
-  foot.append(earlier, mk('span', 'fb-grow'), retake, send);
+  if (image && ink) { const pa = mk('div', 'fb-picacts'); pa.append(retake, unmark); ink.el.insertBefore(pa, ink.el.children[1]); }   // under the picture
+  else more.insertBefore(retake, more.children[1]);   // no picture yet: Select area with the other ways to add one
+  foot.append(earlier, mk('span', 'fb-grow'), send);
   card.append(foot);
   const list = mk('div', 'fb-list'); list.hidden = true; card.append(list);
   earlier.onclick = () => { list.hidden = !list.hidden; earlier.classList.toggle('on', !list.hidden); if (!list.hidden) loadList(list); };

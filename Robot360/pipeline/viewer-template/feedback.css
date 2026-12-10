@@ -202,3 +202,9 @@ body.touch .fb-ov .fb-inktools .fb-shape { width: 34px; height: 32px; }
 .fb-ov .fb-clippill:hover, .fb-ov .fb-clippill:focus-visible { background: rgba(30,60,45,.95); color: #fff; }
 .fb-ov .fb-clippill.fb-maybe { height: 32px; padding: 0 12px; border-color: rgba(255,255,255,.2); color: #cfd4dc; font-weight: 400; }
 .fb-ov .fb-clippill .fb-clipthumb { height: 32px; max-width: 56px; object-fit: cover; border-radius: 16px 6px 6px 16px; }
+/* picture buttons where they act (Hafiz 10 Dec): Retake area / Remove area under the marked picture; one Add pictures row */
+.fb-ov .fb-picacts { display: flex; gap: 6px; justify-content: center; }
+.fb-ov .fb-more { align-items: center; }
+.fb-ov .fb-morelab { font-size: 12px; font-weight: 600; color: #9aa1ad; text-transform: uppercase; letter-spacing: .04em; margin-right: 2px; }
+.fb-ov .fb-more .fb-plus { height: 26px; padding: 0 10px; font-size: 12px; }
+body.touch .fb-ov .fb-more .fb-plus { height: 32px; }

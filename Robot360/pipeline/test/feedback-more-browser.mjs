@@ -48,7 +48,7 @@ check('shapes: box, arrow and ring drawn on the picture', inked > 500 && await p
 await p.click('.fb-shape[data-shape=pen]');
 
 // 4. + Snip in the header
-check('+ Snip: in the header beside Hide', await p.evaluate(() => { const h = document.querySelector('.fb-card .fb-head'); const pl = h.querySelector('.fb-plus'), hd = h.querySelector('.fb-hide'); return pl && hd && pl.nextElementSibling === hd && /\+ Snip/.test(pl.textContent); }));
+check('+ Add area (was + Snip): in the Add pictures row, beside Attach image (Hafiz 10 Dec: moved out of the header)', await p.evaluate(() => { const m = document.querySelector('.fb-card .fb-more'); const pl = m && m.querySelector('.fb-plus'), at = m && m.querySelector('.fb-attach'); return pl && at && pl.nextElementSibling === at && /^\+ Add area$/.test(pl.textContent) && !document.querySelector('.fb-card .fb-head .fb-plus'); }));
 await p.click('.fb-plus'); await p.waitForSelector('.fb-choose.fb-picking .fb-bar');
 const pk = await p.evaluate(() => ({ hint: document.querySelector('.fb-hint').textContent, add: document.querySelector('.fb-bar .fb-add').hidden }));
 await p.screenshot({ path: join(SHOTS, '2_plus_snip_drag.png') });
