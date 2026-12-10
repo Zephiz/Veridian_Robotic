@@ -79,10 +79,22 @@ function cleanContext(c, depth = 0) {
 
 // Save one item. body: { note, kind, name, context, image: 'data:image/jpeg;base64,...' (optional),
 //   attachments: [ 'data:image/jpeg;base64,...', ... ] (optional, at most MAX_ATTACH),
-//   context.added: [ { from: 'snip' | 'file', page, where, link, at, name }, ... ] one per attachment }
+//   context.added: [ { from: 'snip' | 'file', page, where, link, at, name, caption }, ... ] one per attachment,
+//   imageCaption: a caption for the marked picture (optional) }
+// Captions (Hafiz 10 Dec: "attaching captions to the images" for changes across places): one short line per picture,
+// typed by the person, kept in pictures[<name>].caption and imageCaption.
 export const MAX_ATTACH = 8;
 const PIC = /^fb-[0-9a-z-]+\.a\d{1,2}\.jpg$/;
-const infoOf = a => { const o = {}; if (!a || typeof a !== 'object') return o; for (const k of ['from', 'page', 'where', 'link', 'at', 'name']) if (a[k] != null) o[k] = str(a[k], 500); return o; };
+// a picture's details: where it came from, its caption, and (snips) the page as it was: view, mode, open menus, device,
+// the browser's last errors, the code version (stored with the item, not shown in the box)
+const infoOf = (a, code) => {
+  const o = {}; if (!a || typeof a !== 'object') return o;
+  for (const k of ['from', 'page', 'where', 'link', 'at', 'name', 'region']) if (a[k] != null) o[k] = str(a[k], 500);
+  const c = str(a.caption, 300).trim(); if (c) o.caption = c;
+  const x = a.context && typeof a.context === 'object' ? cleanContext(a.context) : null;
+  if (x) { if (code && !x.code) x.code = cleanContext(code); o.context = x; }
+  return o;
+};
 const jpeg = v => typeof v === 'string' && v.startsWith('data:image/jpeg;base64,') ? Buffer.from(v.slice(23), 'base64') : null;
 const isJpeg = b => b && b[0] === 0xff && b[1] === 0xd8;
 export function saveFeedback(dir, body, server = {}) {
@@ -100,9 +112,11 @@ export function saveFeedback(dir, body, server = {}) {
     kind: KINDS[body.kind] ? body.kind : 'problem',
     note, name: str(body.name, 80).trim(),   // typed by the person, never filled in
     image: image ? id + '.jpg' : null,
+    ...(image && str(body.imageCaption, 300).trim() ? { imageCaption: str(body.imageCaption, 300).trim() } : {}),
     attachments: extra.map((_, i) => `${id}.a${i + 1}.jpg`),
-    pictures: Object.fromEntries(extra.map((_, i) => [`${id}.a${i + 1}.jpg`, infoOf(body.context && Array.isArray(body.context.added) ? body.context.added[i] : null)])),
-    context: cleanContext(body.context) || {},
+    pictures: Object.fromEntries(extra.map((_, i) => [`${id}.a${i + 1}.jpg`, infoOf(body.context && Array.isArray(body.context.added) ? body.context.added[i] : null, server.code)])),
+    // each picture's own context is under pictures, not repeated here
+    context: cleanContext(body.context && Array.isArray(body.context.added) ? { ...body.context, added: body.context.added.map(a => { if (!a || typeof a !== 'object') return a; const { context, ...r } = a; return r; }) } : body.context) || {},
     server: { ...server, host: os.hostname() },
   };
   if (image) writeAtomic(join(dir, id + '.jpg'), image);
@@ -178,6 +192,13 @@ export function editFeedback(dir, id, body = {}) {
     const n = `${id}.a${k}.jpg`; used.add(n); writeAtomic(join(dir, n), b);
     pictures[n] = infoOf(Array.isArray(body.addInfo) ? body.addInfo[i] : null); return n;
   });
+  // captions: { <picture name>: 'text' } for pictures it keeps (the marked one included); '' takes a caption off
+  if (body.captions && typeof body.captions === 'object') for (const [n, v] of Object.entries(body.captions)) {
+    const c = str(v, 300).trim();
+    if (n === next.image) { if (c) next.imageCaption = c; else delete next.imageCaption; }
+    else if (keep.includes(n)) { pictures[n] = { ...(pictures[n] || {}) }; if (c) pictures[n].caption = c; else delete pictures[n].caption; }
+  }
+  if (!next.image) delete next.imageCaption;
   next.attachments = [...keep, ...names]; next.pictures = pictures; next.lastPic = Math.max(k - 1, it.lastPic || 0, ...(it.attachments || []).map(num));
   next.edited = new Date().toISOString(); next.edits = (it.edits || 0) + 1;
   writeAtomic(F, JSON.stringify(next, null, 1));
@@ -208,13 +229,20 @@ export function listKept(key) {
   const D = keptDir(key), L = readJson(join(D, 'kept.json'));
   return (Array.isArray(L) ? L : []).filter(s => s && /^k\d+$/.test(s.id) && existsSync(join(D, s.id + '.jpg')));
 }
-export function addKept(key, body = {}) {
+export function addKept(key, body = {}, code = null) {   // code: the server's code version, kept with the snip
   const b = jpeg(body.image); if (!isJpeg(b)) throw Object.assign(new Error('the snip is not a JPEG'), { code: 400 });
   const L = listKept(key); if (L.length >= MAX_ATTACH) throw Object.assign(new Error(`at most ${MAX_ATTACH} snips with one note: send this one first`), { code: 400 });
   const D = keptDir(key); mkdirSync(D, { recursive: true });
   let n = L.reduce((m, s) => Math.max(m, +s.id.slice(1)), 0) + 1;
-  const s = { id: 'k' + n, ...infoOf({ ...(body.info || {}), from: 'snip' }), at: new Date().toISOString() };
+  const s = { id: 'k' + n, ...infoOf({ ...(body.info || {}), from: 'snip' }, code), at: new Date().toISOString() };
   writeAtomic(join(D, s.id + '.jpg'), b); L.push(s); writeAtomic(join(D, 'kept.json'), JSON.stringify(L, null, 1));
+  return L;
+}
+export function captionKept(key, sid, caption) {   // a caption typed under a kept snip, sent with it
+  const D = keptDir(key), L = listKept(key), s = L.find(q => q.id === sid);
+  if (!s) throw Object.assign(new Error('no snip ' + sid), { code: 404 });
+  const c = str(caption, 300).trim(); if (c) s.caption = c; else delete s.caption;
+  writeAtomic(join(D, 'kept.json'), JSON.stringify(L, null, 1));
   return L;
 }
 export function dropKept(key, sid) {
@@ -229,7 +257,8 @@ export function dropKept(key, sid) {
 // What the browser's list shows (no server facts, no context beyond the place).
 const brief = it => ({ id: it.id, created: it.created, kind: it.kind, note: it.note, name: it.name, image: !!it.image, attachments: it.attachments.length, status: it.status,
   pics: [...(it.image ? [it.image] : []), ...it.attachments], imageName: it.image || null,
-  picInfo: Object.fromEntries(it.attachments.map(a => [a, (it.pictures && it.pictures[a]) || {}])),
+  picInfo: Object.fromEntries(it.attachments.map(a => { const { context, ...f } = (it.pictures && it.pictures[a]) || {}; return [a, f]; })),   // not the stored context
+  captions: Object.fromEntries([...(it.image && it.imageCaption ? [[it.image, it.imageCaption]] : []), ...it.attachments.filter(a => it.pictures && it.pictures[a] && it.pictures[a].caption).map(a => [a, it.pictures[a].caption])]),
   edited: it.edited || null, editedAfterAnswer: !!it.editedAfterAnswer,
   statusText: STATUSES[it.status], answer: it.answer ? { reply: it.answer.reply, at: it.answer.at, earlier: !!it.answer.earlier } : null,
   page: it.context && (it.context.page || ''), where: it.context && (it.context.where || '') });
@@ -241,7 +270,8 @@ const brief = it => ({ id: it.id, created: it.created, kind: it.kind, note: it.n
 //   PUT  /api/feedback/<id>       edit it: { note, kind, name, remove: [picture names], add: [JPEG data URLs], addInfo }
 //   DELETE /api/feedback/<id>     delete it (moved to deleted/). Neither through an outside link.
 //   GET  /api/feedback/kept       this device's kept snips;  GET /api/feedback/kept/<k>.jpg  one of them
-//   POST /api/feedback/kept       keep one { image, info: { page, where, link } };  DELETE /api/feedback/kept[/<k>]
+//   POST /api/feedback/kept       keep one { image, info: { page, where, link, caption } };  DELETE /api/feedback/kept[/<k>]
+//   PATCH /api/feedback/kept/<k>  its caption { caption }
 // dir: () => folder, or null when there is no data folder (the reply says so and nothing is written)
 export async function feedbackApi(req, res, url, { dir, server = {}, noDir = '' }) {
   const p = url.pathname;
@@ -253,8 +283,9 @@ export async function feedbackApi(req, res, url, { dir, server = {}, noDir = '' 
     // "Not kept" in a wizard still asking for its data folder); only sending and reading notes need the data folder
     if (p === '/api/feedback/kept' || p.startsWith('/api/feedback/kept/')) {
       const key = deviceKey(req), k = /^\/api\/feedback\/kept\/(k\d+)(\.jpg)?$/.exec(p);
-      if (p === '/api/feedback/kept' && req.method === 'GET') return json(200, { kept: listKept(key), max: MAX_ATTACH }), true;
-      if (p === '/api/feedback/kept' && req.method === 'POST') return json(200, { ok: true, kept: addKept(key, JSON.parse((await readBody(req, 4e6)).toString('utf8') || '{}')) }), true;
+      if (p === '/api/feedback/kept' && req.method === 'GET') return json(200, { kept: listKept(key), max: MAX_ATTACH }), true;   // with each snip's context: it goes with the note
+      if (p === '/api/feedback/kept' && req.method === 'POST') { const sv = typeof server === 'function' ? server() : server; return json(200, { ok: true, kept: addKept(key, JSON.parse((await readBody(req, 4e6)).toString('utf8') || '{}'), sv && sv.code) }), true; }
+      if (req.method === 'PATCH' && k && !k[2]) return json(200, { ok: true, kept: captionKept(key, k[1], (JSON.parse((await readBody(req, 1e4)).toString('utf8') || '{}')).caption) }), true;
       if (req.method === 'DELETE' && (p === '/api/feedback/kept' || (k && !k[2]))) return json(200, { ok: true, kept: dropKept(key, k ? k[1] : null) }), true;
       if (k && k[2] && req.method === 'GET') {
         const f = join(keptDir(key), k[1] + '.jpg'); if (!existsSync(f)) return json(404, { error: 'no snip' }), true;

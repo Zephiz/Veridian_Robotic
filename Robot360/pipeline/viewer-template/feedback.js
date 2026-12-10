@@ -62,6 +62,28 @@ function viewerContext() {   // the 360 viewer and a run's viewer in the site vi
   o.where = `${o.run} · ${o.videoTime} · ${o.mode}${o.room ? ' · ' + o.room : ''}`;
   return o;
 }
+// the browser's last errors (Hafiz 10 Dec: kept with every item and snip, not shown in the box): uncaught errors,
+// failed promises and console.error, from when this script loaded (the end of the page)
+const ERRS = [];
+const pushErr = (kind, m) => { try { ERRS.push({ at: new Date().toISOString(), kind, msg: String(m == null ? '' : m).slice(0, 300) }); if (ERRS.length > 10) ERRS.shift(); } catch { } };
+addEventListener('error', e => { if (e.message) pushErr('error', e.message + (e.filename ? ` (${String(e.filename).split('/').pop()}:${e.lineno})` : '')); });
+addEventListener('unhandledrejection', e => pushErr('promise', e.reason && (e.reason.message || e.reason)));
+{ const ce = console.error; console.error = function (...a) { pushErr('console', a.map(x => x && x.message ? x.message : typeof x === 'object' ? (() => { try { return JSON.stringify(x); } catch { return String(x); } })() : String(x)).join(' ')); return ce.apply(this, a); }; }
+// what is open on the page (menus, panels, popovers), so the spot can be reopened as it was
+const OPEN = ['.tl-menu:not(.hidden)', '#speedMenu:not(.hidden)', '.r360-drop:not([hidden])', '#helpBox:not(.hidden)', '#notesPanel:not(.hidden)', '#rpPanel:not(.hidden)',
+  '#msPanel:not(.hidden)', '#tcPanel:not(.hidden)', '#noteCard', '#phoneBox:not([hidden])', '.cp-help:not([hidden])', '#newsBox:not([hidden])', '[aria-expanded="true"]', 'dialog[open]'];
+function openThings() {
+  const out = [];
+  for (const el of document.querySelectorAll(OPEN.join(','))) {
+    if (el.closest('.fb-ov') || !el.getClientRects().length) continue;
+    const owner = el.parentElement && el.parentElement.classList.contains('tl-wrap') ? el.parentElement.querySelector(':scope > button') : null;   // a menu's button
+    const lab = (owner && (owner.getAttribute('aria-label') || owner.textContent)) || el.getAttribute('aria-label') || (el.querySelector('.tl-lab, h3, b') || {}).textContent || '';
+    const name = el.id ? '#' + el.id : '.' + ([...el.classList].find(c => c !== 'panel') || el.tagName.toLowerCase());
+    out.push(name + (lab.trim() ? ` (${lab.trim().replace(/\s+/g, ' ').slice(0, 40)})` : ''));
+  }
+  return out.slice(0, 8);
+}
+const device = () => { const t = navigator.maxTouchPoints > 0, m = Math.min(screen.width, screen.height); return !t ? 'desktop' : m < 600 ? 'phone' : 'tablet'; };
 function context(region) {
   const c = {
     page: pageName(), url: location.href, title: document.title,
@@ -70,6 +92,7 @@ function context(region) {
     touch: navigator.maxTouchPoints > 0, layout: ['phone-p', 'phone-l', 'phone', 'touch'].find(k => document.body.classList.contains(k)) || 'desktop',
     language: navigator.language, region,
     pageState: String(document.body.className || '').slice(0, 300),
+    device: device(), open: openThings(), errors: ERRS.slice(-5),
   };
   try { const v = viewerContext(); if (v) Object.assign(c, v); } catch (e) { c.contextError = String(e.message || e); }
   try { if (typeof window.feedbackContext === 'function') Object.assign(c, window.feedbackContext() || {}); } catch (e) { c.contextError = String(e.message || e); }
@@ -366,7 +389,7 @@ function choose() {
       const t = mk('div', 'fb-kept'), im = mk('img'); im.src = `${API}/kept/${s.id}.jpg`; im.alt = 'Kept snip'; im.title = `Kept from ${s.page || 'a page'}${s.where && s.where !== s.page ? ' · ' + s.where : ''}`;
       const x = mk('button', 'fb-extra-x', '×'); x.type = 'button'; x.title = 'Drop this snip';
       x.onclick = async () => { await dropKept(s.id); paint(); };
-      t.append(im, x); return t;
+      t.append(im, x, capInput(s.caption, 'Caption', v => captionKeptLater(s.id, v))); return t;
     }));
     tray.hidden = !n;
   };
@@ -408,11 +431,23 @@ async function loadKept() {
 }
 async function keepSnip(src, b) {
   const c = ctxAt || context(null);
-  const info = { page: c.page, where: c.where, link: c.link || c.url, region: b ? `${Math.round(b.w)}x${Math.round(b.h)}` : 'whole screen' };
+  const region = b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) } : { whole: true, w: innerWidth, h: innerHeight };
+  // the page as it was when Feedback was pressed (view, mode, open menus, device, errors): stored, not shown
+  const info = { page: c.page, where: c.where, link: c.link || c.url, region: b ? `${region.w}x${region.h}` : 'whole screen', context: { ...c, region } };
   const r = await fetch(API + '/kept', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: src, info }) });
   const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'HTTP ' + r.status);
   kept = j.kept; paintBtn();
 }
+const capTimers = {};
+function captionKeptLater(id, caption) {   // typed under a kept snip: saved with it (on this PC) after a pause
+  const k = kept.find(q => q.id === id); if (k) k.caption = caption;
+  clearTimeout(capTimers[id]);
+  capTimers[id] = setTimeout(() => fetch(`${API}/kept/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ caption }) }).catch(() => { }), 400);
+}
+const capInput = (value, ph, onInput) => {   // a one-line caption under a picture
+  const i = mk('input', 'fb-cap'); i.type = 'text'; i.maxLength = 300; i.placeholder = ph; i.value = value || ''; i.autocomplete = 'off';
+  i.title = 'A caption for this picture: what to change here'; i.oninput = () => onInput(i.value); return i;
+};
 async function dropKept(id) {
   try { const r = await fetch(API + '/kept' + (id ? '/' + id : ''), { method: 'DELETE' }); const j = await r.json(); if (r.ok) kept = j.kept || []; } catch { }
   if (!kept.length) addOn = false;
@@ -553,6 +588,10 @@ function form(b, opt = {}) {
   const body = mk('div', 'fb-body');
   const ink = image ? highlighter(image) : null;
   if (ink) body.append(ink.el);
+  // a caption for the marked picture, when the note has more than one picture (Hafiz 10 Dec: one note, several places)
+  let imageCaption = '';
+  const mainCap = image ? capInput('', 'Caption for this picture (optional)', v => { imageCaption = v; }) : null;
+  if (mainCap) { mainCap.classList.add('fb-maincap'); body.append(mainCap); }
   else if (!opt.keptOnly) body.append(mk('div', 'fb-noshot', 'The screen picture could not be taken on this browser: the note and where you were are still sent.'));
   let kind = 'problem';
   const kinds = mk('div', 'fb-kinds');
@@ -574,7 +613,7 @@ function form(b, opt = {}) {
   // the snips kept with + (here or on other pages) go with this note, before any attached image
   if (kept.length) {
     const ks = kept.slice(0, MAX_EXTRA);
-    Promise.all(ks.map(k => keptJpeg(k).then(src => ({ src, from: 'snip', page: k.page, where: k.where, link: k.link, name: `snip from ${k.page || 'a page'}`, kid: k.id })).catch(() => null)))
+    Promise.all(ks.map(k => keptJpeg(k).then(src => ({ src, from: 'snip', page: k.page, where: k.where, link: k.link, name: `snip from ${k.page || 'a page'}`, kid: k.id, caption: k.caption || '', context: k.context })).catch(() => null)))
       .then(list => { extras = [...list.filter(Boolean), ...extras].slice(0, MAX_EXTRA); paintExtras(); });
   }
   file.onchange = async () => {
@@ -592,8 +631,11 @@ function form(b, opt = {}) {
       im.title = e.kid ? `Snip kept on ${e.page || 'a page'}${e.where && e.where !== e.page ? ' · ' + e.where : ''}` : e.name || '';
       const rm = mk('button', 'fb-extra-x', '×'); rm.type = 'button'; rm.title = e.kid ? 'Drop this snip' : 'Remove this picture';
       rm.onclick = () => { extras.splice(i, 1); if (e.kid) dropKept(e.kid); paintExtras(); };
-      t.append(im, rm); if (e.kid) t.append(mk('span', 'fb-extra-from', e.page || 'snip')); return t;
+      t.append(im, rm); if (e.kid) t.append(mk('span', 'fb-extra-from', e.page || 'snip'));
+      t.append(capInput(e.caption, 'Caption', v => { e.caption = v; if (e.kid) captionKeptLater(e.kid, v); }));
+      return t;
     }));
+    if (mainCap) mainCap.hidden = !extras.length;
     thumbs.hidden = !extras.length;
     attach.disabled = extras.length >= MAX_EXTRA;
   }
@@ -618,7 +660,8 @@ function form(b, opt = {}) {
     if (!note) { msg.className = 'fb-msg err'; msg.textContent = 'Write a few words first: what you see, and what you expected.'; ta.focus(); return; }
     if (!image && !extras.length && opt.keptOnly) { msg.className = 'fb-msg err'; msg.textContent = 'The kept snips are still loading.'; return; }
     send.disabled = true; send.textContent = 'Sending…'; msg.className = 'fb-msg'; msg.textContent = '';
-    const item = { note, kind, name: name.value.trim(), context: { ...ctxAt, region, highlights: ink ? ink.count() : 0, added: extras.map(e => ({ from: e.from, name: e.name, page: e.page, where: e.where, link: e.link })) }, image: ink ? await ink.merged() : image,
+    const item = { note, kind, name: name.value.trim(), context: { ...ctxAt, region, highlights: ink ? ink.count() : 0, added: extras.map(e => ({ from: e.from, name: e.name, page: e.page, where: e.where, link: e.link, caption: e.caption || '', context: e.context })) }, image: ink ? await ink.merged() : image,
+      imageCaption: mainCap && !mainCap.hidden ? imageCaption.trim() : '',
       attachments: extras.map(e => e.src) };
     try {
       const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) });
@@ -666,7 +709,7 @@ async function loadList(list) {
 // the item's pictures by name (an edited item's numbers can have gaps); an older server sends only counts
 const picWhat = (it, n, i) => { const f = (it.picInfo || {})[n] || {}; return f.from === 'snip' ? `snip from ${f.page || 'another page'}` : f.name ? `attached: ${f.name}` : `added picture ${i}`; };
 const picsOf = it => Array.isArray(it.pics)
-  ? it.pics.map((n, i) => ({ name: n, src: `${API}/${n}`, what: n === it.imageName ? 'the marked part of the screen' : picWhat(it, n, it.imageName ? i : i + 1) }))
+  ? it.pics.map((n, i) => ({ name: n, src: `${API}/${n}`, caption: (it.captions || {})[n] || '', what: n === it.imageName ? 'the marked part of the screen' : picWhat(it, n, it.imageName ? i : i + 1) }))
   : [...(it.image ? [{ name: it.id + '.jpg', src: `${API}/${it.id}.jpg`, what: 'the marked part of the screen' }] : []),
     ...Array.from({ length: it.attachments || 0 }, (_, i) => ({ name: `${it.id}.a${i + 1}.jpg`, src: `${API}/${it.id}.a${i + 1}.jpg`, what: `added picture ${i + 1}` }))];
 const stPill = it => { const st = mk('span', 'fb-st st-' + it.status, it.status === 'open' ? 'waiting' : it.status.replace('-', ' ')); st.title = it.statusText || ''; return st; };
@@ -707,7 +750,11 @@ function showItem(list, it) {
   const pics = picsOf(it);
   if (pics.length) {
     const g = mk('div', 'fb-dpics');
-    pics.forEach((p, i) => { const im = mk('img', i === 0 && it.image ? 'fb-dpic fb-dmain' : 'fb-dpic'); im.src = p.src; im.alt = p.what; im.title = `${p.what[0].toUpperCase() + p.what.slice(1)}: click to see it large`; im.onclick = () => lightbox(pics, i); g.append(im); });
+    pics.forEach((p, i) => {
+      const im = mk('img', i === 0 && it.image ? 'fb-dpic fb-dmain' : 'fb-dpic'); im.src = p.src; im.alt = p.caption || p.what; im.title = `${p.what[0].toUpperCase() + p.what.slice(1)}: click to see it large`; im.onclick = () => lightbox(pics, i);
+      if (!p.caption) { g.append(im); return; }
+      const f = mk('figure', 'fb-dfig' + (i === 0 && it.image ? ' fb-dmainfig' : '')); f.append(im, mk('figcaption', 'fb-dcap', p.caption)); g.append(f);
+    });
     d.append(g);
   }
   if (it.answer && it.answer.reply) {
@@ -749,7 +796,8 @@ function editItem(list, it) {
   }
   const ta = mk('textarea', 'fb-note fb-editnote'); ta.rows = 5; ta.maxLength = 4000; ta.value = it.note || '';
   const name = mk('input', 'fb-name'); name.type = 'text'; name.maxLength = 80; name.placeholder = 'Your name (optional)'; name.autocomplete = 'off'; name.value = it.name || '';
-  const pics = picsOf(it), off = new Set(), adds = [];   // adds: { src, from, name, page, where, link, kid }
+  const pics = picsOf(it), off = new Set(), adds = [];   // adds: { src, from, name, page, where, link, kid, caption, context }
+  const caps = Object.fromEntries(pics.map(p => [p.name, p.caption || '']));   // captions, changed here
   const grid = mk('div', 'fb-extras fb-editpics'), msg = mk('div', 'fb-msg');
   const say = (t, err) => { msg.className = 'fb-msg' + (err ? ' err' : ''); msg.textContent = t; };
   const nExtra = () => pics.filter(p => p.name !== it.imageName && !off.has(p.name)).length + adds.length;
@@ -761,11 +809,11 @@ function editItem(list, it) {
       const t = mk('div', 'fb-extra' + (off.has(p.name) ? ' fb-off' : '')), im = mk('img'); im.src = p.src; im.alt = p.what; im.title = p.what;
       const x = mk('button', 'fb-extra-x', off.has(p.name) ? '↺' : '×'); x.type = 'button'; x.title = off.has(p.name) ? 'Keep this picture after all' : 'Take this picture off';
       x.onclick = () => { if (off.has(p.name)) off.delete(p.name); else off.add(p.name); paint(); };
-      t.append(im, x); return t;
+      t.append(im, x); if (!off.has(p.name)) t.append(capInput(caps[p.name], 'Caption', v => { caps[p.name] = v; })); return t;
     }), ...adds.map((a, i) => {
       const t = mk('div', 'fb-extra fb-new'), im = mk('img'); im.src = a.src; im.alt = a.name; im.title = a.name + ' (new)';
       const x = mk('button', 'fb-extra-x', '×'); x.type = 'button'; x.title = 'Remove this picture'; x.onclick = () => { adds.splice(i, 1); paint(); };
-      t.append(im, x, mk('span', 'fb-extra-from', 'new')); return t;
+      t.append(im, x, mk('span', 'fb-extra-from', 'new'), capInput(a.caption, 'Caption', v => { a.caption = v; })); return t;
     }));
     const room = MAX_EXTRA - nExtra();
     attach.disabled = room <= 0;
@@ -783,7 +831,7 @@ function editItem(list, it) {
   addKept.onclick = async () => {
     for (const k of kept.filter(k => !adds.some(a => a.kid === k.id))) {
       if (nExtra() >= MAX_EXTRA) { say(`At most ${MAX_EXTRA} added pictures.`, true); break; }
-      try { adds.push({ src: await keptJpeg(k), from: 'snip', page: k.page, where: k.where, link: k.link, name: `snip from ${k.page || 'a page'}`, kid: k.id }); } catch { }
+      try { adds.push({ src: await keptJpeg(k), from: 'snip', page: k.page, where: k.where, link: k.link, name: `snip from ${k.page || 'a page'}`, kid: k.id, caption: k.caption || '', context: k.context }); } catch { }
     }
     paint();
   };
@@ -796,7 +844,8 @@ function editItem(list, it) {
     save.disabled = true; save.textContent = 'Saving…'; say('');
     try {
       const r = await fetch(`${API}/${it.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ note, kind, name: name.value.trim(), remove: [...off], add: adds.map(a => a.src), addInfo: adds.map(a => ({ from: a.from, name: a.name, page: a.page, where: a.where, link: a.link })) }) });
+        body: JSON.stringify({ note, kind, name: name.value.trim(), remove: [...off], add: adds.map(a => a.src), addInfo: adds.map(a => ({ from: a.from, name: a.name, page: a.page, where: a.where, link: a.link, caption: a.caption || '', context: a.context })),
+          captions: Object.fromEntries(pics.filter(p => !off.has(p.name) && (caps[p.name] || '') !== (p.caption || '')).map(p => [p.name, caps[p.name]])) }) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'HTTP ' + r.status);
       if (adds.some(a => a.kid)) for (const a of adds.filter(a => a.kid)) await dropKept(a.kid);   // they are on the item now
       list._items = (list._items || []).map(x => x.id === it.id ? j.item : x);
@@ -804,7 +853,7 @@ function editItem(list, it) {
     } catch (e) { save.disabled = false; save.textContent = 'Save'; say('Not saved: ' + e.message, true); }
   };
   foot.append(save, no);
-  d.append(mk('b', '', 'Edit what you sent'), kinds, ta, name, mk('div', 'fb-dimtext', 'Pictures: × takes one off, ↺ keeps it after all'), grid, more, msg, foot);
+  d.append(mk('b', '', 'Edit what you sent'), kinds, ta, name, mk('div', 'fb-dimtext', 'Pictures: a caption under each, × takes one off, ↺ keeps it after all'), grid, more, msg, foot);
   list.replaceChildren(cancel, d); list.scrollTop = 0; paint(); setTimeout(() => ta.focus(), 30);
 }
 // a picture large, over everything; pics: [{ src, what }]
@@ -816,7 +865,7 @@ function lightbox(pics, i) {
   const prev = mk('button', 'fb-lb-b fb-lb-prev', '‹'), next = mk('button', 'fb-lb-b fb-lb-next', '›'), x = mk('button', 'fb-lb-b fb-lb-x', '×');
   for (const b of [prev, next, x]) b.type = 'button';
   prev.title = 'Previous picture (←)'; next.title = 'Next picture (→)'; x.title = 'Close (Esc)';
-  const show = k => { i = (k + pics.length) % pics.length; img.src = pics[i].src; img.alt = pics[i].what; cap.textContent = pics.length > 1 ? `${i + 1} of ${pics.length} · ${pics[i].what}` : pics[i].what; };
+  const show = k => { i = (k + pics.length) % pics.length; img.src = pics[i].src; img.alt = pics[i].what; const what = pics[i].caption ? `${pics[i].caption} (${pics[i].what})` : pics[i].what; cap.textContent = pics.length > 1 ? `${i + 1} of ${pics.length} · ${what}` : what; };
   lb._step = d => show(i + d);
   prev.onclick = e => { e.stopPropagation(); show(i - 1); }; next.onclick = e => { e.stopPropagation(); show(i + 1); };
   x.onclick = e => { e.stopPropagation(); closeLb(); };

@@ -126,6 +126,11 @@ Feedback button
   saw, then reopen it and carry on where you left off.~~ Built 10 Dec (PR 85): Hide in the box's header; the button
   says "Feedback · draft" with an amber dot; leaving the page with a written draft asks first (the draft is kept on
   that page only).
+- ~~Captions on the pictures, for bulk changes across the feedback (Hafiz 10 Dec 09:14), with details for testing kept
+  automatically (Hafiz 10 Dec, Q1 yes).~~ Built 10 Dec (PR 86): a caption under each kept snip, each picture in the
+  note box and in Edit; shown under the picture in Sent earlier and in `robot360 feedback show`. Each snip also keeps
+  the page state (view, mode, open menus), the app version, the device and the last 5 browser errors, not shown in
+  the box.
 
 Sharing and access
 - JKR-facing outputs without our tools: a static viewer, an index page per site with runs by date (plan 4.8), then hosted.

@@ -58,11 +58,18 @@ if (cmd === 'statuses') {
   if (c.videoTime) console.log(`moment:   video ${c.videoTime} (frame ${c.frame}), mode ${c.mode}${c.robot ? `, robot at x ${c.robot.x_m} m, y ${c.robot.y_m} m` : ''}`);
   if (c.view) console.log(`view:     ${c.view.directionOnPlan_deg} deg on the plan, ${c.view.fromRobotForward_deg} deg from robot forward, pitch ${c.view.pitch_deg}, fov ${c.view.fov_deg}, turns ${c.view.turns}`);
   console.log(`device:   ${c.browser || ''}, ${c.layout || ''}, window ${c.window ? c.window.w + 'x' + c.window.h : '?'} @${c.pixelRatio || 1}x, screen ${c.screen ? c.screen.w + 'x' + c.screen.h : '?'}${c.touch ? ', touch' : ''}`);
+  if (c.device || (c.open && c.open.length)) console.log(`state:    ${c.device || ''}${c.open && c.open.length ? ', open: ' + c.open.join(', ') : ', nothing open'}`);
+  for (const e of c.errors || []) console.log(`error:    ${local(e.at)} ${e.kind}: ${e.msg}`);
   console.log(`region:   ${c.region ? (c.region.whole ? 'whole screen' : `${c.region.w}x${c.region.h} at ${c.region.x},${c.region.y}`) : '-'}`);
   console.log(`server:   ${s.app || ''} on ${s.host || '?'}${s.code ? `, code ${s.code.commit} (${s.code.date}) ${s.code.subject}` : ''}${s.client ? ', from ' + s.client : ''}`);
-  console.log(`picture:  ${it.image ? join(DIR, it.image) : 'none'}`);
+  console.log(`picture:  ${it.image ? join(DIR, it.image) : 'none'}${it.imageCaption ? `\n          caption: "${it.imageCaption}"` : ''}`);
   const about = f => !f ? '' : f.from === 'screen' ? 'the screen with the note box' : f.from === 'snip' ? `snip kept on ${f.page || 'another page'}${f.where && f.where !== f.page ? ' · ' + f.where : ''}${f.link ? ' ' + f.link : ''}` : 'attached: ' + (f.name || '');
-  (it.attachments || []).forEach((a, i) => { const f = (it.pictures && it.pictures[a]) || (!it.edited && c.added && c.added[i]); console.log(`added ${i + 1}:  ${join(DIR, a)}${f && about(f) ? `  (${about(f)})` : ''}`); });
+  (it.attachments || []).forEach((a, i) => { const f = (it.pictures && it.pictures[a]) || (!it.edited && c.added && c.added[i]); console.log(`added ${i + 1}:  ${join(DIR, a)}${f && about(f) ? `  (${about(f)})` : ''}`); const cap = f && f.caption; if (cap) console.log(`          caption: "${cap}"`);
+    const x = f && f.context; if (x) {   // the page as it was when this snip was kept
+      console.log(`          state:   ${[x.where, x.device, x.window && x.window.w + 'x' + x.window.h, x.view && `view ${x.view.directionOnPlan_deg} deg, pitch ${x.view.pitch_deg}, fov ${x.view.fov_deg}`, x.open && x.open.length ? 'open: ' + x.open.join(', ') : '', x.code && 'code ' + x.code.commit].filter(Boolean).join(' · ')}`);
+      if (x.link) console.log(`          link:    ${x.link}`);
+      for (const e of x.errors || []) console.log(`          error:   ${local(e.at)} ${e.kind}: ${e.msg}`);
+    } });
   if (it.edited) console.log(`edited:   ${local(it.edited)} by the sender (${it.edits || 1}x; earlier versions in ${join(DIR, 'history')})${it.editedAfterAnswer ? ', after the answer: open again' : ''}`);
   console.log(`item file: ${join(DIR, it.id + '.json')}`);
   if (it.answer) console.log(`answer:   [${it.status}] ${it.answer.reply}${it.answer.by ? ' (' + it.answer.by + ')' : ''}, ${local(it.answer.at)}`);
