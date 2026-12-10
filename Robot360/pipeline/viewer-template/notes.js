@@ -455,11 +455,57 @@ async function finishDrawing() {
     dirs, ...a,
     robot: { x: r3(fx(frame)), y: r3(fy(frame)), heading: Math.round(fh(frame) * 10) / 10 },
     snapshot: null,
+    comments: [], history: [],
   };
   openCard(n, true);
 }
 
 // ---------------- note card ----------------
+const OBS_LABEL = { present: 'still there', gone: 'gone', 'not visible': 'not visible' };
+const sevLabel = v => { const k = Number(v); return k >= 1 && k <= SEV.length ? `${k} ${SEV[k - 1]}` : String(v ?? '—'); };
+const runText = id => {
+  const S = window.__runPanel && window.__runPanel.site;
+  const r = S && S.runs && S.runs.find(q => q.id === id);
+  return r ? r.label : id;
+};
+function diffHistory(before, after, at, ptsMoved) {
+  const out = [], norm = v => v == null ? '' : v;
+  for (const k of ['category', 'status', 'severity', 'notes', 'author', 'assignee', 'due']) {
+    if (norm(before[k]) !== norm(after[k])) out.push({ at, field: k, from: before[k] ?? null, to: after[k] ?? null, by: null });
+  }
+  if (ptsMoved) out.push({ at, field: 'points', from: null, to: 'moved', by: null });
+  return out;
+}
+function formatHistory(h) {
+  const f = String(h.field || '');
+  if (f === 'created') return 'Created';
+  if (f === 'edited') return 'Edited';
+  if (f === 'raised') return `Raised in ${runText(h.to)}`;
+  if (f === 'imported') return 'Imported from run notes';
+  if (f === 'status') return `Status: ${h.from || '—'} → ${h.to || '—'}`;
+  if (f === 'category') return `Category: ${h.from || '—'} → ${h.to || '—'}`;
+  if (f === 'severity') return `Severity: ${sevLabel(h.from)} → ${sevLabel(h.to)}`;
+  if (f === 'notes') {
+    if (!h.from && h.to) return `Description added: “${String(h.to).slice(0, 60)}${String(h.to).length > 60 ? '…' : ''}”`;
+    if (h.from && !h.to) return 'Description cleared';
+    return h.to ? `Description edited: “${String(h.to).slice(0, 60)}${String(h.to).length > 60 ? '…' : ''}”` : 'Description edited';
+  }
+  if (f === 'author') return `Noted by: ${h.from || 'none'} → ${h.to || 'none'}`;
+  if (f === 'assignee') return `Assigned to: ${h.from || 'none'} → ${h.to || 'none'}`;
+  if (f === 'due') return `Due date: ${h.from || 'none'} → ${h.to || 'none'}`;
+  if (f === 'points') return 'Outline / pin moved';
+  if (f.startsWith('seen in ')) return `Marked ${OBS_LABEL[h.to] || h.to} (${runText(f.slice(8))})`;
+  return `${f}: ${h.from ?? '—'} → ${h.to ?? '—'}`;
+}
+function historyRows(n) {
+  const list = Array.isArray(n.history) && n.history.length ? n.history.slice() : (() => {
+    const out = [];
+    if (n.created) out.push({ at: n.created, field: 'created', from: null, to: n.status || 'Open', by: n.author || null });
+    if (n.updated && n.updated !== n.created) out.push({ at: n.updated, field: 'edited', from: null, to: 'updated', by: null });
+    return out;
+  })();
+  return list.reverse();
+}
 const cardEl = mk('div', 'panel hidden'); cardEl.id = 'noteCard'; document.body.appendChild(cardEl);
 cardEl.addEventListener('keydown', ev => {
   ev.stopPropagation();   // typing in the card must not drive the viewer
@@ -470,22 +516,49 @@ cardEl.addEventListener('pointerdown', ev => ev.stopPropagation());
 function openCard(n, isNew = false) {
   if (card) { if (card.note.id === n.id) return placeCard(); commitCard(); }
   if (drawing) endDrawing();
-  card = { note: n, edit: JSON.parse(JSON.stringify(n)), isNew, confirmDelete: false };
+  card = { note: n, edit: JSON.parse(JSON.stringify(n)), isNew, confirmDelete: false, tab: 'comments' };
   selectedId = n.id; buildCard(); cardEl.classList.remove('hidden'); render(); placeCard(); refreshList(); V.drawMap(); V.drawTimeline();
 }
 function closeCard() { if (card && card.editPts) setEditPts(false); card = null; cardEl.classList.add('hidden'); cardEl.innerHTML = ''; render(); refreshList(); V.drawMap(); V.drawTimeline(); }
 function cancelCard() { if (card) closeCard(); }
 function commitCard() {
   if (!card) return;
-  const { note, edit, isNew } = card, strip = o => JSON.stringify({ ...o, updated: 0 });
+  const { note, edit, isNew } = card, strip = o => JSON.stringify({ ...o, updated: 0, comments: 0, history: 0 });
   const changed = isNew || strip(note) !== strip(edit);
   localStorage.removeItem('hallway360.author');   // older viewers remembered the name; authors are typed every time now
   localStorage.setItem(LS_CAT, edit.category);
   let target = note; const moved = !!card.ptsMoved;
-  if (changed) { edit.updated = nowIso(); if (isNew) { doc.items.push(edit); target = edit; } else Object.assign(note, edit); }
+  if (changed) {
+    let t = nowIso();
+    if (note.updated && t <= note.updated) t = new Date(Date.parse(note.updated) + 1).toISOString();
+    edit.updated = t;
+    edit.comments = Array.isArray(note.comments) ? note.comments.slice() : [];
+    if (isNew) {
+      edit.history = [{ at: edit.created, field: 'created', from: null, to: edit.status, by: edit.author || null }];
+      doc.items.push(edit); target = edit;
+    } else {
+      if (note.observations) edit.observations = note.observations;
+      if (edit.status === 'Closed' && note.status === 'Closed' && note.closed) edit.closed = note.closed;
+      else if (edit.status !== 'Closed') edit.closed = null;
+      const entries = diffHistory(note, edit, edit.updated, moved);
+      edit.history = [...(Array.isArray(note.history) ? note.history : []), ...entries];
+      Object.assign(note, edit);
+    }
+  }
   closeCard();
   if (changed) { save(); refreshAll(); }
   if ((isNew || moved) && st.frame === target.frame) takeSnapshot(target);   // the picture shows the outline as it is now
+}
+function refreshCard(id) {
+  if (!card || card.note.id !== id) return;
+  const n = card.note;
+  for (const k of ['status', 'history', 'observations', 'closed', 'comments', 'updated']) {
+    if (k in n) card.edit[k] = Array.isArray(n[k]) || (n[k] && typeof n[k] === 'object') ? JSON.parse(JSON.stringify(n[k])) : n[k];
+  }
+  const segBtns = cardEl.querySelectorAll('.nc-seg:not(.nc-tabs)');
+  if (segBtns[0]) [...segBtns[0].children].forEach((b, k) => b.classList.toggle('on', STATUSES[k] === card.edit.status));
+  if (card.paintAct) card.paintAct();
+  render();
 }
 function deleteNote(n) {
   doc.items = doc.items.filter(x => x.id !== n.id);
@@ -585,6 +658,88 @@ function buildCard() {
   meta.append(mk('div', '', `Robot at x ${n.robot.x.toFixed(2)}, y ${n.robot.y.toFixed(2)} m · mapping ${(n.t + T.robotOffset).toFixed(1)} s${roomName(n) ? ' · room: ' + roomName(n) : ''}`));
   meta.append(mk('div', '', isNew ? 'New note - not saved yet' : `Created ${fmtDate(n.created)}${n.updated && n.updated !== n.created ? ' · edited ' + fmtDate(n.updated) : ''}`));
   cardEl.append(meta);
+  if (!isNew) {
+    const act = mk('div', 'nc-act');
+    const tabs = mk('div', 'seg nc-seg nc-tabs'), body = mk('div', 'nc-actbody');
+    act.append(tabs, body); cardEl.append(act);
+    const paintAct = () => {
+      if (!card) return;
+      const cur = card.note, cmts = Array.isArray(cur.comments) ? cur.comments : [], hist = historyRows(cur);
+      const tab = card.tab || 'comments';
+      tabs.innerHTML = '';
+      for (const [k, label] of [['comments', cmts.length ? `Comments (${cmts.length})` : 'Comments'], ['history', `History (${hist.length})`]]) {
+        const b = mk('button', tab === k ? 'on' : '', label); b.type = 'button';
+        b.onclick = () => { card.tab = k; paintAct(); };
+        tabs.append(b);
+      }
+      body.innerHTML = '';
+      if (tab === 'comments') {
+        const cl = mk('div', 'nc-clist');
+        if (!cmts.length) cl.append(mk('div', 'nc-cempty', 'No comments yet.'));
+        for (const c of cmts) {
+          const row = mk('div', 'nc-cmt'), ch = mk('div', 'nc-cmt-h');
+          ch.append(mk('b', '', c.by || 'Unknown'), mk('span', 'nc-cmt-meta', `${fmtDate(c.at)}${c.run ? ' · ' + runText(c.run) : ''}`));
+          row.append(ch, mk('div', 'nc-cmt-txt', c.text));
+          cl.append(row);
+        }
+        const cf = mk('div', 'nc-cform');
+        const cby = mk('input', 'nc-cby'); cby.type = 'text'; cby.placeholder = 'Your name (typed by you)'; cby.autocomplete = 'off';
+        const crow = mk('div', 'nc-crow'), ctxt = mk('input', 'nc-ctxt'); ctxt.type = 'text'; ctxt.placeholder = 'Add a comment…';
+        const cpost = mk('button', 'nc-cpost', 'Post'); cpost.type = 'button';
+        cby.oninput = () => cby.classList.remove('nc-need');
+        const submitComment = async () => {
+          const by = cby.value.trim(), text = ctxt.value.trim();
+          if (!by) { cby.classList.add('nc-need'); cby.focus(); toast('Type your name first: it is never filled in for you'); return; }
+          if (!text) { ctxt.focus(); toast('Write a comment first'); return; }
+          cpost.disabled = true;
+          try {
+            if (storage === 'file') {
+              if (pending) await flush();
+              const r = await fetch(`api/notes/${encodeURIComponent(cur.id)}/comment`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ by, text }) });
+              const j = await r.json().catch(() => ({}));
+              if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+              if (j.item) {
+                cur.comments = Array.isArray(j.item.comments) ? j.item.comments : cur.comments;
+                cur.updated = j.item.updated || cur.updated;
+              } else if (j.comment) {
+                (cur.comments = Array.isArray(cur.comments) ? cur.comments : []).push(j.comment);
+              }
+              card.edit.comments = cur.comments.slice(); card.edit.updated = cur.updated;
+              try { localStorage.setItem(LS_NOTES, JSON.stringify({ ...doc, storage })); } catch { }
+              if (window.__runPanel && window.__runPanel.loadIssues) window.__runPanel.loadIssues();
+            } else {
+              const at = nowIso(), c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at, by: by.slice(0, 80), text: text.slice(0, 2000) };
+              (cur.comments = Array.isArray(cur.comments) ? cur.comments : []).push(c);
+              cur.updated = at; card.edit.comments = cur.comments.slice(); card.edit.updated = at;
+              save();
+            }
+            cby.value = ''; ctxt.value = '';
+            paintAct(); refreshList(); toast('Comment added');
+          } catch (e) { toast('Could not save comment: ' + e.message); }
+          finally { cpost.disabled = false; }
+        };
+        cpost.onclick = submitComment;
+        ctxt.onkeydown = ev => { if (ev.key === 'Enter' && !ev.ctrlKey && !ev.metaKey) { ev.preventDefault(); submitComment(); } };
+        cby.onkeydown = ev => { if (ev.key === 'Enter' && !ev.ctrlKey && !ev.metaKey) { ev.preventDefault(); if (cby.value.trim()) ctxt.focus(); } };
+        crow.append(ctxt, cpost); cf.append(cby, crow); body.append(cl, cf);
+      } else {
+        const hl = mk('div', 'nc-clist');
+        if (!hist.length) hl.append(mk('div', 'nc-cempty', 'No history yet.'));
+        for (const h of hist) {
+          const row = mk('div', 'nc-hist');
+          row.append(mk('div', 'nc-hist-s', formatHistory(h)));
+          const parts = [fmtDate(h.at)];
+          if (h.by) parts.push('by ' + h.by);
+          if (h.run && !String(h.field || '').startsWith('seen in ')) parts.push(runText(h.run));
+          if (h.note) parts.push('— ' + h.note);
+          row.append(mk('div', 'nc-hist-m', parts.join(' · ')));
+          hl.append(row);
+        }
+        body.append(hl);
+      }
+    };
+    card.paintAct = paintAct; paintAct();
+  }
   const btns = mk('div', 'nc-btns');
   const paintBtns = () => {
     btns.innerHTML = '';
@@ -754,7 +909,7 @@ function listedItems() {   // the list with its filters, in its order (also what
   };
   return doc.items.filter(n => (!filter.status || n.status === filter.status) && (!filter.category || n.category === filter.category) && (!filter.sev || n.severity >= filter.sev)
     && (!filter.room || (filter.room === '-' ? !roomOf(n) : roomName(n) === filter.room))
-    && (!q || `#${n.num} ${n.category} ${n.notes} ${n.author} ${n.assignee || ''} ${n.status} ${roomName(n)}`.toLowerCase().includes(q))).sort(SORT[filter.sort] || SORT.time);
+    && (!q || `#${n.num} ${n.category} ${n.notes} ${n.author} ${n.assignee || ''} ${n.status} ${roomName(n)} ${(n.comments || []).map(c => `${c.by} ${c.text}`).join(' ')}`.toLowerCase().includes(q))).sort(SORT[filter.sort] || SORT.time);
 }
 const chips = ['', ...STATUSES].map(s => { const b = mk('button', 'np-chip'); b.type = 'button'; b.onclick = () => { filter.status = s; refreshList(); }; $('npFilters').append(b); return { s, b }; });
 function placeList() {
@@ -801,6 +956,7 @@ function itemEl(n) {
   if (n.assignee) l3.append(mk('span', 'np-by', '→ ' + n.assignee));
   if (n.due) { const d = mk('span', 'np-due' + (overdue(n) ? ' late' : ''), (overdue(n) ? 'overdue ' : 'due ') + fmtDue(n.due)); l3.append(d); }
   const rn = roomName(n); if (rn) l3.append(mk('span', 'np-room', rn));
+  if (n.comments && n.comments.length) { const cm = mk('span', 'np-cmt', `💬 ${n.comments.length}`); cm.title = `${n.comments.length} comment${n.comments.length === 1 ? '' : 's'}`; l3.append(cm); }
   body.append(l1, l2, l3); it.append(th, body);
   it.onclick = () => jumpTo(n, true);
   return it;
@@ -972,6 +1128,7 @@ async function printReport() {
     const r = mk('tr'), pic = mk('td');
     if (thumbSrc(n)) { const im = mk('img', 'ps-thumb'); im.src = thumbSrc(n); pic.append(im); }
     const note = mk('td'); note.append(mk('b', '', `${n.category} · ${n.severity} ${SEV[n.severity - 1]}`), mk('div', '', n.notes || '(no description)'));
+    for (const c of n.comments || []) note.append(mk('div', 'ps-dim', `${c.by} (${fmtDate(c.at)}): ${c.text}`));
     const stc = mk('td'); stc.append(mk('div', '', n.status));
     if (n.due) stc.append(mk('div', overdue(n) ? 'ps-late' : '', `${overdue(n) ? 'Overdue' : 'Due'} ${fmtDue(n.due)}`));
     const ppl = mk('td'); if (n.author) ppl.append(mk('div', '', 'Noted by ' + n.author)); if (n.assignee) ppl.append(mk('div', '', 'Assigned to ' + n.assignee));
@@ -989,14 +1146,17 @@ const localTime = iso => { const d = new Date(iso); if (isNaN(d)) return iso || 
 function exportCsv() {
   const cell = (v, text) => { let s = v === null || v === undefined ? '' : String(v); if (text && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const head = ['number', 'category', 'status', 'severity', 'severity_label', 'notes', 'noted_by', 'assigned_to', 'due', 'room', 'created', 'updated', 'video_time', 'video_seconds', 'frame',
-    'mapping_seconds', 'pinned_to', 'surface', 'x_m', 'y_m', 'z_m', 'robot_x_m', 'robot_y_m', 'robot_heading_deg', 'picture', 'open_link'];
+    'mapping_seconds', 'pinned_to', 'surface', 'x_m', 'y_m', 'z_m', 'robot_x_m', 'robot_y_m', 'robot_heading_deg', 'picture', 'open_link', 'comments_count', 'comments', 'history_count'];
   const rows = [head.join(',')];
   for (const n of [...doc.items].sort((a, b) => a.num - b.num)) {
     const w = n.anchor === 'world' && n.world ? n.world : null;
+    const cmts = Array.isArray(n.comments) ? n.comments : [], hist = Array.isArray(n.history) ? n.history : [];
+    const cmtText = cmts.map(c => `${localTime(c.at)} ${c.by}: ${c.text}`).join(' | ');
     rows.push([cell(n.num), cell(n.category, 1), cell(n.status), cell(n.severity), cell(SEV[n.severity - 1]), cell(n.notes, 1), cell(n.author, 1), cell(n.assignee, 1), cell(n.due), cell(roomName(n), 1), cell(localTime(n.created)), cell(localTime(n.updated)),
       cell(fmt(n.t)), cell(n.t.toFixed(2)), cell(n.frame), cell((n.t + T.robotOffset).toFixed(2)), cell(w ? 'building' : 'moment only'), cell(w ? surfaceText(n) : ''),
       cell(w ? w.c[0] : ''), cell(w ? w.c[1] : ''), cell(w ? w.c[2] : ''), cell(n.robot.x), cell(n.robot.y), cell(n.robot.heading),
-      cell(n.snapshot && !n.snapshot.startsWith('data:') ? n.snapshot.replace(/\//g, '\\') : ''), cell(`${location.origin}/#note=${n.num}`)].join(','));
+      cell(n.snapshot && !n.snapshot.startsWith('data:') ? n.snapshot.replace(/\//g, '\\') : ''), cell(`${location.origin}/#note=${n.num}`),
+      cell(cmts.length), cell(cmtText, 1), cell(hist.length)].join(','));
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
@@ -1012,6 +1172,8 @@ function normalize(j) {
   for (const n of j.items || []) {
     if (!n || !n.id || !Array.isArray(n.dirs) || !n.dirs.length) continue;
     d.items.push({ status: 'Open', severity: 2, notes: '', author: '', assignee: '', due: '', category: 'Observation', anchor: 'moment', snapshot: null, ...n,
+      comments: Array.isArray(n.comments) ? n.comments : [],
+      history: Array.isArray(n.history) ? n.history : [],
       frame: clampF(n.frame | 0), t: +n.t || (n.frame | 0) / FPS, robot: n.robot || { x: r3(fx(clampF(n.frame | 0))), y: r3(fy(clampF(n.frame | 0))), heading: 0 } });
   }
   if (j.updated) d.updated = j.updated;
@@ -1067,7 +1229,7 @@ function openFromHash() {   // ...index.html#note=3 opens note 3
 addEventListener('hashchange', openFromHash);
 
 window.__notes = { get doc() { return doc; }, get wallGrid() { return wallGrid; }, occluded, get storage() { return storage; }, get shown() { return shown; }, get card() { return card; }, get drawing() { return drawing; },
-  refresh: refreshAll, listedItems, printReport, get filter() { return filter; }, roomName,
+  refresh: refreshAll, refreshCard, listedItems, printReport, get filter() { return filter; }, roomName,
   cloudReady, camAt, raycast, anchor,
   // the lidar cloud (Float32Array x, y, z in metres, map frame) once loaded, for measure.js
   get cloud() { return cloud; },

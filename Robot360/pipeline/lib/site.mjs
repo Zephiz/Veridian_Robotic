@@ -188,7 +188,10 @@ function importNotes(dir, site, runs, log) {
     for (const c of a.categories || []) if (c && c.name && !doc.categories.some(x => x.name === c.name)) doc.categories.push(c);
     for (const note of a.items) {
       if (!note || !note.id || seen.has(note.id) || doc.items.some(x => x.id === note.id)) { seen.add(note && note.id); continue; }
-      const it = { ...note, site: site.id, floor: r.floor, firstRun: r.id, observations: [], history: [{ at: new Date().toISOString(), field: 'imported', from: null, to: `annotations.json of ${r.id}`, by: null }], closed: null };
+      const prevHist = Array.isArray(note.history) ? note.history : [];
+      const it = { ...note, site: site.id, floor: r.floor, firstRun: r.id, observations: [],
+        comments: Array.isArray(note.comments) ? note.comments : [],
+        history: [...prevHist, { at: new Date().toISOString(), field: 'imported', from: null, to: `annotations.json of ${r.id}`, by: null }], closed: null };
       if (doc.items.some(x => x.num === it.num)) it.num = doc.items.reduce((m, x) => Math.max(m, x.num || 0), 0) + 1;
       if (it.status === 'Closed') it.closed = { run: r.id, date: it.updated || it.created || null, by: null, note: 'closed before the site existed' };
       const snap = join(r.viewer, 'data', 'snapshots', `${note.id}.jpg`);
@@ -245,9 +248,9 @@ export function observe(it, { run, state, by, note }) {
 }
 export function closeIssue(it, { run, by, note }) {
   const e = OBSERVE_ERR(by); if (e) throw new Error(e);
-  const at = new Date().toISOString();
-  (it.history = it.history || []).push({ at, field: 'status', from: it.status, to: 'Closed', by: String(by).trim(), run });
-  it.status = 'Closed'; it.closed = { run, date: at, by: String(by).trim(), note: String(note || '').trim() }; it.updated = at;
+  const at = new Date().toISOString(), n = String(note || '').trim();
+  (it.history = it.history || []).push({ at, field: 'status', from: it.status, to: 'Closed', by: String(by).trim(), run, ...(n ? { note: n } : {}) });
+  it.status = 'Closed'; it.closed = { run, date: at, by: String(by).trim(), note: n }; it.updated = at;
 }
 export function reopenIssue(it, { run, by, note }) {
   const e = OBSERVE_ERR(by); if (e) throw new Error(e);
@@ -255,10 +258,20 @@ export function reopenIssue(it, { run, by, note }) {
   (it.history = it.history || []).push({ at, field: 'status', from: it.status, to: 'Open', by: String(by).trim(), run, note: String(note || '').trim(), was: it.closed });
   it.status = 'Open'; it.closed = null; it.updated = at;
 }
+export function addComment(it, { run, by, text }) {
+  const e = OBSERVE_ERR(by); if (e) throw Object.assign(new Error(e), { code: 400 });
+  const msg = String(text || '').trim();
+  if (!msg) throw Object.assign(new Error('write a comment first'), { code: 400 });
+  const at = new Date().toISOString();
+  const c = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at, by: String(by).trim().slice(0, 80), text: msg.slice(0, 2000), ...(run ? { run } : {}) };
+  (it.comments = Array.isArray(it.comments) ? it.comments : []).push(c);
+  it.updated = at;
+  return c;
+}
 
 // Fields a viewer may change on an issue raised in another run (geometry and frame stay with the run that raised it)
 const SHARED_FIELDS = ['category', 'status', 'severity', 'notes', 'author', 'title', 'assignee', 'due'];
-const SITE_FIELDS = ['site', 'floor', 'firstRun', 'observations', 'history', 'closed'];
+const SITE_FIELDS = ['site', 'floor', 'firstRun', 'observations', 'history', 'comments', 'closed'];
 // The 360 viewer's notes file, as seen from run R: issues on its floor raised in R or earlier. World-pinned issues from
 // earlier runs get this run's nearest frame and a view that points at them; moment-only ones show only in their own run.
 export function notesForRun(site, doc, R, T) {
@@ -293,7 +306,10 @@ export function applyNotesFromRun(site, doc, R, body) {
     if (!it) {
       const clean = { ...n }; delete clean.siteState; delete clean.fromRun;
       if (doc.items.some(x => x.num === clean.num)) clean.num = doc.items.reduce((m, x) => Math.max(m, x.num || 0), 0) + 1;
-      doc.items.push({ ...clean, site: site.id, floor: R.floor, firstRun: R.id, observations: [], history: [{ at: now, field: 'raised', from: null, to: R.id, by: null }], closed: clean.status === 'Closed' ? { run: R.id, date: now, by: null, note: '' } : null });
+      doc.items.push({ ...clean, site: site.id, floor: R.floor, firstRun: R.id, observations: [],
+        comments: Array.isArray(clean.comments) ? clean.comments : [],
+        history: [{ at: now, field: 'raised', from: null, to: R.id, by: clean.author || null }],
+        closed: clean.status === 'Closed' ? { run: R.id, date: now, by: null, note: '' } : null });
       continue;
     }
     const own = it.firstRun === R.id;
@@ -302,9 +318,17 @@ export function applyNotesFromRun(site, doc, R, body) {
     const newer = String(n.updated || '') > String(it.updated || '');
     const fields = !newer ? (own ? ['snapshot', 'snapVer'].filter(k => k in n) : [])
       : own ? Object.keys(n).filter(k => !SITE_FIELDS.includes(k) && k !== 'siteState' && k !== 'fromRun') : [...SHARED_FIELDS.filter(k => k in n), 'updated'];
+    const TRACKED = ['category', 'status', 'severity', 'notes', 'author', 'assignee', 'due'];
+    const norm = v => v == null ? '' : v;
+    let ptsMoved = false;
     for (const k of fields) {
       if (JSON.stringify(it[k]) === JSON.stringify(n[k])) continue;
-      if (['category', 'status', 'severity', 'notes'].includes(k)) (it.history = it.history || []).push({ at: now, field: k, from: it[k] ?? null, to: n[k], by: null, run: R.id });
+      if (TRACKED.includes(k)) {
+        if (norm(it[k]) !== norm(n[k])) (it.history = it.history || []).push({ at: now, field: k, from: it[k] ?? null, to: n[k] ?? null, by: null, run: R.id });
+      } else if (own && (k === 'world' || k === 'dirs') && !ptsMoved) {
+        ptsMoved = true;
+        (it.history = it.history || []).push({ at: now, field: 'points', from: null, to: 'moved', by: null, run: R.id });
+      }
       if (k === 'status' && n[k] === 'Closed' && !it.closed) it.closed = { run: R.id, date: now, by: null, note: 'closed on the note card (no name typed)' };
       if (k === 'status' && n[k] !== 'Closed' && it.closed) it.closed = null;
       it[k] = n[k];
@@ -342,8 +366,12 @@ export function renderReport(site, doc, runId, { base = '/' } = {}) {
   const open = rows.filter(x => x.v.state !== 'new' && !x.v.closedBefore && !x.v.closedHere && !isMeas(x.it)), meas = rows.filter(x => isMeas(x.it) && x.v.state === 'new');
   const prev = site.runs.filter(r => r.floor === R.floor && r.route === R.route && r.start < R.start).at(-1);
   const thumb = it => it.snapshot && !String(it.snapshot).startsWith('data:image') ? `<img class="th" src="${base}run/${esc(R.id)}/${esc(it.snapshot)}" alt="">` : '<div class="th none">no picture</div>';
-  const issueRow = ({ it, v }, extra) => `<tr><td>${thumb(it)}</td><td><a href="${base}run/${esc(R.id)}/#note=${it.num}">#${it.num}</a></td><td>${esc(it.category)}<div class="dim">${esc(SEV[(it.severity || 1) - 1] || '')}</div></td>
-    <td>${esc(it.notes || '')}${it.author ? `<div class="dim">noted by ${esc(it.author)}</div>` : ''}</td>${extra(it, v)}</tr>`;
+  const issueRow = ({ it, v }, extra) => {
+    const cmts = Array.isArray(it.comments) ? it.comments : [], shown = cmts.slice(-3);
+    const cmtHtml = cmts.length ? `<div class="dim">${cmts.length > 3 ? `+${cmts.length - 3} earlier comment${cmts.length - 3 === 1 ? '' : 's'} · ` : ''}${shown.map(c => `${esc(c.by)}: ${esc(c.text)}`).join(' · ')}</div>` : '';
+    return `<tr><td>${thumb(it)}</td><td><a href="${base}run/${esc(R.id)}/#note=${it.num}">#${it.num}</a></td><td>${esc(it.category)}<div class="dim">${esc(SEV[(it.severity || 1) - 1] || '')}</div></td>
+    <td>${esc(it.notes || '')}${it.author ? `<div class="dim">noted by ${esc(it.author)}</div>` : ''}${cmtHtml}</td>${extra(it, v)}</tr>`;
+  };
   const table = (title, list, head, extra, empty) => `<h2>${title} <span class="n">${list.length}</span></h2>` + (list.length ? `<table class="iss"><tr><th></th><th>#</th><th>Category</th><th>Note</th>${head}</tr>${list.map(x => issueRow(x, extra)).join('')}</table>` : `<p class="dim">${empty}</p>`);
   const stopRows = Rt.stops.map(s => { const m = R.stops.find(q => q.n === s.n);
     return `<tr class="${m ? '' : 'miss'}"><td>${s.n}</td><td>${s.name ? esc(s.name) : '<span class="dim">not named</span>'}</td><td>${m ? 'reached' : '<b>missed</b>'}</td><td>${m ? fmtT(m.t) : ''}</td><td>${m ? (m.d * 100).toFixed(0) + ' cm' : ''}</td>

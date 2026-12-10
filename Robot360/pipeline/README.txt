@@ -156,6 +156,9 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              test\nav-browser.mjs on the same site: the Robot360 bar on every page (order, current, greyed), Back to
                              the same moment and direction from site, compare and report, Share menu one option at a time, Open 360
                              per run and stop, phones / tablets folded, and with --wizard the wizard's bar (57)
+                             test\comments-history-browser.mjs on the same site: Comments and History tabs on the note card,
+                             typed names never remembered, live Inspection sync, site page issue drawer, run report, print and CSV (19)
+    test\comments-history.mjs  (test:quick, no fixtures) note/issue comments and change history in lib\site.mjs and viewer-template\serve.mjs (16)
     test\bim-run003.mjs      BIM import on a stand-in office model (9 checks); test\bim-browser.mjs aligns and checks it, with the ruler, phones and tablet (19)
   test\pano-standin.mjs      a STAND-IN 360 video rendered from the lidar, for cloud machines without the real video
   The public-dataset converter and its own checks: ..\..\tools\public-datasets\README.txt
