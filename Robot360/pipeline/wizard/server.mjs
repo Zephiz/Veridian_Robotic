@@ -563,7 +563,7 @@ async function afterHop(maxMs = 150000) { const t = Date.now(); while (existsSyn
 
 // ---------- actions ----------
 const actions = {
-  async status() { return { ble: BLE_SETUP, dataRoot: DATA_ROOT, dataSource: DATA_SOURCE, dataCandidates: DATA_CANDIDATES, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now(), nav: NAVLOG ? navText(NAVLOG.state()) : null }, x5: { ...X5S, now: Date.now() }, sites: siteNames(), library: library() }; },
+  async status() { return { busyWith: [...INFLIGHT.keys()], restartBlock: busyNow(), ble: BLE_SETUP, dataRoot: DATA_ROOT, dataSource: DATA_SOURCE, dataCandidates: DATA_CANDIDATES, sessions: listSessions(), job: jobView(), processing: procView(), conn: { ...CONN, now: Date.now(), nav: NAVLOG ? navText(NAVLOG.state()) : null }, x5: { ...X5S, now: Date.now() }, sites: siteNames(), library: library() }; },
 
   // robot check: answers on its app port (position, battery, localisation), read-only
   async check() {
@@ -1151,14 +1151,29 @@ const server = http.createServer(async (req, res) => {
     let body = '';
     for await (const c of req) body += c;
     const quiet = ['status', 'restart', 'quit', 'navOpen', 'whatsNew'].includes(m[1]);    // everything else counts as the wizard being busy
-    if (!quiet) inflight++;
-    let r; try { r = await actions[m[1]](body ? JSON.parse(body) : {}); } finally { if (!quiet) inflight--; }
+    if (!quiet) { inflight++; INFLIGHT.set(m[1], (INFLIGHT.get(m[1]) || 0) + 1); }
+    let r; try { r = await actions[m[1]](body ? JSON.parse(body) : {}); }
+    finally { if (!quiet) { inflight--; const n = INFLIGHT.get(m[1]) - 1; if (n > 0) INFLIGHT.set(m[1], n); else INFLIGHT.delete(m[1]); } }
     send(200, r);
   } catch (e) { send(200, { ok: false, error: e.message }); }
 });
 
 // ---------- Update & restart (Hafiz 8 Dec): git pull, then this server starts again with the new code ----------
 let inflight = 0;      // buttons still being answered (collect, robot copies, checks…)
+const INFLIGHT = new Map();   // which ones: action name -> how many
+// Only work that a restart would cut off halfway holds up Update & restart and Quit (Hafiz 10 Dec: "its for dangerous
+// actions like creating, deleting or processing. checking is harmless to restart"). These only read, so a restart
+// just drops their answer (the page reloads); anything not listed here (copies, collect, new session, map changes,
+// recording start/stop, the X5, which may switch this computer's Wi-Fi) still holds it up.
+const HARMLESS = new Set(['check', 'activeMap', 'robotMaps', 'mapPicture', 'camsStatus', 'runStatus', 'runAttempt', 'bagStatus', 'viewerLink',
+  'lastResult', 'openResult', 'outside', 'freshList', 'checkFolders', 'checkFiles', 'preflight', 'checkExport', 'open', 'recentVideos']);
+const RISKY_NAME = { collect: 'collecting the files', copyIn: 'a copy into the session', bagCopy: 'copying the robot recording', copyMap: 'copying the map',
+  x5: 'an X5 command (it can switch this computer to the X5 Wi-Fi)', newSession: 'creating a session', editSession: 'changing a session',
+  freshDelete: 'deleting files', runStart: 'starting the recording', runStop: 'stopping the recording', runDiscard: 'setting a run aside',
+  camsStart: 'starting the cameras', camsStop: 'stopping the cameras', bagStart: 'starting the robot recording', bagStop: 'stopping the robot recording',
+  processStart: 'starting processing', processStop: 'stopping processing', mapSave: 'saving a map', mapUse: 'switching the map', mapAlign: 'aligning a map',
+  mapAccept: 'accepting a map', setDataRoot: 'setting the data folder', setWorkDir: 'setting the temp folder', saveNotes: 'saving notes', pickFile: 'a file picker' };
+const riskyNow = () => [...INFLIGHT.keys()].filter(k => !HARMLESS.has(k));
 function restartNow() {
   console.log('\nRestarting the wizard with the latest code…\n');
   server.close();
@@ -1170,7 +1185,7 @@ function restartNow() {
 }
 // what would be cut off if the server stopped now (Update & restart and Quit both refuse while there is something)
 const busyNow = () => proc.proc ? `${proc.only ? 'Stitching' : 'Processing'} ${proc.session} is running` : job && job.state === 'copying' ? 'Files are being copied into the session'
-  : CONN.recording || X5S.recording ? 'A run is recording' : inflight > 0 ? 'The wizard is still busy with a button (collecting, a check or a copy)' : null;
+  : CONN.recording || X5S.recording ? 'A run is recording' : riskyNow().length ? `The wizard is still busy with ${riskyNow().map(k => RISKY_NAME[k] || k).join(', ')}` : null;
 actions.restart = async () => {
   const busy = busyNow();
   if (busy) return { ok: false, error: `${busy}: update and restart once it has finished or been stopped.` };

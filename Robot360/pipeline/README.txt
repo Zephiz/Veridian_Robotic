@@ -101,6 +101,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
   test\feedback-captions-browser.mjs  a caption under each kept snip and picture: kept with the snip, shown in the note box,
                              saved per picture, shown in Sent earlier, changed in Edit; each snip keeps what was open,
                              the app version, the device and the last browser errors (stored, not shown)
+  test\wizard-restart-busy.mjs  what holds up Update & restart: a running check does not, an X5 command does (reads
+                             /api/status only, never restarts)
   test\wizard-opening-browser.mjs  the wizard's Results buttons while they wait: "Starting the 360 viewer…" until the
                              viewer answers, What's new still opens meanwhile (the opening is stood in for)
   test\feedback-wizard-picture-browser.mjs  the wizard's Feedback picture matches the page (closed <details> not drawn,
