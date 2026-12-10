@@ -45,7 +45,7 @@
 /* the floor: tabs (with the open issues of each floor), how many runs */
 .sp-floorbar { display: flex; align-items: center; gap: 12px; min-height: 32px; }
 .sp-floorbar .dim { margin-left: auto; font-size: 12px; white-space: nowrap; }
-.floorTabs, .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid var(--line); flex-wrap: wrap; }
+.sv-page .floorTabs, .sv-page .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid var(--line); flex-wrap: wrap; }
 .sv-page .floorTabs button, .sv-page .seg button { height: 28px; border: 0; background: none; border-radius: 7px; padding: 0 12px; color: var(--dim); font-weight: 500; }
 .sv-page .floorTabs button:hover, .sv-page .seg button:hover { background: rgba(255,255,255,.08); color: var(--fg); }
 .sv-page .floorTabs button.on, .sv-page .seg button.on { background: var(--acc); color: #001522; font-weight: 600; }
@@ -168,10 +168,13 @@ table.iss td.empty { padding: 12px 0; border-top: 0; }
 
 /* ---- run panel (inside a run's 360 viewer) ---- */
 #rpBar { position: fixed; top: 44px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; align-items: center; padding: 5px 8px; z-index: 4; max-width: calc(100vw - 700px); min-width: 320px; flex-wrap: wrap; justify-content: center; }
-#rpBar .lvl { font-weight: 600; padding: 0 4px; } #rpBar .sep { width: 1px; height: 20px; background: var(--line); }
+#rpBar .sep { width: 1px; height: 20px; background: var(--line); }
 #rpBar button, #rpBar a.sv-btn, #rpPanel button { height: 26px; padding: 0 8px; font-size: 12px; display: inline-flex; align-items: center; text-decoration: none; }
 #rpBar .runchip.cur { background: var(--acc); color: #001522; border-color: var(--acc); }
 #rpBar .runchip.far { opacity: .45; }
+/* the floor on the plan's header (run-panel.js floorPick): a name, or a menu when the site has more floors */
+#mapPanel .rp-floor { font-weight: 600; font-size: 12.5px; color: var(--fg); white-space: nowrap; }
+#mapPanel select.rp-floor { height: 24px; padding: 0 22px 0 8px; border-radius: 7px; max-width: 150px; }
 #rpPanel { position: fixed; right: 12px; width: 330px; display: flex; flex-direction: column; z-index: 4; }
 #rpPanel .hdr { align-items: center; } #rpList { overflow-y: auto; padding: 0 10px 10px; flex: 1; }
 #rpPanel input[type=text] { width: 100%; height: 28px; background: rgba(255,255,255,.07); color: var(--fg); border: 1px solid var(--line); border-radius: 7px; padding: 0 8px; font: inherit; user-select: text; }

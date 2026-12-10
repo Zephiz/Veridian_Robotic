@@ -48,6 +48,12 @@ being answered (/feedback). Struck through once answered.
   menu (number of icons), so switching between them doesn't feel odd: fold the cloud's extra icons into the menu.~~
   Fixed 9 Dec: both rails have 10 buttons; the cloud's Robot / Free / Top are one View menu, what is drawn one Show
   menu, Measure takes Note's place, the LAS download moved into Share.
+- ~~fb-20261210-082948-6d7d (10 Dec 08:29, site viewer run page, floor plan): "include floor level so later we could
+  jump between floor".~~ Improved 10 Dec (PR 82): the floor's name is on the plan's header; with more floors it is a
+  menu that opens the newest run of the floor you pick (run-panel.js floorPick).
+- ~~fb-20261210-083118-e394 (10 Dec 08:30, site viewer run page, a note's card): "In progress" was cut off and the
+  three-part Status pill had an odd middle button.~~ Fixed 10 Dec (PR 82): segmented buttons are joined, rounded at
+  the ends only, labels on one line (layout.css; site.css's .seg frame no longer leaks into the run pages).
 
 ## After the demo
 
