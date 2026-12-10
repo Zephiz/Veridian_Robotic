@@ -65,6 +65,12 @@ being answered (/feedback). Struck through once answered.
 - ~~fb-20261210-113041-a131 (10 Dec 11:30, site viewer run page, measuring bar): "similar section issue with the one in
   notes that u have fixed": Free / Level / Vertical, the middle one oddly shaped.~~ Fixed 10 Dec (PR 88): one joined
   row like a note's Status row.
+- ~~fb-20261210-133038-d662 (10 Dec 13:30, 360 viewer, the Feedback marking bar, another laptop): "if the user has
+  images in their clipboard, give users the option to immediately use that image in the feedback rather than requiring
+  another snippet of the screen".~~ Built 10 Dec (PR 89; Hafiz 13:32-13:33: the blue box = a button that opens the note
+  without snipping, "show a pill below so users can click that as main image"): a "Use copied picture" pill with its
+  preview under the bar while a picture is copied (without a preview where the browser has to ask first); Ctrl+V or a
+  drop while marking does the same; a left-most bar button opens the note without a snip.
 
 ## After the demo
 

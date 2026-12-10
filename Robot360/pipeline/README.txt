@@ -102,6 +102,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              the app version, the device and the last browser errors (stored, not shown)
   test\wizard-opening-browser.mjs  the wizard's Results buttons while they wait: "Starting the 360 viewer…" until the
                              viewer answers, What's new still opens meanwhile (the opening is stood in for)
+  test\feedback-clipboard-browser.mjs  a copied picture: the pill under the marking bar (with its preview) only while
+                             one is copied, it becomes the note's picture; Ctrl+V while marking; Note without a snip
   test\feedback-more-browser.mjs  paste and drop a picture, shapes in the highlighter, + Snip in the box header, Feedback
                              on the open box (a second box; the first comes back as it was), paste in Edit
   test\feedback-hide-browser.mjs  Hide in the Feedback box: the note is kept while the page is used, Feedback carries on
