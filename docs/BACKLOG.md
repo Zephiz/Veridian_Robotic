@@ -71,6 +71,12 @@ being answered (/feedback). Struck through once answered.
   without snipping, "show a pill below so users can click that as main image"): a "Use copied picture" pill with its
   preview under the bar while a picture is copied (without a preview where the browser has to ask first); Ctrl+V or a
   drop while marking does the same; a left-most bar button opens the note without a snip.
+- ~~fb-20261210-133840-a519 (10 Dec 13:38, Capture Wizard step 5): "when i click feedback this is what i see" (and "but
+  when i scroll down, it works properly"): the Feedback picture drew the closed "How it works" and site "change" texts
+  over the page.~~ Fixed 10 Dec (PR 90): feedback.js draws only the summary of a closed <details> and skips what the
+  browser hides with content-visibility (checkVisibility).
+- ~~fb-20261210-134001-5fca (10 Dec 13:40, Capture Wizard, the Feedback box): "you dont need to add snip or hide button
+  here in thank you".~~ Fixed 10 Dec (PR 90): the Thank-you box has only ×, Sent earlier and Close.
 
 ## After the demo
 

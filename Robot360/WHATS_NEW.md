@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- Feedback: the picture of the wizard no longer shows hidden texts ("How it works", "change") drawn over the page, and the Thank-you box has no + Snip or Hide.
 - A route run's 360 view and floor plan now end where the robot finishes its route, also on runs without a navigation log (9 Dec): driving the robot back afterwards is left out.
 - Feedback: copied a picture (e.g. with the Snipping Tool)? A "Use copied picture" pill under the bar makes it the note's picture, no snip needed (Ctrl+V does it too). The new left-most button opens the note without a snip.
 - Wizard: Open 360 viewer and Open site show "Starting…" with a spinner until the viewer is up, and What's new and the other buttons keep working meanwhile.
