@@ -275,6 +275,7 @@ addEventListener('keyup', ev => { if (ov) ev.stopPropagation(); }, true);
 let ov = null, shot = null, ctxAt = null;
 let extras = [];   // pictures attached to this note: { src: JPEG data URL, from: 'file', name }
 async function start() {
+  if (draft) return resume();
   if (ov || away) return;
   away = { el: document.activeElement }; extras = [];
   btn.classList.add('on');
@@ -292,6 +293,7 @@ async function start() {
 }
 function close() {
   closeLb(); if (ov) ov.remove(); ov = null; shot = null; extras = []; removeEventListener('keydown', keys, true);
+  draft = null; paintBtn();
   const el = away && away.el;   // the focus back where it was, the page not told it ever left (not to the button)
   try { if (el && el !== document.body && el !== btn && el.isConnected && el.focus) el.focus({ preventScroll: true }); } catch { }
   away = null;
@@ -420,8 +422,11 @@ async function keptJpeg(s) {   // a kept snip as a data URL, to go with the note
   const r = await fetch(`${API}/kept/${s.id}.jpg`, { cache: 'no-store' }); if (!r.ok) throw new Error('snip ' + s.id + ' is gone');
   const b = await r.blob(); return await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); });
 }
-function paintBtn() {   // the count of kept snips on the Feedback button
+function paintBtn() {   // the count of kept snips on the Feedback button; "draft" while a note is hidden
   if (!btn) return;
+  btn.classList.toggle('fb-draft', !!draft);
+  const lab = btn.querySelector('.fb-btn-lab'); if (lab) lab.textContent = draft ? 'Feedback · draft' : 'Feedback';
+  btn.title = draft ? 'Your note is kept: press to carry on writing it' : 'Feedback: mark something on the screen and tell us about it (a problem, an idea or a question)';
   let b = btn.querySelector('.fb-btnbadge');
   if (!kept.length) { if (b) b.remove(); return; }
   if (!b) { b = mk('span', 'fb-btnbadge'); btn.append(b); }
@@ -504,6 +509,34 @@ function highlighter(src) {
   };
 }
 
+// ---------------------------------------------------------------- hide the note and come back to it
+// (Hafiz 10 Dec: "hide [the] ongoing write up so [you] can continue it where [you] left off", after playing or moving to
+// other places to confirm). Hide takes the box off the screen as it is: the note, kind, name, picture, highlights and
+// added pictures stay. The page works as usual (play, move, measure: its keys and focus are its own again). The
+// Feedback button shows "draft"; pressing it brings the box back, the cursor at the end of the note. Leaving the page
+// with a written draft asks first (the draft lives in this page only). × or Esc in the box still throws it away.
+let draft = null;   // the hidden box: { ov, focus }
+const toast = t => { const e = mk('div', 'fb-toast', t); e.setAttribute('data-feedback-ignore', ''); document.body.append(e); setTimeout(() => e.classList.add('out'), 2600); setTimeout(() => e.remove(), 3200); };
+function hide() {
+  if (!ov || draft) return;
+  closeLb();
+  draft = { ov, focus: ov.querySelector('.fb-note') }; ov.remove(); ov = null; removeEventListener('keydown', keys, true);
+  const el = away && away.el; away = null;   // the page has its focus and keys again
+  try { if (el && el !== document.body && el !== btn && el.isConnected && el.focus) el.focus({ preventScroll: true }); } catch { }
+  paintBtn(); toast('Note kept. Use the page, then press Feedback to carry on.');
+}
+function resume() {
+  if (!draft || ov) return;
+  away = { el: document.activeElement };
+  ov = draft.ov; const ta = draft.focus; draft = null;
+  document.body.append(ov); addEventListener('keydown', keys, true); paintBtn();
+  if (ta) setTimeout(() => { ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; }, 30);
+}
+addEventListener('beforeunload', ev => {   // a written draft is not lost by a stray link: the browser asks first
+  const ta = draft && draft.focus; if (!ta || !ta.value.trim()) return;
+  ev.preventDefault(); ev.returnValue = '';
+});
+
 // ---------------------------------------------------------------- 3-4: the note, then send
 // opt.keptOnly: from Note on the bar: no box marked here, the kept snips are the pictures
 function form(b, opt = {}) {
@@ -513,7 +546,9 @@ function form(b, opt = {}) {
   ov.replaceChildren(); ov.className = 'fb-ov fb-formwrap';
   const card = mk('div', 'fb-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Feedback');
   const head = mk('div', 'fb-head'); head.append(mk('b', '', 'Feedback'), mk('span', 'fb-where', ctxAt.where || ctxAt.page));
-  const x = mk('button', 'fb-x', '×'); x.type = 'button'; x.title = 'Cancel (Esc)'; x.onclick = close; head.append(x);
+  const hb = mk('button', 'fb-hide', 'Hide'); hb.type = 'button'; hb.title = 'Hide this box and keep your note: play, move or look around, then press Feedback to carry on';
+  hb.onclick = hide;
+  const x = mk('button', 'fb-x', '×'); x.type = 'button'; x.title = 'Cancel: throw this note away (Esc)'; x.onclick = close; head.append(hb, x);
   card.append(head);
   const body = mk('div', 'fb-body');
   const ink = image ? highlighter(image) : null;

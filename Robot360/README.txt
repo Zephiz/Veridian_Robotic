@@ -121,6 +121,8 @@ FEEDBACK (tell us what is wrong, what you wish for, or ask)
     - Press it: the screen stands still. Drag a box around what you mean (or press Whole screen).
     - To point at something, draw on the picture with the highlighter (red, yellow or blue; finger or mouse; Undo, Clear).
     - Pick Something is wrong / Idea / Question, write what you see and what you expected, add your name if you like.
+    - Not sure yet? Hide (top of the box) keeps the note, picture and marks and gives you the page back: play, move,
+      look again. The button then says "Feedback · draft"; press it to carry on writing. × or Esc throws the note away.
     - Send. It is saved with where you were (run, video time, 360 / Cloud / BIM, which way you looked, a link back to
       that view, browser and screen size) in Robot360_Data\feedback on Google Drive, from any phone or laptop on the
       same Wi-Fi too.
