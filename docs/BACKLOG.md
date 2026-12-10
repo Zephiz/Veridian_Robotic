@@ -32,6 +32,11 @@ git history (this file before 8 Dec).
   team measures the same lengths on site (tape or laser), and the difference calibrates the measuring. The tool is
   built (Tape check, 9 Dec, see Measuring below); still to do: the measuring and taping itself.
 - ~~Feedback "Sent earlier": click a picture to see it large, open an item to read it in full.~~ Done 9 Dec (PR 65).
+- Local-first capture and storage (parked by Hafiz 10 Dec): collect, stitch and process on the laptop's own disk,
+  delete the laptop's .insv, LRV, whole export and untrimmed camera files after a passed Process, and sync only the
+  cut 4K video, camera viewer copies, robot log, gyro file and viewer outputs to Drive (about 0.33 GB per run instead
+  of about 2 GB). Robot and X5 card copies stay as the backup. Plan with safeguards, sizes and open questions:
+  [design/LOCAL_FIRST_PLAN.md](design/LOCAL_FIRST_PLAN.md).
 
 ## From Feedback
 
