@@ -21,7 +21,7 @@ threads is not carried over; their decisions are in the docs, `HANDOFF.md` and t
 ## 1. Project instructions (paste into the new tool's rules)
 
 Copy this block into the new ADE's project rules (its system prompt, rules file or `AGENTS.md`), as written. It is
-Hafiz's text as configured on 9 Dec; only the robot SSH password is left out.
+Hafiz's text as configured on 9 Dec.
 
 ```text
 Robot360 for Veridian Robotics: a LYNX M20 Pro robot dog with an Insta360 X5 captures a route, and the pipeline
@@ -60,7 +60,7 @@ How to work:
 Needs my go-ahead first: robot motion beyond minor moves (say how far and how long it will move), changing robot
 config or maps, deleting recordings or Drive data, and anything else risky I haven't pre-approved here.
 Never: change original footage, change the robot clock (no NTP, no time-sync messages), commit the SDK, media or any
-file over 10 MB. Robot SSH is user `user`, password: ask Hafiz.
+file over 10 MB. Robot SSH is user `user`, password ' (approved by me).
 ```
 
 With more agents: "at most 2 threads" means at most 2 agents working at once, and a new agent still starts only
@@ -102,7 +102,7 @@ If the new ADE is not Claude Code, it will not run `.claude/` by itself:
 - [ ] **Hafiz's computers**: the gaming PC (`C:\Users\hafee\OneDrive\Desktop\Veridian_Robotic`, Drive at
       `C:\Users\hafee\My Drive\Sync_Workspace`) and the capture laptop. An agent that processes runs, stitches or
       talks to the robot needs a way to run commands on one of them.
-- [ ] **Robot**: SSH/VNC user `user` on NOS 10.21.31.106 and GOS 10.21.31.104; password: ask Hafiz. Only from a
+- [ ] **Robot**: SSH/VNC user `user` on NOS 10.21.31.106 and GOS 10.21.31.104; password `'` (a single apostrophe). Only from a
       computer on the robot's Wi-Fi. Read-only by default (section 1 and `.claude/rules/robot.md`).
 - [ ] **Tools on a computer that processes or captures**: Node 22.13+ (22.5-22.12 work with
       `--experimental-sqlite`), ffmpeg on PATH, Git; recording laptops also Python 3.12 + `bleak`. Full steps:
@@ -124,10 +124,9 @@ If the new ADE is not Claude Code, it will not run `.claude/` by itself:
 
 Done since phase 1 (details in `HANDOFF.md`):
 
-- Feedback tool, finished and frozen on 10 Dec (PRs 70, 78, 81, 85-103): icon bar, + to keep snips across pages,
+- Feedback tool (PRs 70, 78, 81, 85-105): icon bar, + to keep snips across pages,
   pen and shapes, several pictures with captions (Select area, + Add area, attach, paste, drop, ↺ per picture),
   Hide keeps a draft, Feedback on the box, debug details with each snip, Sent earlier with answers, edit and delete.
-  No more Feedback feature work unless something breaks or a new Feedback item asks for it.
 - 360 view: steady view and the camera direction wobble fix in processing (PRs 72, 74).
 - UI overhaul for every page (PRs 73, 75, 80, 82; `docs/design/UI_SYSTEM.md`).
 - Processing: cut to the route also from the robot's planner path when a run has no navigation log; the 9 Dec office
@@ -150,15 +149,14 @@ Still open:
 - **Feedback**: `fb-20261209-182354-feb9` (collapse the 360 view's bar into a dropdown) is kept open by Hafiz, who
   plans to edit it; `fb-20261209-102449-fee7` was edited to "test" on 10 Dec and is left until Hafiz says. See
   `docs/BACKLOG.md` "From Feedback".
-- **Planned, parked, not built**: local-first capture and storage (collect, stitch and process on the laptop; about
-  0.33 GB per run to Drive instead of about 2 GB), `docs/design/LOCAL_FIRST_PLAN.md`.
+- **Next: check the cut to the route on a real run**: confirm the trim is right at both the start and the end
+  (navigation log or planner path; `lib/cut.mjs`, HANDOFF 9-10 Dec). This is where the work is now.
+- **After that: try local-first capture and storage** (collect, stitch and process on the laptop; about 0.33 GB per
+  run to Drive instead of about 2 GB): `docs/design/LOCAL_FIRST_PLAN.md`. Not built yet.
 - **Before the demo**: the "Left before 17 Dec" list in `docs/STATUS.md` (code freeze 15 Dec, rehearsal capture the
   day before).
 
 ## 5. Decisions
 
-- Robot SSH password: stays in `CLAUDE.md`, `docs/HARDWARE.md` and `Robot360/README.txt` (Hafiz 9 Dec: "Just keep
-  it"), so any agent with repo access can read it. Only this guide's copy of the instructions leaves it out. If the
-  repo is shared more widely later, replace it there with "ask Hafiz".
-- Feedback tool frozen (Hafiz 10 Dec): fixes only, or a change a new Feedback item asks for.
-- Local-first storage parked (Hafiz 10 Dec): keep the Drive data folder as it is until he picks it up again.
+- Robot SSH password: written out in this guide, `CLAUDE.md`, `docs/HARDWARE.md` and `Robot360/README.txt`
+  (Hafiz 9-10 Dec), so any agent with repo access can use it.
