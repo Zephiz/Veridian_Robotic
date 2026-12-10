@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 10 Dec 2026
+- Feedback box: "Mark again" is now "Retake area" and "Mark a part" is "Highlight area", and both keep what you wrote (the note, its kind, your name and added pictures).
 - Wizard: Update & restart and Quit no longer wait for a check (Check robot, file checks); they still wait for copying, collecting, creating, deleting, processing, recording and X5 commands, and say which one.
 - Feedback: the picture of the wizard no longer shows hidden texts ("How it works", "change") drawn over the page, and the Thank-you box has no + Snip or Hide.
 - A route run's 360 view and floor plan now end where the robot finishes its route, also on runs without a navigation log (9 Dec): driving the robot back afterwards is left out.

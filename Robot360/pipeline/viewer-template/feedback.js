@@ -365,7 +365,7 @@ async function feedbackOnBox() {
   ov.removeAttribute('data-feedback-ignore');   // this picture shows the box
   let s = null; try { s = await shoot(); } catch (e) { console.warn('feedback picture failed', e); }
   ov.setAttribute('data-feedback-ignore', '');
-  parked = { ov, shot, ctxAt, extras, away, addOn, picking };
+  parked = { ov, shot, ctxAt, extras, away, addOn, picking, carry }; carry = null;
   ov.remove(); removeEventListener('keydown', keys, true);
   ov = null; extras = []; addOn = false; picking = null; away = { el: document.activeElement };
   shot = s;
@@ -379,12 +379,12 @@ function close() {
   closeLb(); if (ov) ov.remove(); ov = null; shot = null; extras = []; removeEventListener('keydown', keys, true);
   if (parked) {   // the second box is done: the first one back, as it was
     const p = parked; parked = null;
-    ({ ov, shot, ctxAt, extras, away, addOn, picking } = p);
+    ({ ov, shot, ctxAt, extras, away, addOn, picking, carry } = p);
     document.body.append(ov); addEventListener('keydown', keys, true); paintFloat(); paintBtn(); ov.focus({ preventScroll: true });
     return;
   }
   paintFloat();
-  draft = null; paintBtn();
+  draft = null; carry = null; paintBtn();
   const el = away && away.el;   // the focus back where it was, the page not told it ever left (not to the button)
   try { if (el && el !== document.body && el !== btn && el.isConnected && el.focus) el.focus({ preventScroll: true }); } catch { }
   away = null;
@@ -706,6 +706,7 @@ function highlighter(src) {
 // Feedback button shows "draft"; pressing it brings the box back, the cursor at the end of the note. Leaving the page
 // with a written draft asks first (the draft lives in this page only). × or Esc in the box still throws it away.
 let draft = null;   // the hidden box: { ov, focus }
+let carry = null;   // what was typed, kept while the picture is marked again (Hafiz 10 Dec: Mark again reset the text)
 const toast = t => { const e = mk('div', 'fb-toast', t); e.setAttribute('data-feedback-ignore', ''); document.body.append(e); setTimeout(() => e.classList.add('out'), 2600); setTimeout(() => e.remove(), 3200); };
 function hide() {
   if (!ov || draft || parked) return;
@@ -751,7 +752,8 @@ function form(b, opt = {}) {
   const mainCap = image ? capInput('', 'Caption for this picture (optional)', v => { imageCaption = v; }) : null;
   if (mainCap) { mainCap.classList.add('fb-maincap'); body.append(mainCap); }
   else if (!opt.keptOnly && !opt.noShot) body.append(mk('div', 'fb-noshot', 'The screen picture could not be taken on this browser: the note and where you were are still sent.'));
-  let kind = 'problem';
+  const was = carry; carry = null;   // back from Mark again: the note, kind and name as they were
+  let kind = was ? was.kind : 'problem';
   const kinds = mk('div', 'fb-kinds');
   for (const [k, label] of KINDS) {
     const kb = mk('button', 'fb-kind' + (k === kind ? ' on' : ''), label); kb.type = 'button';
@@ -761,6 +763,7 @@ function form(b, opt = {}) {
   const PH = { problem: 'What is wrong? What did you expect to see?', idea: 'What would make this better?', question: 'What would you like to know?' };
   const ta = mk('textarea', 'fb-note'); ta.rows = 4; ta.maxLength = 4000; ta.placeholder = PH[kind];
   const name = mk('input', 'fb-name'); name.type = 'text'; name.maxLength = 80; name.placeholder = 'Your name (optional)'; name.autocomplete = 'off';
+  if (was) { ta.value = was.note; name.value = was.name; }
   const msg = mk('div', 'fb-msg');
   // pictures from this device (Hafiz 9 Dec: Attach image is enough; no extra screen picture from inside the box)
   const more = mk('div', 'fb-more'), thumbs = mk('div', 'fb-extras');
@@ -772,7 +775,7 @@ function form(b, opt = {}) {
   if (kept.length && !parked) {
     const ks = kept.slice(0, MAX_EXTRA);
     Promise.all(ks.map(k => keptJpeg(k).then(src => ({ src, from: 'snip', page: k.page, where: k.where, link: k.link, name: `snip from ${k.page || 'a page'}`, kid: k.id, caption: k.caption || '', context: k.context })).catch(() => null)))
-      .then(list => { extras = [...list.filter(Boolean), ...extras].slice(0, MAX_EXTRA); paintExtras(); });
+      .then(list => { extras = [...list.filter(e => e && !extras.some(x => x.kid === e.kid)), ...extras].slice(0, MAX_EXTRA); paintExtras(); });   // not twice after Mark again
   }
   // pictures from a file, pasted (Ctrl+V, e.g. from a snipping tool) or dropped on the box (Hafiz 10 Dec)
   async function addFiles(fs) {
@@ -823,9 +826,10 @@ function form(b, opt = {}) {
   card.append(body);
   const foot = mk('div', 'fb-foot');
   const earlier = mk('button', 'fb-b fb-link', 'Sent earlier'); earlier.type = 'button';
-  const retake = mk('button', 'fb-b', b ? 'Mark again' : 'Mark a part'); retake.type = 'button';
+  const retake = mk('button', 'fb-b fb-retake', b ? 'Retake area' : 'Highlight area'); retake.type = 'button';   // names: Hafiz 10 Dec
+  retake.title = b ? 'Mark a different part of the screen for this note (what you wrote stays)' : 'Mark a part of the screen for this note (what you wrote stays)';
   const send = mk('button', 'fb-b fb-prim fb-send', 'Send'); send.type = 'button';
-  retake.onclick = () => (shot ? choose() : close());
+  retake.onclick = () => { if (!shot) return close(); carry = { note: ta.value, kind, name: name.value }; choose(); };   // the added pictures stay too (extras)
   if (!shot) retake.hidden = true;
   foot.append(earlier, mk('span', 'fb-grow'), retake, send);
   card.append(foot);

@@ -105,6 +105,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              /api/status only, never restarts)
   test\wizard-opening-browser.mjs  the wizard's Results buttons while they wait: "Starting the 360 viewer…" until the
                              viewer answers, What's new still opens meanwhile (the opening is stood in for)
+  test\feedback-markagain-browser.mjs  Retake area / Highlight area keep the note, kind, name and added pictures; a
+                             new box starts empty
   test\feedback-wizard-picture-browser.mjs  the wizard's Feedback picture matches the page (closed <details> not drawn,
                              a519); the Thank-you box has no + Snip or Hide (5fca)
   test\feedback-clipboard-browser.mjs  a copied picture: the pill under the marking bar (with its preview) only while
