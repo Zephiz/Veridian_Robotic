@@ -129,7 +129,7 @@ FEEDBACK (tell us what is wrong, what you wish for, or ask)
       picture to see it large (‹ › for the others, Esc back to the note).
     - Pick Something is wrong / Idea / Question, write what you see and what you expected, add your name if you like.
     - More pictures (the Add pictures row under your name): + Add area selects another part of the screen as it is now
-      (once the note has its picture; before that, Select area takes it). It is kept like a snip kept with + on the bar:
+      (once the note has any picture; with none yet, Select area takes the first). It is kept like a snip kept with + on the bar:
       counted on the Feedback button, and still there after Hide or on another page. Attach image takes a file; or
       paste one (Ctrl+V, e.g. from the Snipping Tool) or drop it on the box. Each is added under the note and kept the
       same way.
