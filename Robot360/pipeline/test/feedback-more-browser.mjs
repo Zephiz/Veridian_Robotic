@@ -82,6 +82,14 @@ const re1 = await p.evaluate(async s => { const i = document.querySelector('.fb-
 await p.screenshot({ path: join(SHOTS, '2c_reselect_added_area.png') });
 check('↺ on an added area: only that picture taken again, its caption kept (here and in the kept list)', re1.changed && re1.cap === 'Keep this caption' && re1.n === 1 && re1.kept === 1 && re1.keptCap === 'Keep this caption', JSON.stringify(re1));
 
+// click an added picture: it opens large, with its caption; Esc closes only that (the note stays open)
+await p.click('.fb-card .fb-body > .fb-extras .fb-extra img'); await p.waitForSelector('.fb-lb .fb-lb-img');
+await p.waitForFunction(() => document.querySelector('.fb-lb .fb-lb-img').getBoundingClientRect().width > 1000, null, { timeout: 3000 }).catch(() => { });
+const lb1 = await p.evaluate(() => { const i = document.querySelector('.fb-lb .fb-lb-img'), r = i.getBoundingClientRect(); const f = document.getElementById('fbBtnBox'); return { w: Math.round(r.width), cap: document.querySelector('.fb-lb .fb-lb-cap').textContent, floatShown: !!f && getComputedStyle(f).display !== 'none' }; });
+await p.screenshot({ path: join(SHOTS, '2d_added_area_large.png') });
+await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+check('click an added picture: shown large (fills the screen) with its caption, Esc closes only that', lb1.w > 1000 && /Keep this caption/.test(lb1.cap) && !lb1.floatShown && await p.evaluate(() => getComputedStyle(document.getElementById('fbBtnBox')).display !== 'none') && !(await p.$('.fb-lb')) && await p.inputValue('.fb-card .fb-note') === 'Four things in one note.', JSON.stringify(lb1));
+
 // 1. paste and drop
 const putFile = async (how) => p.evaluate(async how => {
   const c = document.createElement('canvas'); c.width = 320; c.height = 200; const g = c.getContext('2d'); g.fillStyle = how === 'paste' ? '#3a7' : '#a37'; g.fillRect(0, 0, 320, 200); g.fillStyle = '#fff'; g.font = '40px sans-serif'; g.fillText(how, 40, 110);

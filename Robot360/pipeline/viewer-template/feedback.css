@@ -195,6 +195,7 @@ body.touch .fb-ov .fb-inktools .fb-shape { width: 34px; height: 32px; }
 .fb-ov .fb-dropping { outline: 2px dashed #5aaaff; outline-offset: -6px; }
 /* the Feedback button over the open box, where the button is: feedback on the box itself */
 #fbBtnBox.fb-float { position: fixed; z-index: 2147483001; margin: 0; box-sizing: border-box; }
+#fbBtnBox[hidden] { display: none !important; }   /* under a large picture */
 #fbBtnBox.fb-float-free { width: auto; height: 26px; }
 .fb-ov .fb-inktools .fb-inkhint { flex-basis: 100%; order: 5; font-size: 12px; }   /* the hint on its own line under the pens and shapes */
 /* the copied picture, straight in (feedback d662): a pill under the bar with its preview */

@@ -351,7 +351,7 @@ function paintFloat() {
   floatBtn.classList.toggle('fb-float-free', !r.width);
   document.body.append(floatBtn);
 }
-addEventListener('resize', () => { if (floatBtn) paintFloat(); });
+addEventListener('resize', () => { if (floatBtn) paintFloat(); if (lb && lb._fit) lb._fit(); });
 function boxPart() {   // which part of the box is open, for the second box's "where"
   if (!ov) return '';
   if (ov.classList.contains('fb-choose')) return picking ? 'adding a snip' : 'the marking bar';
@@ -838,6 +838,10 @@ function form(b, opt = {}) {
       im.title = e.kid ? `Snip kept on ${e.page || 'a page'}${e.where && e.where !== e.page ? ' · ' + e.where : ''}` : e.name || '';
       const rm = mk('button', 'fb-extra-x', '×'); rm.type = 'button'; rm.title = e.kid ? 'Drop this snip' : 'Remove this picture';
       rm.onclick = () => { extras.splice(i, 1); if (e.kid) dropKept(e.kid); paintExtras(); };
+      // click to see it large (Hafiz 10 Dec: "able to click on the image and it will enlarge"); ‹ › through the added
+      // pictures, each with its caption
+      im.classList.add('fb-thumb'); im.title = (im.title ? im.title + ' · ' : '') + 'click to see it large';
+      im.onclick = ev => { ev.stopPropagation(); lightbox(extras.map(x => ({ src: x.src, what: x.from === 'snip' ? `area from ${x.page || 'this page'}` : x.name || 'added picture', caption: x.caption || '' })), i); };
       t.append(im, rm);
       if (e.from === 'snip') {
         const re = mk('button', 'fb-extra-re'); re.type = 'button'; re.innerHTML = RESELECT_SVG;
@@ -1133,14 +1137,19 @@ function lightbox(pics, i) {
   for (const b of [prev, next, x]) b.type = 'button';
   prev.title = 'Previous picture (←)'; next.title = 'Next picture (→)'; x.title = 'Close (Esc)';
   const show = k => { i = (k + pics.length) % pics.length; img.src = pics[i].src; img.alt = pics[i].what; const what = pics[i].caption ? `${pics[i].caption} (${pics[i].what})` : pics[i].what; cap.textContent = pics.length > 1 ? `${i + 1} of ${pics.length} · ${what}` : what; };
+  // small pictures (a snipped area) are drawn up to fill the screen, not left at their own size
+  const fit = () => { if (!img.naturalWidth) return; const k = Math.min((innerWidth - 32) / img.naturalWidth, (innerHeight - 70) / img.naturalHeight, 4);
+    img.style.width = Math.round(img.naturalWidth * k) + 'px'; img.style.height = Math.round(img.naturalHeight * k) + 'px'; };
+  img.onload = fit; lb._fit = fit;
   lb._step = d => show(i + d);
   prev.onclick = e => { e.stopPropagation(); show(i - 1); }; next.onclick = e => { e.stopPropagation(); show(i + 1); };
   x.onclick = e => { e.stopPropagation(); closeLb(); };
   img.onclick = e => e.stopPropagation(); lb.onclick = () => closeLb();
   prev.hidden = next.hidden = pics.length < 2;
   lb.append(img, cap, prev, next, x); (ov || document.body).append(lb); show(i); x.focus();
+  if (floatBtn) floatBtn.hidden = true;   // the Feedback-on-the-box button is not over the large picture
 }
-function closeLb() { if (lb) { lb.remove(); lb = null; } }
+function closeLb() { if (lb) { lb.remove(); lb = null; } if (floatBtn) floatBtn.hidden = false; }
 
 window.R360Feedback = { start, shoot, context, close, lightbox, closeLb, loadKept, get kept() { return kept; } };
 const boot = () => { mount(); loadKept(); };
