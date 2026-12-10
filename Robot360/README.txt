@@ -121,11 +121,14 @@ FEEDBACK (tell us what is wrong, what you wish for, or ask)
     - Press it: the screen stands still. Drag a box around what you mean (or press Whole screen). Already copied a
       picture (Snipping Tool, Win+Shift+S)? Click "Use copied picture" under the bar, or press Ctrl+V. The left-most
       button opens the note without any picture.
-    - To point at something, draw on the picture with the highlighter (red, yellow or blue; finger or mouse; Undo, Clear),
-      or pick a shape beside the colours: box, ring, arrow or line (drag from start to end).
+    - To point at something, draw on the picture with the pen (red, yellow or blue; finger or mouse; Undo, Clear),
+      or pick a shape beside the colours: box, ring, arrow or line (drag from start to end). Pen and shapes are the same
+      colour. Under the picture: Reselect marks a different part, Remove area takes the picture off (what you wrote
+      stays; Select area adds one again).
     - Pick Something is wrong / Idea / Question, write what you see and what you expected, add your name if you like.
-    - More pictures: + Snip (top of the box) snips another part of the screen as it is now; Attach image takes a file;
-      or paste one (Ctrl+V, e.g. from the Snipping Tool) or drop it on the box. Each is added under the note.
+    - More pictures (the Add pictures row under your name): + Add area selects another part of the screen as it is now;
+      Attach image takes a file; or paste one (Ctrl+V, e.g. from the Snipping Tool) or drop it on the box. Each is added
+      under the note.
     - Something wrong with the Feedback box itself? Press Feedback again while it is open: a second box opens on it,
       and closing or sending that one brings yours back as it was.
     - Several places in one note: press + to keep a snip and move on (other pages too), then Note. Each kept snip and

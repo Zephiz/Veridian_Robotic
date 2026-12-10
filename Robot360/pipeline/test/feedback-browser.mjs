@@ -104,11 +104,12 @@ try {
   const it = await (async () => { const before = items().length; await page.click('.fb-send'); await page.waitForSelector('.fb-thanks', { timeout: 15000 }); const a = items(); return a.length > before ? JSON.parse(readFileSync(join(DIR, a.at(-1)), 'utf8')) : null; })();
   check('saved as <id>.json + <id>.jpg', it && existsSync(join(DIR, it.id + '.jpg')), it ? `${it.id}, picture ${(readFileSync(join(DIR, it.id + '.jpg')).length / 1024).toFixed(0)} KB` : 'nothing written');
   const c = it ? it.context : {};
-  // the line is in the saved picture: red (the first pen) along the middle (y 50-55 %) and not where the undone line was (y 20-25 %)
+  // the line is in the saved picture: red (the first pen) along the middle (y 50-55 %) and not where the undone line was (y 20-25 %);
+  // the pen is a thin line since 10 Dec (Hafiz: "smaller in size"), about a quarter of that band
   const yellow = it ? await page.evaluate(async src => { const im = new Image(); im.src = src; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
     const share = (y0, y1) => { const d = g.getImageData(Math.round(im.width * 0.35), Math.round(im.height * y0), Math.round(im.width * 0.2), Math.max(1, Math.round(im.height * (y1 - y0)))).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 130 && d[i] > d[i + 1] * 1.4 && d[i] > d[i + 2] * 1.6) n++; return n / (d.length / 4); };
     return { mid: share(0.5, 0.55), top: share(0.2, 0.25) }; }, `/api/feedback/${it.id}.jpg`) : { mid: 0, top: 1 };
-  check('highlight saved in the picture (red)', yellow.mid > 0.3 && yellow.top < 0.05 && c.highlights === 1, `red ${(yellow.mid * 100).toFixed(0)}% along the line, ${(yellow.top * 100).toFixed(0)}% where the undone one was; highlights ${c.highlights}`);
+  check('highlight saved in the picture (red)', yellow.mid > 0.15 && yellow.top < 0.05 && c.highlights === 1, `red ${(yellow.mid * 100).toFixed(0)}% along the line, ${(yellow.top * 100).toFixed(0)}% where the undone one was; highlights ${c.highlights}`);
   check('context: run, moment, mode, view, link', c.run && Number.isFinite(c.frame) && c.mode === '360' && c.view && /#view=/.test(c.link || ''), `${c.where} · link ${String(c.link || '').replace(/^https?:\/\/[^/]+/, '')}`);
   check('context: device and region', c.window && c.window.w === 1600 && c.region && c.region.w === 650 && /Chrom/.test(c.browser || ''), `${c.browser}, ${c.layout}, region ${c.region && c.region.w}x${c.region && c.region.h}`);
   check('server facts: app, host, name typed', it && it.server && it.server.app === '360 viewer' && it.server.host && it.name === 'Tester', it ? `${it.server.app} on ${it.server.host}, code ${it.server.code ? it.server.code.commit : '-'}` : '');
