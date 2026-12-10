@@ -64,6 +64,26 @@ await p.click('.fb-card .fb-unmark'); await p.waitForSelector('.fb-card .fb-note
 const s3 = await state(), hl = await p.evaluate(() => { const r = document.querySelector('.fb-card .fb-more .fb-retake'), a = document.querySelector('.fb-card .fb-plus'); return r && r.textContent + (a && !a.hidden ? ' + Add area' : ''); });
 check('Remove area: no picture now, the note kept, Select area offered in the Add pictures row, + Add area hidden', s3.pic === 0 && s3.note === 'Remove the picture, keep me.' && hl === 'Select area', JSON.stringify({ ...s3, hl }));
 await p.screenshot({ path: join(SHOTS, '3_after_remove_area.png') });
+
+// snips kept with + on the bar, Note (n), then Select area: it sets the main picture (one drag, back to the note), the
+// kept snips stay added pictures, and + Add area shows (Hafiz 10 Dec: "the select area here adds image area instead of
+// main area but there is no add area button")
+await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+await p.evaluate(async () => { await fetch('/api/feedback/kept', { method: 'DELETE' }); await window.R360Feedback.loadKept(); });
+await p.click('#fbBtn'); await p.waitForSelector('.fb-choose .fb-bar'); await p.click('.fb-bar .fb-add');
+await drag(200, 200, 600, 500); await p.waitForFunction(async () => (await (await fetch('/api/feedback/kept')).json()).kept.length === 1);
+await p.click('.fb-bar .fb-notego'); await p.waitForSelector('.fb-card .fb-note');
+await p.waitForFunction(() => document.querySelectorAll('.fb-card .fb-body > .fb-extras .fb-extra').length === 1);
+await p.fill('.fb-card .fb-note', 'Kept one, then the main one.');
+await p.click('.fb-card .fb-more .fb-retake'); await p.waitForSelector('.fb-choose .fb-bar');
+await drag(800, 300, 1400, 700);
+const back = await p.waitForSelector('.fb-card .fb-note', { timeout: 5000 }).then(() => true).catch(() => false);
+await p.waitForTimeout(500);
+const s4 = back ? await state() : null, k4 = await p.evaluate(async () => (await (await fetch('/api/feedback/kept')).json()).kept.length);
+const plus4 = back && await p.evaluate(() => { const a = document.querySelector('.fb-card .fb-plus'); return !!a && !a.hidden; });
+await p.screenshot({ path: join(SHOTS, '4_select_area_with_kept.png') });
+check('kept snips, Note, Select area: the drag is the main picture (not kept), back in the note, + Add area shown', back && s4.pic > 0 && s4.extras === 1 && s4.note === 'Kept one, then the main one.' && k4 === 1 && plus4, JSON.stringify({ back, s4, kept: k4, plus4 }));
+await p.evaluate(async () => { await fetch('/api/feedback/kept', { method: 'DELETE' }); await window.R360Feedback.loadKept(); });
 await p.keyboard.press('Escape');
 check('no page errors', !errs.length, errs.join(' | '));
 await b.close();
