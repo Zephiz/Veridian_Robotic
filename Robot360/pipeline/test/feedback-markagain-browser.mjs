@@ -20,7 +20,7 @@ await p.request.delete(new URL('api/feedback/kept', VIEWER).href);
 await p.goto(VIEWER); await p.waitForFunction(() => window.__viewer && __viewer.pv.readyState >= 2 && document.getElementById('fbBtn'), null, { timeout: 30000 });
 await p.evaluate(() => __viewer.pv.pause()); await p.waitForTimeout(400);
 const drag = async (x0, y0, x1, y1) => { await p.mouse.move(x0, y0); await p.mouse.down(); await p.mouse.move(x1, y1, { steps: 6 }); await p.mouse.up(); };
-const state = () => p.evaluate(() => ({ note: document.querySelector('.fb-card .fb-note').value, kind: document.querySelector('.fb-card .fb-kind.on').textContent, name: document.querySelector('.fb-card .fb-name').value,
+const state = () => p.evaluate(() => ({ cap: (document.querySelector('.fb-card .fb-maincap') || {}).value || '', note: document.querySelector('.fb-card .fb-note').value, kind: document.querySelector('.fb-card .fb-kind.on').textContent, name: document.querySelector('.fb-card .fb-name').value,
   extras: document.querySelectorAll('.fb-card .fb-body > .fb-extras .fb-extra').length, pic: (document.querySelector('.fb-card .fb-prev') || {}).naturalWidth || 0 }));
 const paste = () => p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 200; c.height = 120; c.getContext('2d').fillRect(0, 0, 200, 120);
   const blob = await new Promise(r => c.toBlob(r, 'image/png')), dt = new DataTransfer(); dt.items.add(new File([blob], 'image.png', { type: 'image/png' }));
@@ -30,12 +30,13 @@ await p.click('#fbBtn'); await p.waitForSelector('.fb-choose .fb-bar');
 await drag(300, 200, 700, 500); await p.waitForSelector('.fb-card .fb-note');
 await p.click('.fb-card .fb-kind:nth-child(2)'); await p.fill('.fb-card .fb-note', 'Keep me.'); await p.fill('.fb-card .fb-name', 'Tester');
 await paste(); await p.waitForFunction(() => document.querySelectorAll('.fb-card .fb-body > .fb-extras .fb-extra').length === 1);
+await p.fill('.fb-card .fb-maincap', 'Main caption');
 const s0 = await state();
 await p.click('.fb-card .fb-retake'); await p.waitForSelector('.fb-choose .fb-bar');
 await drag(800, 300, 1500, 700); await p.waitForSelector('.fb-card .fb-note'); await p.waitForTimeout(300);
 const s1 = await state();
 await p.screenshot({ path: join(SHOTS, '1_after_mark_again.png') });
-check('Reselect: note, kind, name and the added picture kept; the picture is the new part', s1.note === 'Keep me.' && s1.kind === s0.kind && s0.kind !== 'Something is wrong' && s1.name === 'Tester' && s1.extras === 1 && s1.pic !== s0.pic, JSON.stringify({ s0, s1 }));
+check('Reselect: note, kind, name, caption and the added picture kept; the picture is the new part', s1.note === 'Keep me.' && s1.cap === 'Main caption' && s1.kind === s0.kind && s0.kind !== 'Something is wrong' && s1.name === 'Tester' && s1.extras === 1 && s1.pic !== s0.pic, JSON.stringify({ s0, s1 }));
 await p.keyboard.press('Escape'); await p.waitForTimeout(200);
 // Note without a snip, then Select area
 await p.click('#fbBtn'); await p.waitForSelector('.fb-choose .fb-bar'); await p.click('.fb-bar .fb-plain'); await p.waitForSelector('.fb-card .fb-note');
@@ -51,7 +52,7 @@ await p.keyboard.press('Escape');
 await p.click('#fbBtn'); await p.waitForSelector('.fb-choose .fb-bar');
 await drag(300, 200, 700, 500); await p.waitForSelector('.fb-card .fb-note');
 const where = await p.evaluate(() => ({ retakeUnderPic: !!document.querySelector('.fb-inkwrap .fb-picacts .fb-retake'), removeUnderPic: !!document.querySelector('.fb-inkwrap .fb-picacts .fb-unmark'), footRetake: !!document.querySelector('.fb-foot .fb-retake') }));
-check('Reselect and Remove area sit under the marked picture, not in the footer', where.retakeUnderPic && where.removeUnderPic && !where.footRetake, JSON.stringify(where));
+check('Reselect and Remove are icons on the marked picture, not in the footer', where.retakeUnderPic && where.removeUnderPic && !where.footRetake, JSON.stringify(where));
 await p.fill('.fb-card .fb-note', 'Remove the picture, keep me.');
 await p.screenshot({ path: join(SHOTS, '2_picture_buttons.png') });
 await p.click('.fb-card .fb-unmark'); await p.waitForSelector('.fb-card .fb-note');
