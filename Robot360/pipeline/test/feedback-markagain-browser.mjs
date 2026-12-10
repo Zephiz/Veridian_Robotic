@@ -38,6 +38,11 @@ const s1 = await state();
 await p.screenshot({ path: join(SHOTS, '1_after_mark_again.png') });
 check('Reselect: note, kind, name, caption and the added picture kept; the picture is the new part', s1.note === 'Keep me.' && s1.cap === 'Main caption' && s1.kind === s0.kind && s0.kind !== 'Something is wrong' && s1.name === 'Tester' && s1.extras === 1 && s1.pic !== s0.pic, JSON.stringify({ s0, s1 }));
 await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+// the pasted picture waits in the kept list like an added area (Hafiz 10 Dec): × on the note leaves it there, as with
+// snips kept with + on the bar; dropped here so the next box starts from nothing
+const keptAfterEsc = await p.evaluate(async () => (await (await fetch('/api/feedback/kept')).json()).kept.map(k => k.from));
+check('Esc on the note: its pasted picture stays kept (dropped from the bar tray or sent with the next note)', keptAfterEsc.join(',') === 'pasted', JSON.stringify(keptAfterEsc));
+await p.evaluate(async () => { await fetch('/api/feedback/kept', { method: 'DELETE' }); await window.R360Feedback.loadKept(); });
 // Note without a snip, then Select area
 await p.click('#fbBtn'); await p.waitForSelector('.fb-choose .fb-bar'); await p.click('.fb-bar .fb-plain'); await p.waitForSelector('.fb-card .fb-note');
 const fresh = await state();
