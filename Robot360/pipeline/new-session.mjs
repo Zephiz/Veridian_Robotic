@@ -1,11 +1,12 @@
 // Robot360 - make a new session folder:  node new-session.mjs ["short name"] [--site office --floor L3 --route l3-loop]
 // Creates sessions\YYYY-MM-DD_<name>\ as a copy of sessions\_template (folders for each recording, READMEs saying
 // what goes where, session.json), fills in the name and date, then opens it. Without a template it makes the folders itself.
-import { mkdirSync, writeFileSync, existsSync, cpSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { SESSIONS, TEMPLATE_SESSION } from './lib/paths.mjs';
+import { copyTree, withRetry } from './lib/drivecopy.mjs';
 
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
 let name = argv.filter((a, i) => !a.startsWith('--') && !['--site', '--floor', '--route'].includes(argv[i - 1])).join(' ').trim();
@@ -20,10 +21,15 @@ const meta = { name: name || slug, created: d.toISOString(), location: '', opera
 // repeat inspections: which site, floor and route this run belongs to (robot360 view --site <site>)
 for (const k of ['site', 'floor', 'route']) if (opt('--' + k)) meta[k] = opt('--' + k);
 if (existsSync(TEMPLATE_SESSION)) {
-  cpSync(TEMPLATE_SESSION, dir, { recursive: true });
-  let tpl = {}; try { tpl = JSON.parse(readFileSync(join(dir, 'session.json'), 'utf8')); } catch { }
+  // Google Drive sometimes resets a copy (feedback d976): each file is tried again, and a template file that still
+  // will not copy (a README) is reported, not fatal: the folders and session.json are what the run needs
+  const c = copyTree(TEMPLATE_SESSION, dir);
+  for (const sub of ['robot', 'x5', 'frontcam', 'rearcam', 'export']) mkdirSync(join(dir, sub), { recursive: true });
+  let tpl = {}; try { tpl = JSON.parse(withRetry(() => readFileSync(join(TEMPLATE_SESSION, 'session.json'), 'utf8'))); } catch { }
   delete tpl._help;
-  writeFileSync(join(dir, 'session.json'), JSON.stringify({ ...tpl, ...meta, location: tpl.location || '', operator: tpl.operator || '' }, null, 1));
+  withRetry(() => writeFileSync(join(dir, 'session.json'), JSON.stringify({ ...tpl, ...meta, location: tpl.location || '', operator: tpl.operator || '' }, null, 1)));
+  const missed = c.failed.filter(f => f.path !== 'session.json');
+  if (missed.length) console.log(`Note: Google Drive did not let ${missed.length} template file(s) be copied (${[...new Set(missed.map(f => f.code))].join(', ')}): ${missed.map(f => f.path).join(', ')}. The session is made without them; nothing else is needed.`);
 } else {
   for (const sub of ['robot', 'x5', 'frontcam', 'rearcam', 'export']) mkdirSync(join(dir, sub), { recursive: true });
   writeFileSync(join(dir, 'session.json'), JSON.stringify(meta, null, 1));
