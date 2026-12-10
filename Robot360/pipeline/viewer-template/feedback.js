@@ -895,7 +895,9 @@ function form(b, opt = {}) {
   const unmark = mk('button', 'fb-picicon fb-unmark', '×'); unmark.type = 'button'; unmark.title = 'Remove this picture from the note (what you wrote stays)'; unmark.setAttribute('aria-label', 'Remove picture');
   unmark.onclick = () => { carry = { note: ta.value, kind, name: name.value }; form(null, { noShot: true }); };
   const send = mk('button', 'fb-b fb-prim fb-send', 'Send'); send.type = 'button';
-  retake.onclick = () => { if (!shot) return close(); carry = { note: ta.value, kind, name: name.value, caption: imageCaption }; choose(); };   // the added pictures stay too (extras)
+  // Select area / Reselect take the note's main picture: one drag, back to the note, even while snips are being kept with
+  // + on the bar (Hafiz 10 Dec: "the select area here adds image area instead of main area")
+  retake.onclick = () => { if (!shot) return close(); carry = { note: ta.value, kind, name: name.value, caption: imageCaption }; addOn = false; choose(); };   // the added pictures stay too (extras)
   if (!shot) retake.hidden = true;
   // no main picture yet: Select area is the one way to take a part of the screen (+ Add area beside it read as the same)
   if (!image) plus.hidden = true;
