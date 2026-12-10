@@ -106,6 +106,17 @@ check('drop: a picture dropped on the box is added', await nExtras() === 3);
 await p.waitForFunction(async () => (await (await fetch('/api/feedback/kept')).json()).kept.length === 3, null, { timeout: 5000 }).catch(() => { });
 const kk = await p.evaluate(async () => ({ from: (await (await fetch('/api/feedback/kept')).json()).kept.map(k => k.from), badge: (document.querySelector('#fbBtn .fb-btnbadge') || {}).textContent }));
 check('pasted and dropped pictures kept like areas (kept list 3, count 3 on Feedback)', kk.from.join(',') === 'snip,pasted,dropped' && kk.badge === '3', JSON.stringify(kk));
+// ↺ on a dropped picture (Hafiz 10 Dec: "there is no redo button for attach"): another file in its place, caption kept
+await p.fill('.fb-card .fb-body > .fb-extras .fb-extra:nth-child(3) .fb-cap', 'Dropped caption');
+const src2 = await p.$eval('.fb-card .fb-body > .fb-extras .fb-extra:nth-child(3) img', i => i.src);
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mP8z8Dwn4EIwDiqEF8hAADk8AX7Gmq3tgAAAABJRU5ErkJggg==', 'base64');
+const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('.fb-card .fb-body > .fb-extras .fb-extra:nth-child(3) .fb-extra-re')]);
+await fc.setFiles({ name: 'replacement.png', mimeType: 'image/png', buffer: png });
+await p.waitForFunction(s => { const i = document.querySelector('.fb-card .fb-body > .fb-extras .fb-extra:nth-child(3) img'); return i && i.src !== s; }, src2, { timeout: 5000 }).catch(() => { });
+await p.waitForTimeout(900);
+const rp = await p.evaluate(async s => { const k = (await (await fetch('/api/feedback/kept')).json()).kept; const el = document.querySelector('.fb-card .fb-body > .fb-extras .fb-extra:nth-child(3)');
+  return { changed: el.querySelector('img').src !== s, cap: el.querySelector('.fb-cap').value, n: document.querySelectorAll('.fb-card .fb-body > .fb-extras .fb-extra').length, kept: k.map(x => x.from + ':' + (x.name || '') + ':' + (x.caption || '')) }; }, src2);
+check('↺ on a dropped picture: another file in its place, caption and place kept (here and in the kept list)', rp.changed && rp.cap === 'Dropped caption' && rp.n === 3 && rp.kept.length === 3 && rp.kept.includes('file:replacement.png:Dropped caption'), JSON.stringify(rp));
 await p.evaluate(() => { const t = document.querySelector('.fb-card .fb-note'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
 await p.keyboard.insertText(' Text still pastes.');
 check('paste: text still goes in the note', /Text still pastes\.$/.test(await p.inputValue('.fb-card .fb-note')));
@@ -136,7 +147,7 @@ before = items();
 await p.click('.fb-card .fb-send'); await p.waitForSelector('.fb-thanks');
 const it1 = newItem(before);
 const pics1 = it1 ? it1.attachments.map(a => it1.pictures[a] || {}) : [];
-check('sent: 3 added pictures (+ snip, pasted, dropped), the shapes counted', it1 && it1.attachments.length === 3 && pics1[0].from === 'snip' && pics1[0].caption === 'Second place, from + Snip' && pics1[1].from === 'pasted' && pics1[2].from === 'dropped'
+check('sent: 3 added pictures (+ snip, pasted, dropped then replaced), the shapes counted', it1 && it1.attachments.length === 3 && pics1[0].from === 'snip' && pics1[0].caption === 'Second place, from + Snip' && pics1[1].from === 'pasted' && pics1[2].from === 'file'
   && it1.context.marks && it1.context.marks.rect === 1 && it1.context.marks.arrow === 1 && it1.context.marks.ellipse === 1 && !it1.context.marks.line, it1 && JSON.stringify({ from: pics1.map(x => x.from), marks: it1.context.marks }));
 check('sent: the kept list is empty again (the area went with the note)', await keptN() === 0);
 await p.click('.fb-card .fb-foot .fb-prim');
