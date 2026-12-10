@@ -16,7 +16,14 @@ export const CODE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', 
 const subdirs = d => { try { return readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => join(d, e.name)); } catch { return []; } };
 const roots = process.platform === 'win32' ? 'DEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l => `${l}:\\`).filter(r => existsSync(r)) : [];
 const bases = [join(os.homedir(), 'My Drive'), ...roots.flatMap(r => [join(r, 'My Drive'), ...subdirs(join(r, '.shortcut-targets-by-id')), ...subdirs(join(r, 'Shared drives'))])];
-export const DATA_CANDIDATES = [...new Set(bases.flatMap(b => [join(b, 'Sync_Workspace', 'Robot360_Data'), join(b, 'Robot360_Data')]))].filter(d => existsSync(d));
+const FOUND = [...new Set(bases.flatMap(b => [join(b, 'Sync_Workspace', 'Robot360_Data'), join(b, 'Robot360_Data')]))].filter(d => existsSync(d));
+// The same Drive folder can show up twice on one PC (Hafiz's PC, 10 Dec: My Drive mirrored in the home folder, and a
+// second Google account streaming on G: with a shortcut to the same Sync_Workspace). Two copies with the same sessions
+// are one folder: keep the first (the home folder's My Drive comes first), so the wizard doesn't ask which to use.
+// Folders with no sessions yet are never treated as the same.
+const sameAs = d => { try { const n = readdirSync(join(d, 'sessions')).filter(x => !x.startsWith('.') && x !== 'desktop.ini').sort(); return n.length ? n.join('|') : null; } catch { return null; } };
+export const sameDataFolder = list => { const seen = new Map(); return list.filter(d => { const k = sameAs(d); if (k === null) return true; if (seen.has(k)) return false; seen.set(k, d); return true; }); };
+export const DATA_CANDIDATES = sameDataFolder(FOUND);
 export const DATA_CONF = join(CODE_ROOT, 'data_folder.local.json');
 let setting = null; try { setting = JSON.parse(readFileSync(DATA_CONF, 'utf8')).dataRoot || null; } catch { }
 // A folder chosen one level too high (Sync_Workspace instead of Sync_Workspace\Robot360_Data, 8 Dec on a colleague's
