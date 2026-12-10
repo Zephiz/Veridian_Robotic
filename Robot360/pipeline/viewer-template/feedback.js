@@ -836,6 +836,19 @@ function form(b, opt = {}) {
     if (old && !parked) await dropKept(old);
     await keepArea(e, src, bx, c);
   });
+  // ↺ on an attached, pasted or dropped picture (Hafiz 10 Dec: "there is no redo button for attach"): choose another
+  // file in its place; its caption and place in the list stay
+  const swapFile = mk('input'); swapFile.type = 'file'; swapFile.accept = 'image/*'; swapFile.hidden = true; swapFile.className = 'fb-swapfile';
+  let swapping = null;
+  swapFile.onchange = async () => {
+    const f = swapFile.files[0], e = swapping; swapFile.value = ''; swapping = null; if (!f || !e) return;
+    let src; try { src = await fileJpeg(f); } catch { say(`${f.name || 'That file'} could not be read as a picture.`, true); return; }
+    const old = e.kid; delete e.kid;
+    Object.assign(e, { src, from: 'file', name: (f.name || 'picture').slice(0, 120) }); say(''); paintExtras();
+    if (old && !parked) await dropKept(old);
+    await keepArea(e, src, null, context(null), { from: e.from, name: e.name });
+  };
+  const replaceExtra = e => { swapping = e; swapFile.click(); };
   function paintExtras() {
     thumbs.replaceChildren(...extras.map((e, i) => {
       const t = mk('div', 'fb-extra' + (e.kid ? ' fb-extra-snip' : '')), im = mk('img'); im.src = e.src; im.alt = e.name || 'Attached picture';
@@ -847,11 +860,15 @@ function form(b, opt = {}) {
       im.classList.add('fb-thumb'); im.title = (im.title ? im.title + ' · ' : '') + 'click to see it large';
       im.onclick = ev => { ev.stopPropagation(); lightbox(extras.map(x => ({ src: x.src, what: x.from === 'snip' ? `area from ${x.page || 'this page'}` : x.name || 'added picture', caption: x.caption || '' })), i); };
       t.append(im, rm);
+      const re = mk('button', 'fb-extra-re'); re.type = 'button'; re.innerHTML = RESELECT_SVG;
       if (e.from === 'snip') {
-        const re = mk('button', 'fb-extra-re'); re.type = 'button'; re.innerHTML = RESELECT_SVG;
         re.title = 'Reselect: take this area again (its caption stays)'; re.setAttribute('aria-label', 'Reselect this area');
         re.onclick = () => reselectExtra(e, re);
         t.append(re, mk('span', 'fb-extra-from', e.page || 'snip'));
+      } else {
+        re.title = 'Replace: choose another picture for this one (its caption stays)'; re.setAttribute('aria-label', 'Replace this picture');
+        re.onclick = () => replaceExtra(e);
+        t.append(re);
       }
       t.append(capInput(e.caption, 'Caption', v => { e.caption = v; if (e.kid) captionKeptLater(e.kid, v); }));
       return t;
@@ -862,7 +879,7 @@ function form(b, opt = {}) {
   }
   // where each picture button sits (Hafiz 10 Dec: "the placement is weird for + snip and retake area"): Reselect and
   // Remove area on the marked picture, under it; adding pictures in one row with the added ones under it
-  more.append(mk('span', 'fb-morelab', 'Add pictures'), plus, attach, file, mk('span', 'fb-dimtext fb-pastehint', 'or paste (Ctrl+V) or drop them here'));
+  more.append(mk('span', 'fb-morelab', 'Add pictures'), plus, attach, file, swapFile, mk('span', 'fb-dimtext fb-pastehint', 'or paste (Ctrl+V) or drop them here'));
   body.append(kinds, ta, name, more, thumbs, msg);
   paintExtras();
   card.append(body);
