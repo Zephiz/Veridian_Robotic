@@ -53,10 +53,17 @@ file over 10 MB. Robot SSH is user `user`, password ' (approved by me).
   - Tasks needing the main folder, real recordings, GPU/ffmpeg, the Insta360 SDK, or the robot: run in the project root
     (`workspaceStrategy: { type: "root" }`) on the connected PC (`git pull` first; commit and push to `main` when
     checks pass).
-- **Autonomous thread lifecycle:** Each worker thread runs on its own until it resolves (merged PR or pushed to `main`
-  with evidence and a `HANDOFF.md` line), goes idle, or pauses with numbered questions (`Q1`, `Q2`...) for Hafiz. The
-  coordinator reads status (`t3_thread_read`) when coordinating or asked, without getting in the way when Hafiz messages
-  a thread directly.
+- **Autonomous thread lifecycle (auto report-back & auto-settle):**
+  - Default model: **Gemini 4 Neon (High)** for both the coordinator and worker threads unless Hafiz asks otherwise.
+  - Every worker prompt includes the coordinator's `threadId` and tells the worker to call `t3_thread_send` (`mode: "auto"`)
+    back to the coordinator with a concise summary as soon as it finishes or hits a blocker/question — so the coordinator
+    wakes automatically and briefs Hafiz on results or pending items.
+  - Once a worker thread finishes cleanly (merged PR or pushed to `main` with evidence and a `HANDOFF.md` line, nothing
+    pending), **auto-settle the worker thread** via `t3_thread_organize` (`action: "settle"`) — either by the worker at
+    turn end or by the coordinator on receiving its final report. Leave any thread waiting on Hafiz's numbered questions
+    (`Q1`, `Q2`...) active/unsettled until resolved.
+  - The coordinator reads status (`t3_thread_read`) when coordinating or asked, without getting in the way when Hafiz
+    messages a thread directly.
 - **Switching between PCs:** Threads use the files and folders on whichever PC is currently connected. When multiple
   machines (capture laptop, gaming PC) are paired via **Settings → Labs → Linked environments**, the coordinator checks
   `t3_environment_links` and launches or hands off threads (`t3_thread_handoff`) to the connected PC that fits the task.
