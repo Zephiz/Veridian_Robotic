@@ -38,6 +38,29 @@ config or maps, deleting recordings or Drive data, and anything else risky I hav
 Never: change original footage, change the robot clock (no NTP, no time-sync messages), commit the SDK, media or any
 file over 10 MB. Robot SSH is user `user`, password ' (approved by me).
 
+## T3 Code workflow (Coordinator + visible threads)
+
+- **Coordinator first:** One main thread acts as the coordinator. Hafiz gives initial context, discusses priorities, and
+  asks quick questions here (answered inline rather than starting a thread).
+- **Visible worker threads (`t3_thread_launch`):** Propose at most 2 threads at once (scope, workspace, and target PC)
+  and wait for Hafiz's go-ahead. Launch them as **visible top-level threads** — not hidden subagents — with full
+  initial context in the first message so Hafiz can watch progress in the sidebar and message any thread directly
+  without going through the coordinator.
+- **Workspace per task:**
+  - Independent code, viewer, wizard, or fixture-tested tasks: use an isolated git worktree
+    (`workspaceStrategy: { type: "worktree", baseRef: "origin/main", startFromOrigin: true }`), open one PR, merge it
+    once checks pass, and report evidence.
+  - Tasks needing the main folder, real recordings, GPU/ffmpeg, the Insta360 SDK, or the robot: run in the project root
+    (`workspaceStrategy: { type: "root" }`) on the connected PC (`git pull` first; commit and push to `main` when
+    checks pass).
+- **Autonomous thread lifecycle:** Each worker thread runs on its own until it resolves (merged PR or pushed to `main`
+  with evidence and a `HANDOFF.md` line), goes idle, or pauses with numbered questions (`Q1`, `Q2`...) for Hafiz. The
+  coordinator reads status (`t3_thread_read`) when coordinating or asked, without getting in the way when Hafiz messages
+  a thread directly.
+- **Switching between PCs:** Threads use the files and folders on whichever PC is currently connected. When multiple
+  machines (capture laptop, gaming PC) are paired via **Settings → Labs → Linked environments**, the coordinator checks
+  `t3_environment_links` and launches or hands off threads (`t3_thread_handoff`) to the connected PC that fits the task.
+
 ## Non-Claude ADE notes (Antigravity, etc.)
 
 - `.claude/hooks/` do not auto-run outside Claude Code: follow all safety rules, Feedback checks, and `Done means`
