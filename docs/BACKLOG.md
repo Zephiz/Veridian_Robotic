@@ -47,6 +47,26 @@ git history (this file before 8 Dec).
 New Feedback items are listed here as they come in (Hafiz 9 Dec), with their id and when they were sent, as well as
 being answered (/feedback). Struck through once answered.
 
+- ~~fb-20261209-100243-fd3c (9 Dec 10:02, Capture Wizard step 6): "this is currently looking at my C:/ drive but my D:/
+  drive has enough space": the Free space check only looked at C:.~~ Fixed 9 Dec (PR 54): the check names the drive and
+  checks each place Process writes to on its own; "Change temp folder" sends the big temp files to D:, and a second row
+  warns about Google Drive's own cache on C:.
+- ~~fb-20261209-112626-5894 (9 Dec 11:26, 360 viewer): "when u open the info panel, the notes gets pushed down,
+  suggestion move the info panel top left, let the navigation bar go down".~~ Fixed 9 Dec (PR 59): the run box sits top
+  left and opens downwards, and the rail goes all the way down to the play bar.
+- ~~fb-20261209-113046-13fb (9 Dec 11:30, 360 viewer): "ui issue, the 360 is over the menu": the 360 / Cloud buttons
+  were a few pixels wider than their frame.~~ Fixed 9 Dec (PR 59): they fit inside the frame.
+- ~~fb-20261209-113214-f84a (9 Dec 11:32, 360 viewer, Cloud): "the cone view in cloud mode doesnt update quick enough
+  when u pan".~~ Fixed 9 Dec (PR 59): the floor plan's cone turns with the cloud on every move of the drag.
+- ~~fb-20261209-113513-1e8a (9 Dec 11:35, 360 viewer, Cloud, idea): "to be able to remove all measurements in one
+  button click".~~ Improved 9 Dec (PR 59): a Clear button in the Measurements header, asking once ("Delete 3?"), with
+  Undo / Ctrl+Z to bring them back.
+- ~~fb-20261209-140641-2182 (9 Dec 14:06, Capture Wizard step 2): "the clear button doesnt reset the ongoing
+  process".~~ Fixed 9 Dec (PR 62): Clear stops waiting for a running check, says under Clear what it stopped and drops
+  the late answer; Start, Stop and delete keep their answers.
+- ~~fb-20261209-142214-9558 (9 Dec 14:22, Capture Wizard step 5): "robot map is already present but error still
+  occurs": Node 22.9 could not open the robot's .db3 path recording, and the log held the reason.~~ Fixed 9 Dec (PR 62):
+  Process reads the path itself, the row is "Reading the robot map and path", and a step that stops says why on its row.
 - ~~fb-20261209-154410-df2a (9 Dec 15:43, 360 viewer, Share menu): "we should not join this after we generate the qr
   code": the options, the phone QR code and the outside QR code stacked into one long menu that had to be scrolled.~~
   Fixed 9 Dec: a picked option shows on its own with "‹ All share options"; Share outside is its own entry.
