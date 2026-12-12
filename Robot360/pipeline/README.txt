@@ -30,7 +30,9 @@ How it fits together: docs\HOW_IT_WORKS.md. Robot and camera side: docs\HARDWARE
   lib\bag.mjs            reads the robot's on-board recording (ros2 bag .db3: /ODOM, else /tf) as path samples
   lib\poselog.mjs        reads older sessions' laptop pose_log*.jsonl; turns path samples into keyframes for sync and track
   lib\robotproto.mjs     the robot's UDP/TCP protocol (16-byte header + JSON), as the development guide describes it
-  lib\cut.mjs            route runs cut to the route (start and end from robot\navstate.jsonl, else the on-board
+  lib\safemove.mjs       puts finished outputs in place: the old file stays until the new one is complete, Drive's
+                         busy refusals are tried again (test\safemove.mjs)
+  lib\cut.mjs            route runs cut to the route (point 1 reached to the last point from robot\navstate.jsonl, else the on-board
                          recording's planner path /local_path, else the robot's movement)
   lib\navlog.mjs         read-only navigation-state log during a route run (1007/1 + pose) -> robot\navstate.jsonl
   lib\frontcam.mjs       records the robot's front and rear cameras on the NOS, copies and checks them (docs\HARDWARE.md)
@@ -125,6 +127,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              check still running (Check X5), a busy button stays busy through re-renders, Start all
                              recording is not dropped, a stopped Process says why on its failed row (16 checks;
                              ROBOT360_DATA=<scratch with sessions/<name>/> node wizard/server.mjs --no-open --port 8399)
+  npm run test:safemove      test\safemove.mjs: lib\safemove.mjs with Drive's refusals made up (busy, other drive,
+                             copy refused, swap refused, folders); no fixtures, under 1 s
   npm run test:navlog        test\navlog-fake.mjs: lib\navlog.mjs against the stand-in robot with a made-up navigation
                              timeline (stop wait, obstacle error, out of range, end); no robot, no fixtures, about 12 s
   test\fake-robot.mjs        a stand-in robot for trying robot360 check without the robot (--host 127.0.0.1);
