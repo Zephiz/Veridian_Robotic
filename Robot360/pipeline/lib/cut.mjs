@@ -5,15 +5,13 @@
 // (track, events, robot cameras, paused full-size stills) is shifted to match.
 //
 // Where the route starts and ends, in the robot clock (the clock of the on-board recording):
-//   - from the wizard's navigation-state log (robot\navstate.jsonl, lib/navlog.mjs): the first "navigating" and the
-//     last "navigation complete" / error after it, to the second (the robot's own Time field), then sharpened with
-//     the robot's movement in the on-board recording;
+//   - from the wizard's navigation-state log (robot\navstate.jsonl, lib/navlog.mjs): point 1 reached and the last
+//     "navigation complete" / error, to the millisecond (the robot's own Time field, in its time zone);
 //   - else from the robot's planner path in the on-board recording (/local_path, read in lib/bag.mjs): it is
 //     published only while the robot navigates, so its first and last message are the route's start and end (runs
 //     from before the navigation log existed, e.g. 9 Dec, when the robot was driven back after the route);
 //   - otherwise from the movement alone: the first and last moment the robot is away from where it stood.
 import { existsSync, readFileSync } from 'node:fs';
-import { robotTimeS } from './robotproto.mjs';
 
 export const CUT_BEFORE = 3, CUT_AFTER = 5;   // s kept before the start and after the end
 
@@ -34,33 +32,69 @@ export function moveSpan(S, { from = null, to = null, dist = 0.2, turn = 10 } = 
 // The on-board recording's planner span (readBagPoses().planner, robot clock) in navSpan's shape, or null.
 export const plannerSpan = p => p && p.end > p.start ? { start: p.start, end: p.end, endWhy: 'the robot stopped navigating', src: 'planner path in the on-board recording' } : null;
 
-// navstate.jsonl -> the route's start and end on the robot clock (whole seconds), or null.
+// "YYYY-MM-DD HH:MM:SS(.mmm)" (the robot's Time field: its local time, no zone) read as if it were UTC, in s.
+export function wallS(s) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)(\.\d+)?/.exec(String(s || ''));
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) / 1000 + (m[7] ? Number(m[7]) : 0) : null;
+}
+
+// The robot's time zone (s east of UTC). Each nav line has the laptop's real time `t` next to the robot's local
+// `rt`; the two clocks differ by a minute or two (the robot's is never set from here), so the difference is rounded
+// to the quarter hour. Logs without `t` fall back to this computer's zone (what the first version did).
+export function robotZone(nav) {
+  const d = nav.filter(n => Number.isFinite(n.t)).map(n => n.ws - n.t).sort((a, b) => a - b);
+  if (d.length) return { offset: Math.round(d[d.length >> 1] / 900) * 900, from: 'navigation log' };
+  const ws = nav[0]?.ws ?? 0;
+  return { offset: -new Date(ws * 1000).getTimezoneOffset() * 60, from: 'this computer' };
+}
+
+// navstate.jsonl -> the route's start and end on the robot clock (to the millisecond), or null.
+// start: the moment the robot reaches point 1, so its walk from where it was put down to point 1 is left out (Hafiz
+// 12 Dec). Point 1 counts as reached at the first line after "navigating to point 1" that names another point or says
+// "point reached"; a route with one point starts when the robot sets off. end: the first "complete" / "idle" / error
+// after the last "navigating".
 export function navSpan(file) {
   if (!file || !existsSync(file)) return null;
   const nav = readFileSync(file, 'utf8').split(/\r?\n/).map(l => { try { return JSON.parse(l); } catch { return null; } })
-    .filter(o => o && o.ev === 'nav' && robotTimeS(o.rt) !== null).map(o => ({ ...o, rs: robotTimeS(o.rt) }));
+    .filter(o => o && o.ev === 'nav' && wallS(o.rt) !== null).map(o => ({ ...o, ws: wallS(o.rt) }));
   const go = nav.filter(n => n.status === 3);
   if (!go.length) return null;
+  const zone = robotZone(nav);
+  for (const n of nav) n.rs = n.ws - zone.offset;
   const lastGo = go.at(-1), end = nav.find(n => n.rs >= lastGo.rs && n !== lastGo && (n.status === 4 || n.status === 0 || n.error));
-  return { start: go[0].rs, end: end ? end.rs : null, endWhy: end ? (end.error && end.error !== '0x2300' ? end.errorName : 'last point reached') : null, points: [...new Set(go.map(n => n.point))] };
+  const g0 = go[0], reached = nav.slice(nav.indexOf(g0) + 1).find(n => n.point !== g0.point || n.error === '0x2300' || n.status === 4);
+  const p1 = reached && (!end || reached.rs < end.rs) ? reached : null;
+  return {
+    start: p1 ? p1.rs : g0.rs, setOff: g0.rs, startWhy: p1 ? `point ${g0.point} reached` : 'the robot sets off',
+    end: end ? end.rs : null, endWhy: end ? (end.error && end.error !== '0x2300' ? end.errorName : 'last point reached') : null,
+    points: [...new Set(go.map(n => n.point))], zone, exact: true,
+  };
 }
 
+export const NAV_BEFORE = 1;   // s kept before point 1 is reached (the walk to point 1 is left out)
+
 // The part of the run to keep, robot clock. how.start / how.end say where each end came from.
+// With the navigation log (exact: robot clock to the millisecond) its times are used as they are; with the planner
+// path they are sharpened with the movement; with neither, the movement alone.
 export function cutWindow({ samples, nav = null, before = CUT_BEFORE, after = CUT_AFTER }) {
   if (!samples || samples.length < 2) return null;
-  const t0 = samples[0].t, t1 = samples.at(-1).t, inside = t => t !== null && t >= t0 - 5 && t <= t1 + 5;
+  const t0 = samples[0].t, t1 = samples.at(-1).t, inside = t => t !== null && t !== undefined && t >= t0 - 5 && t <= t1 + 5;
   const mv = moveSpan(samples);
   if (!mv) return null;
-  let start = mv.first, end = mv.last, how = { start: 'the robot starts moving', end: 'the robot stops moving' };
-  if (nav && inside(nav.start)) {
+  let start = mv.first, end = mv.last, how = { start: 'the robot starts moving', end: 'the robot stops moving' }, b = before;
+  const src = nav && (nav.src || 'navigation log');
+  if (nav && !inside(nav.start)) how.start += ` (the ${src} times are outside the on-board recording)`;
+  else if (nav && nav.exact) { start = nav.start; b = NAV_BEFORE; how.start = `the route starts: ${nav.startWhy} (${src})`; }
+  else if (nav) {
     const m = moveSpan(samples, { from: nav.start - 2 });
-    start = m ? Math.min(m.first, nav.start + 2) : nav.start; how.start = `the route starts (${nav.src || 'navigation log'})`;
+    start = m ? Math.min(m.first, nav.start + 2) : nav.start; how.start = `the route starts (${src})`;
   }
   if (nav && nav.end !== null && inside(nav.end) && nav.end > start) {
-    const m = moveSpan(samples, { from: start, to: nav.end + 2 });
-    end = m ? Math.max(m.last, nav.end - 2) : nav.end; how.end = `the route ends: ${nav.endWhy} (${nav.src || 'navigation log'})`;
+    if (nav.exact) end = nav.end;
+    else { const m = moveSpan(samples, { from: start, to: nav.end + 2 }); end = m ? Math.max(m.last, nav.end - 2) : nav.end; }
+    how.end = `the route ends: ${nav.endWhy} (${src})`;
   }
-  return { from: Math.max(t0, start - before), to: Math.min(t1, end + after), start, end, how };
+  return { from: Math.max(t0, start - b), to: Math.min(t1, end + after), start, end, how };
 }
 
 // Robot-clock window -> whole export frames [c0, c1). R: robot_t of export frame 0 (approximate is fine: the margins

@@ -4,6 +4,10 @@ Newest first. One short line per change, in plain words, for the people who use 
 with every change people will notice (in the same pull request), under today's date. The capture wizard shows the new
 lines after Update & restart, and all of them under "What's new" at the top.
 
+## 12 Dec 2026
+- Process: a route run's viewer now starts when the robot reaches point 1, so its walk to point 1 is left out.
+- Process: reprocessing no longer deletes the old 360 video first. The old one stays until the new one is saved, and if Google Drive is busy it tries again; if it still can't, the old viewer keeps working and the message says to close this run's viewers.
+
 ## 10 Dec 2026
 - Notes and issues: add comments (typed name) and inspect the full change history on each note card in the 360 view and on the site page; comments also show in the notes list, printed reports, run reports and CSV exports.
 - Wizard: Check X5 shows amber, not green, when the X5 answered over Bluetooth but its Wi-Fi could not be reached (battery and card unknown).
