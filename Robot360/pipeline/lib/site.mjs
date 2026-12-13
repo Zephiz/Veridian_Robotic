@@ -424,5 +424,5 @@ ${meas.length ? table('Measurements', meas, '<th></th>', () => '<td></td>', '') 
 }
 export function writeReports(siteDir, site, doc) {
   mkdirSync(join(siteDir, 'reports'), { recursive: true });
-  for (const R of site.runs) writeFileSync(join(siteDir, 'reports', `${R.id}.html`), renderReport(site, doc, R.id, { base: 'http://127.0.0.1:8370/' }));
+  for (const R of site.runs) writeFileSync(join(siteDir, 'reports', `${R.id}.html`), renderReport(site, doc, R.id, { base: 'http://127.0.0.1:8470/' }));
 }

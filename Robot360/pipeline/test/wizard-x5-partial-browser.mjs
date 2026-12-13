@@ -2,14 +2,14 @@
 // fb-20261210-165321-f2f0, "why is this green"): the result is amber (warn), not green; a full answer stays green and
 // a failure red. The X5 is never contacted: /api/x5 is answered here (Playwright routes).
 //   ROBOT360_DATA=<scratch with sessions/<name>/> node wizard/server.mjs --no-open
-//   node test/wizard-x5-partial-browser.mjs [--wizard http://localhost:8377/] [--session <name>] [--shots <folder>]
+//   node test/wizard-x5-partial-browser.mjs [--wizard http://localhost:8477/] [--session <name>] [--shots <folder>]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
-const WIZ = opt('--wizard', 'http://localhost:8377/'), SESSION = opt('--session', '2026-12-04_1430_compare_synth');
+const WIZ = opt('--wizard', 'http://localhost:8477/'), SESSION = opt('--session', '2026-12-04_1430_compare_synth');
 const SHOTS = resolve(opt('--shots', join(process.env.TEMP || '/tmp', 'robot360_wizard_x5_partial'))); mkdirSync(SHOTS, { recursive: true });
 let fails = 0; const check = (n, ok, d = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${d ? '  (' + d + ')' : ''}`); if (!ok) fails++; };
 const browser = await playwright.chromium.launch(), page = await browser.newPage({ viewport: { width: 1300, height: 900 } });

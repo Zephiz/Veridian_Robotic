@@ -127,7 +127,7 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
   test\wizard-clear-browser.mjs  capture wizard, no robot or X5 (their answers are stood in): Clear stops waiting for a
                              check still running (Check X5), a busy button stays busy through re-renders, Start all
                              recording is not dropped, a stopped Process says why on its failed row (16 checks;
-                             ROBOT360_DATA=<scratch with sessions/<name>/> node wizard/server.mjs --no-open --port 8399)
+                             ROBOT360_DATA=<scratch with sessions/<name>/> node wizard/server.mjs --no-open --port 8499)
   npm run test:safemove      test\safemove.mjs: lib\safemove.mjs with Drive's refusals made up (busy, other drive,
                              copy refused, swap refused, folders); no fixtures, under 1 s
   node test\legacy-data.mjs  (in test:quick) lib\paths.mjs after the move to Sync_Workspace\Legacy\Robot360_Data: found

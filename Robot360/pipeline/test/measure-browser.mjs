@@ -1,7 +1,7 @@
 // Browser check of the ruler (measure.js) on the SYNTHETIC ruler room, where every size is known (Playwright + Chromium).
 //   node test/measure-synthetic.mjs <scratch>                       (makes the room: 12 x 6 x 2.6 m, pillar, crate)
 //   node viewer-template/serve.mjs --session <scratch>              (in another window)
-//   node test/measure-browser.mjs [http://127.0.0.1:8360/] [--shots <folder>]
+//   node test/measure-browser.mjs [http://127.0.0.1:8460/] [--shots <folder>]
 // Replaces data/measurements.json: scratch sessions only. Checks, against the room's true sizes: measuring in the 360
 // view (free, Level, Vertical, Shift), snapping to another measurement's end, measuring in the cloud, a selected
 // measurement staying in view when switching 360 <-> Cloud both ways (8 Dec: it jumped back to the robot), selecting and
@@ -12,7 +12,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
-const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8360/';
+const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8460/';
 const SHOTS = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : null; if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let fails = 0, n = 0; const check = (name, ok, detail = '') => { n++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(60)} ${detail}`); if (!ok) fails++; };
 const near = (a, b, tol) => Math.abs(a - b) <= tol;

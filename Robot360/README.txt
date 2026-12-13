@@ -156,7 +156,7 @@ SHARING
     - The wizard (after Open 360 viewer / Open site) shows the address and a QR code to scan with a phone camera.
     - The viewer's console window prints them too, and in the viewer: Share > Open on a phone or tablet (it opens
       that moment, looking that way). The site viewer: Share at the top right.
-    - The address looks like http://192.168.1.23:8360/ (this computer's address on that Wi-Fi). It works while the
+    - The address looks like http://192.168.1.23:8460/ (this computer's address on that Wi-Fi). It works while the
       viewer window is open on this computer; it changes when the computer joins another Wi-Fi.
     - Anyone on that network who opens it can add notes and measurements, as on this computer. To keep a viewer to
       this computer only: .\robot360 view ... --local-only (or set ROBOT360_LOCAL_ONLY=1).
@@ -171,7 +171,7 @@ SHARING
       networks" was ticked): Settings > Network & internet > Wi-Fi or Ethernet > this network > Network profile
       type: Private. Only on networks you trust (office, robot Wi-Fi).
     - Or, for the viewer ports only, in an administrator PowerShell:
-        netsh advfirewall firewall add rule name="Robot360 viewer" dir=in action=allow protocol=TCP localport=8360-8379 profile=private
+        netsh advfirewall firewall add rule name="Robot360 viewer" dir=in action=allow protocol=TCP localport=8460-8479 profile=private
     - Still nothing: some guest / company Wi-Fi keeps devices apart ("client isolation"); use another Wi-Fi or the
       phone's hotspot for both.
   Share outside this network (people elsewhere: JKR, someone at home; demo and testing)

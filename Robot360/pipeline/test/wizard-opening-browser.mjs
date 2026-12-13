@@ -1,7 +1,7 @@
 // Browser check of the wizard's Results buttons while they wait (Feedback c498, Hafiz 10 Dec: "no proper loading" while
 // Open 360 viewer waits, and What's new stalled meanwhile). The opening itself is stood in for in the browser (the
 // cloud can't start a Windows viewer window): openResult answers after 2.5 s, the viewer's link after three tries.
-//   ROBOT360_DATA=<scratch> node wizard/server.mjs --no-open           (8377)
+//   ROBOT360_DATA=<scratch> node wizard/server.mjs --no-open           (8477)
 //   node test/wizard-opening-browser.mjs [--wizard URL] [--session <a session in that data folder>] [--shots <folder>]
 // Exit 0 = all PASS.
 import { createRequire } from 'node:module';
@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-const WIZ = opt('--wizard') || 'http://127.0.0.1:8377/', SESSION = opt('--session') || '2026-12-04_1430_compare_synth';
+const WIZ = opt('--wizard') || 'http://127.0.0.1:8477/', SESSION = opt('--session') || '2026-12-04_1430_compare_synth';
 const SHOTS = resolve(opt('--shots') || 'wizard-opening-shots'); mkdirSync(SHOTS, { recursive: true });
 const res = []; const check = (w, ok, d = '') => { res.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${w}  ${d}`); };
 const b = await playwright.chromium.launch(), errs = [];
@@ -18,7 +18,7 @@ const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, deviceS
 p.on('pageerror', e => errs.push(e.message));
 let links = 0;
 await p.route('**/api/openResult', async r => { await new Promise(s => setTimeout(s, 2500)); r.fulfill({ json: { ok: true } }); });
-await p.route('**/api/viewerLink', r => r.fulfill({ json: ++links < 3 ? { found: false } : { found: true, urls: ['http://192.0.2.2:8360/'], local: 'http://localhost:8360/' } }));
+await p.route('**/api/viewerLink', r => r.fulfill({ json: ++links < 3 ? { found: false } : { found: true, urls: ['http://192.0.2.2:8460/'], local: 'http://localhost:8460/' } }));
 await p.goto(WIZ);
 await p.evaluate(s => { const S = JSON.parse(localStorage.getItem('robot360_wizard_v2') || '{}'); localStorage.setItem('robot360_wizard_v2', JSON.stringify({ ...S, session: s, step: 99 })); }, SESSION);
 await p.reload(); await p.waitForSelector('button[onclick="openRes(\'viewer\', this)"]', { timeout: 20000 });

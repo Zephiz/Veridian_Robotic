@@ -4,8 +4,8 @@
 //   - a busy button stays busy when the card is re-rendered (any other result coming in rebuilds the card)
 //   - a Process that stopped says why on the stage row that failed (it showed only ✗ on "Reading the robot map")
 // The robot and the X5 are never contacted: every robot / X5 call of the page is answered here (Playwright routes).
-//   ROBOT360_DATA=<scratch with sessions/<name>/> node wizard/server.mjs --no-open --port 8399
-//   node test/wizard-clear-browser.mjs [--wizard http://localhost:8399/] [--session <name>] [--shots <folder>]
+//   ROBOT360_DATA=<scratch with sessions/<name>/> node wizard/server.mjs --no-open --port 8499
+//   node test/wizard-clear-browser.mjs [--wizard http://localhost:8499/] [--session <name>] [--shots <folder>]
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
-const WIZ = opt('--wizard', 'http://localhost:8399/'), SESSION = opt('--session', '2026-12-09_test_route');
+const WIZ = opt('--wizard', 'http://localhost:8499/'), SESSION = opt('--session', '2026-12-09_test_route');
 const SHOTS = resolve(opt('--shots', join(process.env.TEMP || '/tmp', 'robot360_wizard_clear')));
 mkdirSync(SHOTS, { recursive: true });
 let fails = 0;

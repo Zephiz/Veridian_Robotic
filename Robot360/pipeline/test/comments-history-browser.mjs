@@ -1,9 +1,9 @@
 // Browser check (Playwright + Chromium) for note/issue comments and change history in both the standalone 360
 // viewer and the site viewer (desktop, tablet, phone), using the synthetic site from test/compare-synthetic.mjs:
 //   node test/compare-synthetic.mjs <scratch>/data --w 512
-//   ROBOT360_DATA=<scratch>/data node viewer-template/serve.mjs --session 2026-12-01_0900_compare_synth --local-only  (8360)
-//   ROBOT360_DATA=<scratch>/data node robot360.mjs view --site compare-test --local-only                               (8370)
-//   node test/comments-history-browser.mjs [--viewer http://127.0.0.1:8360/] [--site http://127.0.0.1:8370/] [--shots <dir>]
+//   ROBOT360_DATA=<scratch>/data node viewer-template/serve.mjs --session 2026-12-01_0900_compare_synth --local-only  (8460)
+//   ROBOT360_DATA=<scratch>/data node robot360.mjs view --site compare-test --local-only                               (8470)
+//   node test/comments-history-browser.mjs [--viewer http://127.0.0.1:8460/] [--site http://127.0.0.1:8470/] [--shots <dir>]
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 
 const argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
-const VIEWER = opt('--viewer', 'http://127.0.0.1:8360/'), SITE = opt('--site', 'http://127.0.0.1:8370/');
+const VIEWER = opt('--viewer', 'http://127.0.0.1:8460/'), SITE = opt('--site', 'http://127.0.0.1:8470/');
 const SHOTS = opt('--shots'); if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const R1 = '2026-12-01_0900_compare_synth', R2 = '2026-12-04_1430_compare_synth';
 const results = [];

@@ -1,7 +1,7 @@
 // Browser check of the tape check (tapecheck.js) on the SYNTHETIC ruler room, where every size is known (Playwright + Chromium).
 //   node test/measure-synthetic.mjs <scratch>                       (makes the room: 12 x 6 x 2.6 m, pillar, crate)
 //   node viewer-template/serve.mjs --session <scratch>              (in another window)
-//   node test/tapecheck-browser.mjs [http://127.0.0.1:8360/] [--shots <folder>]
+//   node test/tapecheck-browser.mjs [http://127.0.0.1:8460/] [--shots <folder>]
 // Replaces data/measurements.json and sets the camera height: scratch sessions only.
 // The "mast moved" case: the room's video is rendered with the camera 1.20 m above the floor, but the viewer is told
 // 1.35 m. Clicks are made where the true points are on the picture (worked out at 1.20 m), as a person would click
@@ -15,7 +15,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
-const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8360/';
+const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8460/';
 const SHOTS = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : null; if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let fails = 0, n = 0; const check = (name, ok, detail = '') => { n++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(62)} ${detail}`); if (!ok) fails++; };
 const near = (a, b, tol) => Math.abs(a - b) <= tol;

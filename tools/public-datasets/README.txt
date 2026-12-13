@@ -19,7 +19,7 @@ The data is not in git (no large media): keep it in Robot360_Data or a scratch f
   viewer-check.mjs          browser check of the viewer on ANY converted session (times are shares of the run,
                             expected values from the session's own data; 17 checks)
                               node Robot360/pipeline/viewer-template/serve.mjs --session <session>
-                              node tools/public-datasets/viewer-check.mjs http://127.0.0.1:8360/ --shots <folder>
+                              node tools/public-datasets/viewer-check.mjs http://127.0.0.1:8460/ --shots <folder>
   lib.mjs                   stored-zip and OpenEXR readers (no dependencies)
 
 Results on Indoor_016 (2026-12-05): converter 4.4 min; 455 video frames (151.7 s), 859k-point cloud, viewer-check 17/17.

@@ -790,7 +790,7 @@ Notes (highlight something and write about it)
   - Every note keeps its video time: click the time on the card, a note in the list (L), its dot under the
     timeline or its pin on the floor plan to jump back to that moment.
   - Notes are pinned to the building with the robot's lidar map and hide when a wall is in the way.
-  - Notes list: search, filter by status, "Export CSV". A link like http://127.0.0.1:8360/#note=3 opens note 3.
+  - Notes list: search, filter by status, "Export CSV". A link like http://127.0.0.1:8460/#note=3 opens note 3.
   - Saved in data\\annotations.json (previous version in annotations.bak.json) and data\\snapshots\\.
     Processing the session again keeps the notes.
 

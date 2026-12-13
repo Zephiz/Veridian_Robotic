@@ -1,7 +1,7 @@
 // Browser check: "Reselect" / "Select area" (once Mark again / Mark a part, then Retake area / Highlight area) in the Feedback box keep what was typed (Hafiz 10 Dec: "the mark again or
 // mark a part resets the text"): the note, its kind, the name and the added pictures stay; only the picture changes.
 // Sends nothing.
-//   ROBOT360_DATA=<scratch> node viewer-template/serve.mjs --session <any session>          (8360)
+//   ROBOT360_DATA=<scratch> node viewer-template/serve.mjs --session <any session>          (8460)
 //   node test/feedback-markagain-browser.mjs [--viewer URL] [--shots <folder>]
 // Exit 0 = all PASS.
 import { createRequire } from 'node:module';
@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-const VIEWER = opt('--viewer') || 'http://127.0.0.1:8360/';
+const VIEWER = opt('--viewer') || 'http://127.0.0.1:8460/';
 const SHOTS = resolve(opt('--shots') || 'feedback-markagain-shots'); mkdirSync(SHOTS, { recursive: true });
 const res = []; const check = (w, ok, d = '') => { res.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${w}  ${d}`); };
 const b = await playwright.chromium.launch(), errs = [];

@@ -11,7 +11,7 @@ Prove a viewer change on test data, the same way every time. Scope: $ARGUMENTS (
    `Robot360_Data/sessions`, because they write notes, rooms and measurements.
 2. **Build the test viewer.** Run `node Robot360/pipeline/test/viewer-run003.mjs $F $S`. It takes about 10 s and ends with `preview: ...`.
 3. **Serve it in the background:** `node Robot360/pipeline/viewer-template/serve.mjs --session $S`, started with
-   `run_in_background`, then wait until `http://127.0.0.1:8360/` answers. The port can move up if 8360 is taken, so
+   `run_in_background`, then wait until `http://127.0.0.1:8460/` answers. The port can move up if 8460 is taken, so
    read the printed URL.
 4. **Run the checks for the scope**, each with `--shots $S/shots`:
    - `viewer`: `node Robot360/pipeline/test/viewer-browser.mjs <url> --shots ...` (38 checks, about 30 s)
@@ -22,7 +22,7 @@ Prove a viewer change on test data, the same way every time. Scope: $ARGUMENTS (
    - `site`: run `node Robot360/pipeline/test/site-synthetic.mjs $F $S/data --notes <run003 annotations.json>` (the
      check "imported issues listed" needs those notes; a copy is in the project files `site-viewer/office/run003_notes/`), then
      `ROBOT360_DATA=$S/data node Robot360/pipeline/robot360.mjs site build hallway-test`, serve it with
-     `ROBOT360_DATA=$S/data node Robot360/pipeline/robot360.mjs view --site hallway-test` (port 8370), then run
+     `ROBOT360_DATA=$S/data node Robot360/pipeline/robot360.mjs view --site hallway-test` (port 8470), then run
      `node Robot360/pipeline/test/site-browser.mjs <url> --shots ...`
    - Always: `node Robot360/pipeline/test/viewer-shot.mjs <url> --shots $S/shots --tablet --cloud --phone`. It is
      read-only and takes plain evidence shots at 10/50/90% of the run, plus tablet, phone (upright and on its side,

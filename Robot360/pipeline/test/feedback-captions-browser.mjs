@@ -4,7 +4,7 @@
 // Keeps two snips with + (one with a menu open, one after a console error), captions them in the tray, writes the note
 // (the captions come along, editable), sends it, then checks the saved item, Sent earlier and Edit. Sends notes: point
 // the viewer at a scratch data folder, never Robot360_Data.
-//   ROBOT360_DATA=<scratch> node viewer-template/serve.mjs --session <any session>          (8360)
+//   ROBOT360_DATA=<scratch> node viewer-template/serve.mjs --session <any session>          (8460)
 //   node test/feedback-captions-browser.mjs [--viewer URL] --dir <its feedback folder> [--shots <folder>]
 // Exit 0 = all PASS.
 import { createRequire } from 'node:module';
@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-const VIEWER = opt('--viewer') || 'http://127.0.0.1:8360/', DIR = opt('--dir') ? resolve(opt('--dir')) : null;
+const VIEWER = opt('--viewer') || 'http://127.0.0.1:8460/', DIR = opt('--dir') ? resolve(opt('--dir')) : null;
 if (!DIR) { console.error('usage: feedback-captions-browser.mjs [--viewer URL] --dir <the viewer\'s feedback folder> [--shots <folder>]'); process.exit(2); }
 const SHOTS = resolve(opt('--shots') || 'feedback-captions-shots'); mkdirSync(SHOTS, { recursive: true });
 const res = []; const check = (w, ok, d = '') => { res.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${w}  ${d}`); };

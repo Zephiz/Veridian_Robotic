@@ -1,8 +1,8 @@
 // Browser check of the Feedback button (feedback.js + feedback-store.mjs) on a running viewer, and optionally the
 // site viewer and the wizard. It SENDS feedback, so point the server at a scratch data folder (never Robot360_Data):
 //   ROBOT360_DATA=<scratch data> node Robot360/pipeline/viewer-template/serve.mjs --session <run>   (another window)
-//   node Robot360/pipeline/test/feedback-browser.mjs http://127.0.0.1:8360/ --dir <scratch data>/feedback --shots <folder>
-//        [--site http://127.0.0.1:8370/] [--wizard http://127.0.0.1:5173/]
+//   node Robot360/pipeline/test/feedback-browser.mjs http://127.0.0.1:8460/ --dir <scratch data>/feedback --shots <folder>
+//        [--site http://127.0.0.1:8470/] [--wizard http://127.0.0.1:5173/]
 // Checks: the button is small and out of the way (top left; phone: last in the rail); the screen picture is not blank (360 and point cloud: the WebGL views are
 // redrawn for it); drag a box -> the note box with the cropped picture; Send saves <id>.json + .jpg with the run,
 // video time, mode, view and a link back; "Sent earlier" shows it, and the answer once "robot360 feedback answer"
@@ -17,7 +17,7 @@ let playwright; try { playwright = require('playwright'); } catch { playwright =
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-const BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8360/';
+const BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8460/';
 const DIR = opt('--dir') ? resolve(opt('--dir')) : null;
 if (!DIR) { console.error('--dir <the scratch feedback folder the server writes to> is needed'); process.exit(2); }
 const SHOTS = resolve(opt('--shots') || 'feedback-shots'); mkdirSync(SHOTS, { recursive: true });

@@ -2,14 +2,14 @@
 // site from test/compare-synthetic.mjs (needs no fixtures):
 //   node test/compare-synthetic.mjs <scratch>/data
 //   ROBOT360_DATA=<scratch>/data node robot360.mjs view --site compare-test      (in another window)
-//   node test/compare-browser.mjs [http://127.0.0.1:8370/] [--shots <folder>]
+//   node test/compare-browser.mjs [http://127.0.0.1:8470/] [--shots <folder>]
 // Read-only: it changes nothing in the site.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
-const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8370/';
+const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8470/';
 const SHOTS = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : null; if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const R1 = '2026-12-01_0900_compare_synth', R2 = '2026-12-04_1430_compare_synth', R3 = '2026-12-08_1000_compare_synth';
 const results = []; const check = (what, ok, detail = '') => { results.push({ what, ok: !!ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${detail ? '  ' + detail : ''}`); };
