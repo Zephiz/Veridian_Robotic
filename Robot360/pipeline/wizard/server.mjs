@@ -1237,12 +1237,13 @@ async function freshViewer(v) {
   if (stale.length) console.log(`viewer code brought up to date in ${v}: ${stale.join(', ')}`);
 }
 // The port of the viewer of this session (8360-8369) or the site viewer of its site (8370-8379) that is open, or 0
+// (only this app's site viewer: the new Robot360 app also answers /api/site on 8370 with the same site ids, Hafiz 13 Dec)
 async function viewerPort(session, what) {
   const dir = sessionDir(session), meta = readJson(join(dir, 'session.json')) || {}, want = resolve(dir, 'viewer').toLowerCase();
   const get = (p, path) => fetch(`http://127.0.0.1:${p}${path}`, { signal: AbortSignal.timeout(700) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
   for (let p = what === 'site' ? 8370 : 8360, end = p + 10; p < end; p++) {
     const id = await get(p, what === 'site' ? '/api/site' : '/viewer/id');
-    if (id && (what === 'site' ? meta.site && id.id === meta.site : id.root && resolve(id.root).toLowerCase() === want)) return p;
+    if (id && (what === 'site' ? meta.site && id.id === meta.site && id.app === 'veridian-robotic' : id.root && resolve(id.root).toLowerCase() === want)) return p;
   }
   return 0;
 }

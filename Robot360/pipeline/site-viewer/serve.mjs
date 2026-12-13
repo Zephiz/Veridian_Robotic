@@ -121,7 +121,9 @@ function prune() {
 // ---------------------------------------------------------------- the site's data for the pages
 function siteView() {
   const doc = loadIssues(SDIR);
-  return { ...site, categories: doc.categories,
+  // app: this app's own site viewer (Hafiz 13 Dec). The new Robot360 app (another repo) serves the same sites on 8370
+  // too; the wizard and the 360 viewer only send people to a site viewer that says it is this app's.
+  return { app: 'veridian-robotic', ...site, categories: doc.categories,
     runs: site.runs.map(R => ({ ...R, stops: R.stops.map(q => ({ ...q, K: +camAt(runs.get(R.id).T, q.frame).K.toFixed(2) })), issues: issueSummary(site, doc.items, R), video: runs.get(R.id).T.video, fps: runs.get(R.id).T.fps,
       frames: runs.get(R.id).T.frames, still: runs.get(R.id).src.master ? '8K export' : runs.get(R.id).src.video ? 'video' : null, camera: runs.get(R.id).T.camera || null })),
     floors: site.floors.map(F => ({ ...F, openIssues: doc.items.filter(it => it.floor === F.id && !it.closed).length })) };

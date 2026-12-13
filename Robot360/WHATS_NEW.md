@@ -5,6 +5,8 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 13 Dec 2026
+- Back to how this app was on 11 Dec: the 12 Dec Process changes (cut from point 1, safe save) are undone. Only the Legacy data folder stays.
+- Wizard and 360 viewer: Site, Compare and Report always open this app's own site viewer, never the new Robot360 app (which also uses port 8370).
 - Data folder: this app's sessions, sites, feedback and fixtures moved to Sync_Workspace\Legacy\Robot360_Data on Google Drive. The wizard and viewers find them there by themselves (no setting to change); the new Robot360 app keeps its own files separately.
 
 ## 10 Dec 2026
