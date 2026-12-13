@@ -175,8 +175,9 @@ function siteServer() {
   return c.find(f => f && existsSync(f)) || null;
 }
 async function runningSite(site) {      // the port of a site viewer already showing this site (8370-8379), or 0
+  // (this app's only: the new Robot360 app's server on 8370 answers /api/site with the same site ids, Hafiz 13 Dec)
   for (let p = 8370; p < 8380; p++) {
-    try { const r = await fetch(`http://127.0.0.1:${p}/api/site`, { signal: AbortSignal.timeout(800) }); if (r.ok && (await r.json()).id === site) return p; } catch { }
+    try { const r = await fetch(`http://127.0.0.1:${p}/api/site`, { signal: AbortSignal.timeout(800) }); if (r.ok) { const j = await r.json(); if (j.id === site && j.app === 'veridian-robotic') return p; } } catch { }
   }
   return 0;
 }
