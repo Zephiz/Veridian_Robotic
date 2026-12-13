@@ -24,8 +24,14 @@ export const legacyOf = p => {
   const m = p && /^(.*[\\/]Sync_Workspace)[\\/]Robot360_Data[\\/]?$/i.exec(p); if (!m) return p;
   const l = join(m[1], 'Legacy', 'Robot360_Data'); return existsSync(l) ? l : p;
 };
+// The new Robot360 app (repo Zephiz/Robot360, Hafiz 13 Dec) marks its workspace (Sync_Workspace itself) with
+// .robot360-workspace.json. This app never uses a folder with that mark, or the Sync_Workspace that holds Legacy, so
+// it can't end up on the new app's sessions, sites and feedback even if Legacy is renamed or moved while testing.
+// It marks its own data folder with .robot360-legacy.json, which the new app refuses.
+export const NEW_APP_MARK = '.robot360-workspace.json', OWN_MARK = '.robot360-legacy.json';
+export const newAppFolder = d => !!d && (existsSync(join(d, NEW_APP_MARK)) || existsSync(join(d, 'Legacy', 'Robot360_Data')));
 const FOUND = [...new Set(bases.flatMap(b => [join(b, 'Sync_Workspace', 'Robot360_Data'), join(b, 'Sync_Workspace', 'Legacy', 'Robot360_Data'), join(b, 'Robot360_Data')])
-  .filter(d => existsSync(d)).map(legacyOf))];
+  .filter(d => existsSync(d)).map(legacyOf).filter(d => !newAppFolder(d)))];
 // The same Drive folder can show up twice on one PC (Hafiz's PC, 10 Dec: My Drive mirrored in the home folder, and a
 // second Google account streaming on G: with a shortcut to the same Sync_Workspace). Two copies with the same sessions
 // are one folder: keep the first (the home folder's My Drive comes first), so the wizard doesn't ask which to use.
@@ -46,10 +52,16 @@ export const dataFolderOf = p => {
 export const DATA_SETTING = setting;      // as saved on this laptop, before dataFolderOf
 setting = dataFolderOf(setting);
 // where the data folder came from: env | setting | drive (the one found) | choose (several found) | none (not found)
-export const DATA_SOURCE = process.env.ROBOT360_DATA ? 'env' : setting && existsSync(setting) ? 'setting'
+const envRoot = process.env.ROBOT360_DATA ? resolve(dataFolderOf(process.env.ROBOT360_DATA)) : null;
+// the new app's folder (in ROBOT360_DATA or the saved setting): refused, the wizard asks for this app's own folder
+export const DATA_REFUSED = [envRoot, setting].find(d => d && newAppFolder(d)) || null;
+export const DATA_SOURCE = envRoot && !newAppFolder(envRoot) ? 'env' : setting && existsSync(setting) && !newAppFolder(setting) ? 'setting'
   : DATA_CANDIDATES.length === 1 ? 'drive' : DATA_CANDIDATES.length ? 'choose' : 'none';
-export const DATA_ROOT = DATA_SOURCE === 'env' ? resolve(dataFolderOf(process.env.ROBOT360_DATA)) : DATA_SOURCE === 'setting' ? resolve(setting)
+export const DATA_ROOT = DATA_SOURCE === 'env' ? envRoot : DATA_SOURCE === 'setting' ? resolve(setting)
   : DATA_CANDIDATES[0] || CODE_ROOT;
+// mark this app's data folder once (only a real data folder with sessions\), so the new app refuses it after a rename
+if (DATA_SOURCE !== 'none' && DATA_SOURCE !== 'choose' && existsSync(join(DATA_ROOT, 'sessions')) && !existsSync(join(DATA_ROOT, OWN_MARK)))
+  try { writeFileSync(join(DATA_ROOT, OWN_MARK), JSON.stringify({ app: 'veridian-robotic', note: 'Data folder of the original Robot360 app (repo Veridian_Robotic). The new Robot360 app must not use it.', marked: new Date().toISOString() }, null, 2)); } catch { }
 export const SESSIONS = join(DATA_ROOT, 'sessions');
 export const SITES = join(DATA_ROOT, 'sites');               // repeat-inspection sites built from the sessions (lib/site.mjs)
 export const MAPS = join(DATA_ROOT, 'maps');                 // map library: every robot map as a dated copy, never overwritten (lib/maplib.mjs)
