@@ -1,13 +1,13 @@
 // Browser check of the site viewer on the synthetic site (test/site-synthetic.mjs), with Playwright + Chromium.
 //   ROBOT360_DATA=<synthetic data> node robot360.mjs view --site hallway-test     (in another window)
-//   node test/site-browser.mjs [http://127.0.0.1:8370/] [--shots <folder>]
+//   node test/site-browser.mjs [http://127.0.0.1:8470/] [--shots <folder>]
 // Changes the synthetic site's issues.json (marks, closes and reopens issues as "Test Person"): use it on test data only.
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
-const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8370/';
+const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8470/';
 const SHOTS = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : null; if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const R1 = '2026-12-03_run003', R2 = '2026-12-07_1015_hallway_L3_synth', R3 = '2026-12-07_1440_hallway_L3_synth';
 const results = []; const check = (what, ok, detail = '') => { results.push({ what, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${detail ? '  ' + detail : ''}`); };

@@ -1,7 +1,7 @@
 // Browser check of BIM compare (viewer-template/bim.js) on the run 003 test viewer with the office STAND-IN model.
 //   node test/bim-run003.mjs <fixtures/run003> <scratch>             (writes <scratch>/viewer/data/bim + bim_truth_align.json)
 //   node viewer-template/serve.mjs --session <scratch>                 (in another window)
-//   node test/bim-browser.mjs [http://127.0.0.1:8360/] --truth <scratch>/bim_truth_align.json [--shots <folder>]
+//   node test/bim-browser.mjs [http://127.0.0.1:8460/] --truth <scratch>/bim_truth_align.json [--shots <folder>]
 // Places the model with the Align panel by clicking 3 corners (as a person would), saves it, and checks it against the
 // true placement; then split / overlay / lock / element info / design measuring / plan / point cloud. Changes that
 // scratch viewer's align.json and design measurements: test data only.
@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
-const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8360/';
+const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8460/';
 const opt = n => argv.includes('--' + n) ? argv[argv.indexOf('--' + n) + 1] : null;
 const SHOTS = opt('shots'); if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const TRUTH = opt('truth') ? JSON.parse(readFileSync(opt('truth'), 'utf8')) : null;

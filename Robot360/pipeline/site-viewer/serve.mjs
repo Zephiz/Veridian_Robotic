@@ -2,7 +2,7 @@
 // across runs and a printable report per run (docs/design/INSPECTION_VIEWER_PLAN.md).
 //   robot360 view --site <site> [--port N] [--open] [--no-build] [--local-only (this PC only; by default
 //   phones, tablets and laptops on the same network can open it too: the console shows the link and a QR code)]
-// Serves on http://127.0.0.1:8370 (or the next free port):
+// Serves on http://127.0.0.1:8470 (or the next free port):
 //   /                       site page (site.html)            /compare.html  two runs side by side (or reveal), both can play
 //   /run/<run>/             that run's 360 viewer (the viewer template, with the session's data and media; its notes
 //                           are the site's issues, see lib/site.mjs notesForRun / applyNotesFromRun)
@@ -30,7 +30,7 @@ const arg = n => { const i = process.argv.indexOf(n), v = i > 0 ? process.argv[i
 const sites = listSites(SESSIONS, SITES);
 const SITE = arg('--site') || process.env.ROBOT360_SITE || (sites.length === 1 ? sites[0] : null);
 if (!SITE) { console.log(sites.length ? `Which site? robot360 view --site <name>   (${sites.join(', ')})` : 'No sites yet. Add "site": "<name>" to the session.json of processed runs, then robot360 view --site <name>.'); process.exit(1); }
-const SDIR = join(SITES, SITE), PORT = Number(arg('--port') || process.env.PORT || 8370);
+const SDIR = join(SITES, SITE), PORT = Number(arg('--port') || process.env.PORT || 8470);
 const HOST = listenHost();   // this network unless --local-only (--lan, the old switch, is no longer needed)
 
 // ---------------------------------------------------------------- state

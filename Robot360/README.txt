@@ -42,8 +42,11 @@ A ROUTE RUN (Capture Wizard, Route capture tab)
                        Then put the laptop on a Wi-Fi with internet so Drive uploads the session.
   4. Stitch            The Insta360 SDK stitches the 360 video at 4K into export\ (about as long as the run).
   5. Process and view  15-25 min, can run unattended. Any laptop with this code, ffmpeg and Drive can do it.
-                       A route run's viewer starts just before the robot sets off and ends just after it stops: the
-                       set-up and the walk back are left out (the X5 files and the export stay whole).
+                       A route run's viewer starts just before the robot reaches point 1 and ends just after the last
+                       point: the set-up, the walk to point 1 and the walk back are left out (the X5 files and the
+                       export stay whole).
+                       Close this run's viewers before you process it again: Drive can't replace a video that is
+                       playing. If it still refuses, the old viewer stays as it was and the message says so.
                        To keep everything: robot360 process <session> --no-cut
                        Then open the viewer, or the site viewer for a run in a site.
                        C: nearly full? "Change temp folder" beside Free space puts Process's big temp files on another
@@ -153,7 +156,7 @@ SHARING
     - The wizard (after Open 360 viewer / Open site) shows the address and a QR code to scan with a phone camera.
     - The viewer's console window prints them too, and in the viewer: Share > Open on a phone or tablet (it opens
       that moment, looking that way). The site viewer: Share at the top right.
-    - The address looks like http://192.168.1.23:8360/ (this computer's address on that Wi-Fi). It works while the
+    - The address looks like http://192.168.1.23:8460/ (this computer's address on that Wi-Fi). It works while the
       viewer window is open on this computer; it changes when the computer joins another Wi-Fi.
     - Anyone on that network who opens it can add notes and measurements, as on this computer. To keep a viewer to
       this computer only: .\robot360 view ... --local-only (or set ROBOT360_LOCAL_ONLY=1).
@@ -168,7 +171,7 @@ SHARING
       networks" was ticked): Settings > Network & internet > Wi-Fi or Ethernet > this network > Network profile
       type: Private. Only on networks you trust (office, robot Wi-Fi).
     - Or, for the viewer ports only, in an administrator PowerShell:
-        netsh advfirewall firewall add rule name="Robot360 viewer" dir=in action=allow protocol=TCP localport=8360-8379 profile=private
+        netsh advfirewall firewall add rule name="Robot360 viewer" dir=in action=allow protocol=TCP localport=8460-8479 profile=private
     - Still nothing: some guest / company Wi-Fi keeps devices apart ("client isolation"); use another Wi-Fi or the
       phone's hotspot for both.
   Share outside this network (people elsewhere: JKR, someone at home; demo and testing)

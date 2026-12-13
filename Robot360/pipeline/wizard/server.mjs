@@ -12,7 +12,7 @@
 // own path in the map), the operator runs drmap in their SSH window, and Collect copies the new map into the session
 // and the map library (Robot360_Data\maps, lib/maplib.mjs: dated copies, never written over).
 //
-//   node pipeline/wizard/server.mjs [--port 8377] [--no-open]
+//   node pipeline/wizard/server.mjs [--port 8477] [--no-open]
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, mkdirSync, appendFileSync, statfsSync, unlinkSync, rmSync, renameSync, copyFileSync } from 'node:fs';
@@ -35,7 +35,11 @@ import { feedbackApi, feedbackDir, codeVersion } from '../viewer-template/feedba
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PIPE = resolve(HERE, '..');
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-const PORT = Number(opt('--port') || 8377);
+// Ports 8460-8499 (Hafiz 13 Dec): the new Robot360 app (another repo) uses 8360-8379, so this app moved up by 100 and the
+// two never answer each other. The wizard was on 8377 before: an Update & restart from that code passes --port 8377 on,
+// which means this default now (OLD_PORT, and the page still open there is sent here by movedBridge below).
+const OLD_PORT = 8377, RESTARTED = argv.includes('--restarted');
+const PORT = Number(opt('--port') || 8477) === OLD_PORT && RESTARTED ? 8477 : Number(opt('--port') || 8477);
 const NOS = '10.21.31.106';
 const MAPS = '/var/opt/robot/data/maps';
 const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
@@ -925,7 +929,7 @@ const actions = {
     return { ok: true };
   },
   // The network link of the viewer or site viewer that "Open 360 viewer" / "Open site" started, for the wizard to show
-  // with a QR code: the viewer of this session on 8360-8369, the site viewer of its site on 8370-8379 (none yet: found false)
+  // with a QR code: the viewer of this session on 8460-8469, the site viewer of its site on 8470-8479 (none yet: found false)
   async viewerLink({ session, what }) {
     const p = await viewerPort(session, what); if (!p) return { ok: true, found: false };
     const share = await fetch(`http://127.0.0.1:${p}/api/share`, { signal: AbortSignal.timeout(4000) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
@@ -1236,12 +1240,12 @@ async function freshViewer(v) {
   for (const n of stale) await copyFileP(join(PIPE, 'viewer-template', n), join(v, n));
   if (stale.length) console.log(`viewer code brought up to date in ${v}: ${stale.join(', ')}`);
 }
-// The port of the viewer of this session (8360-8369) or the site viewer of its site (8370-8379) that is open, or 0
+// The port of the viewer of this session (8460-8469) or the site viewer of its site (8470-8479) that is open, or 0
 // (only this app's site viewer: the new Robot360 app also answers /api/site on 8370 with the same site ids, Hafiz 13 Dec)
 async function viewerPort(session, what) {
   const dir = sessionDir(session), meta = readJson(join(dir, 'session.json')) || {}, want = resolve(dir, 'viewer').toLowerCase();
   const get = (p, path) => fetch(`http://127.0.0.1:${p}${path}`, { signal: AbortSignal.timeout(700) }).then(r => (r.ok ? r.json() : null)).catch(() => null);
-  for (let p = what === 'site' ? 8370 : 8360, end = p + 10; p < end; p++) {
+  for (let p = what === 'site' ? 8470 : 8460, end = p + 10; p < end; p++) {
     const id = await get(p, what === 'site' ? '/api/site' : '/viewer/id');
     if (id && (what === 'site' ? meta.site && id.id === meta.site && id.app === 'veridian-robotic' : id.root && resolve(id.root).toLowerCase() === want)) return p;
   }
@@ -1256,6 +1260,23 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log('  This window can stay minimised. Quit in the wizard (top right), or closing this window, stops the wizard.');
   if (!argv.includes('--no-open')) spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 });
+// The wizard page still open on the old port after Update & restart polls /api/status there, then reloads: for 2 min
+// after a restart that page gets an answer and is sent on to the new address. Nothing else is answered there, so the
+// new Robot360 app (whose site viewers look at 8370-8379) never mistakes it for one of its own.
+function movedBridge() {
+  if (!RESTARTED || PORT === OLD_PORT) return;
+  const b = http.createServer((req, res) => {
+    const path = new URL(req.url, 'http://x').pathname;
+    if (path === '/api/status') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end('{"moved":true}'); }
+    if (req.method === 'GET' && (path === '/' || path === '/index.html')) { res.writeHead(302, { Location: `http://localhost:${PORT}/` }); return res.end(); }
+    res.writeHead(404); res.end();
+  });
+  let tries = 0;                         // the old wizard may still hold it for a moment; taken for good: no bridge
+  b.on('error', e => { if (e.code === 'EADDRINUSE' && ++tries <= 10) setTimeout(() => b.listen(OLD_PORT, '127.0.0.1'), 500); });
+  b.listen(OLD_PORT, '127.0.0.1');
+  b.on('listening', () => { console.log(`  moved from ${OLD_PORT}: the page still open there is sent to http://localhost:${PORT}/ for 2 min`); setTimeout(() => b.close(), 120000).unref(); });
+}
+server.on('listening', movedBridge);
 let listenTries = 0;
 server.on('error', e => {
   // right after Update & restart the old server may still hold the port for a moment: try again for 10 s

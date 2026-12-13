@@ -6,7 +6,7 @@
 //   node test/compare-synthetic.mjs <scratch>/data
 //   ROBOT360_DATA=<scratch>/data node robot360.mjs view --site compare-test                     (in another window)
 //   ROBOT360_DATA=<scratch>/data node viewer-template/serve.mjs --session 2026-12-04_1430_compare_synth   (another)
-//   node test/nav-browser.mjs [--site http://127.0.0.1:8370/] [--viewer http://127.0.0.1:8360/] [--wizard http://localhost:8377/] [--shots <folder>]
+//   node test/nav-browser.mjs [--site http://127.0.0.1:8470/] [--viewer http://127.0.0.1:8460/] [--wizard http://localhost:8477/] [--shots <folder>]
 // With --wizard (ROBOT360_DATA=<scratch>/data node wizard/server.mjs --no-open in a third window) it also checks the
 // bar in the capture wizard. Read-only for the site (the wizard copies the viewer code into a scratch session).
 import { createRequire } from 'node:module';
@@ -15,7 +15,7 @@ import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-const SITE = opt('--site') || 'http://127.0.0.1:8370/', VIEWER = opt('--viewer') || 'http://127.0.0.1:8360/', WIZ = opt('--wizard');
+const SITE = opt('--site') || 'http://127.0.0.1:8470/', VIEWER = opt('--viewer') || 'http://127.0.0.1:8460/', WIZ = opt('--wizard');
 const SHOTS = opt('--shots'); if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const RUN_V = '2026-12-04_1430_compare_synth', RUN_S = '2026-12-01_0900_compare_synth';
 const results = []; const check = (what, ok, detail = '') => { results.push({ what, ok: !!ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what}${detail ? '  ' + detail : ''}`); };

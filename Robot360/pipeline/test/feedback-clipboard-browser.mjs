@@ -3,7 +3,7 @@
 // of the screen"). With the clipboard allowed: the paste button shows on the marking bar (left of Snip, a dot) only
 // while a picture is copied; pressing it, Ctrl+V or a drop opens the note with that picture as its own (highlighter,
 // caption), and it is sent as the item's picture. Sends notes: point the viewer at a scratch data folder.
-//   ROBOT360_DATA=<scratch> node viewer-template/serve.mjs --session <any session>          (8360)
+//   ROBOT360_DATA=<scratch> node viewer-template/serve.mjs --session <any session>          (8460)
 //   node test/feedback-clipboard-browser.mjs [--viewer URL] --dir <its feedback folder> [--shots <folder>]
 // Exit 0 = all PASS.
 import { createRequire } from 'node:module';
@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-const VIEWER = opt('--viewer') || 'http://127.0.0.1:8360/', DIR = opt('--dir') ? resolve(opt('--dir')) : null;
+const VIEWER = opt('--viewer') || 'http://127.0.0.1:8460/', DIR = opt('--dir') ? resolve(opt('--dir')) : null;
 if (!DIR) { console.error('usage: feedback-clipboard-browser.mjs [--viewer URL] --dir <the viewer\'s feedback folder> [--shots <folder>]'); process.exit(2); }
 const SHOTS = resolve(opt('--shots') || 'feedback-clipboard-shots'); mkdirSync(SHOTS, { recursive: true });
 const res = []; const check = (w, ok, d = '') => { res.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${w}  ${d}`); };

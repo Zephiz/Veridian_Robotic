@@ -10,7 +10,7 @@ Plan and reasons: docs/design/INSPECTION_VIEWER_PLAN.md.
    Optional: "start": "2026-12-07T10:15:04" if the X5 file name doesn't give the start time; "map": "<map folder name>"
    if session.json inputs.map doesn't name it. One map per floor; runs on another map are left out until aligned.
 2. Process the run as usual. "process" rebuilds the site at the end; by hand: robot360 site build office
-3. Open it: "Open Site.cmd" (or robot360 view --site office). http://127.0.0.1:8370/
+3. Open it: "Open Site.cmd" (or robot360 view --site office). http://127.0.0.1:8470/
    Phones and tablets on the same Wi-Fi: the printed address or QR code (or Share at the top right of the page).
    --local-only keeps it to this PC.
 
@@ -39,7 +39,7 @@ What you get
                   playing, it shows the playback video. Keys: Space play, arrows 2 s, [ ] stop, S / V / L / R.
   Report          one printable page per run (Print / save as PDF): stops reached, new / still open / closed
                   issues with pictures and links, measurements. Also written to sites\<site>\reports\<run>.html
-                  (its links work while the site viewer runs on port 8370).
+                  (its links work while the site viewer runs on port 8470).
 
 Where things are kept (Robot360_Data\sites\<site>\)
   site.json     floors, routes, stops and their names (derived runs are rebuilt each time)

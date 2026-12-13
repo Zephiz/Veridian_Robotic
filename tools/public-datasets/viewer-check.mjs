@@ -1,14 +1,14 @@
 // Browser check of the 360 viewer on ANY converted session (not tied to run 003's times, frame rate or robot):
 // every moment is picked as a share of the run, every expected number comes from the session's own data.
 //   node Robot360/pipeline/viewer-template/serve.mjs --session <session>        (in another window)
-//   node tools/public-datasets/viewer-check.mjs [http://127.0.0.1:8360/] [--shots <folder>]
+//   node tools/public-datasets/viewer-check.mjs [http://127.0.0.1:8460/] [--shots <folder>]
 // Adds a test note, measurements and settings to that viewer: use it on scratch sessions only.
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync, statSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
-const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8360/';
+const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8460/';
 const SHOTS = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : null; if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const results = []; const check = (what, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what.padEnd(48)} ${detail}`); };
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, name + '.png') }); };

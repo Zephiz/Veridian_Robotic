@@ -5,9 +5,13 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 13 Dec 2026
-- Back to how this app was on 11 Dec: the 12 Dec Process changes (cut from point 1, safe save) are undone. Only the Legacy data folder stays.
-- Wizard and 360 viewer: Site, Compare and Report always open this app's own site viewer, never the new Robot360 app (which also uses port 8370).
+- New addresses, so this app and the new Robot360 app never open each other's pages: the wizard is now http://localhost:8477/ (was 8377), 360 viewers 8460-8469 (were 8360-8369), site viewers 8470-8479 (were 8370-8379). After Update & restart the wizard page moves there by itself; a bookmark to 8377 needs changing, and the wizard's remembered steps start fresh once. Phones on the Wi-Fi: open the new ports in the firewall (README, Share on a phone).
+- Wizard and 360 viewer: Site, Compare and Report always open this app's own site viewer.
 - Data folder: this app's sessions, sites, feedback and fixtures moved to Sync_Workspace\Legacy\Robot360_Data on Google Drive. The wizard and viewers find them there by themselves (no setting to change); the new Robot360 app keeps its own files separately.
+
+## 12 Dec 2026
+- Process: a route run's viewer now starts when the robot reaches point 1, so its walk to point 1 is left out.
+- Process: reprocessing no longer deletes the old 360 video first. The old one stays until the new one is saved, and if Google Drive is busy it tries again; if it still can't, the old viewer keeps working and the message says to close this run's viewers.
 
 ## 10 Dec 2026
 - Notes and issues: add comments (typed name) and inspect the full change history on each note card in the 360 view and on the site page; comments also show in the notes list, printed reports, run reports and CSV exports.

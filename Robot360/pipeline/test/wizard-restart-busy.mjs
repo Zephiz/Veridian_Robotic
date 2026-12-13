@@ -2,10 +2,10 @@
 // creating, deleting or processing. checking is harmless to restart"): a running check (Check robot) does not, an X5
 // command (which can switch the Wi-Fi) still does. Reads /api/status only; never calls restart or quit. Away from the
 // robot both calls just wait for their timeouts.
-//   ROBOT360_DATA=<scratch> node wizard/server.mjs --no-open           (8377)
+//   ROBOT360_DATA=<scratch> node wizard/server.mjs --no-open           (8477)
 //   node test/wizard-restart-busy.mjs [--wizard URL]
 // Exit 0 = all PASS.
-const argv = process.argv.slice(2), i = argv.indexOf('--wizard'), WIZ = i >= 0 ? argv[i + 1] : 'http://127.0.0.1:8377/';
+const argv = process.argv.slice(2), i = argv.indexOf('--wizard'), WIZ = i >= 0 ? argv[i + 1] : 'http://127.0.0.1:8477/';
 const api = (n, b = {}) => fetch(new URL('api/' + n, WIZ), { method: 'POST', body: JSON.stringify(b), signal: AbortSignal.timeout(120000) }).then(r => r.json()).catch(() => null);
 const res = []; const check = (w, ok, d = '') => { res.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${w}  ${d}`); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));

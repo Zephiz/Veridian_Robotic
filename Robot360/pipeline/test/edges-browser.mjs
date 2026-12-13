@@ -2,7 +2,7 @@
 // where every size is known (Playwright + Chromium).
 //   node test/measure-synthetic.mjs <scratch>                       (makes the room: 12 x 6 x 2.6 m, pillar, crate)
 //   node viewer-template/serve.mjs --session <scratch>              (in another window)
-//   node test/edges-browser.mjs [http://127.0.0.1:8360/] [--shots <folder>] [--n 12]
+//   node test/edges-browser.mjs [http://127.0.0.1:8460/] [--shots <folder>] [--n 12]
 // Replaces data/measurements.json: scratch sessions only. Checks: the toggle is there and on by default, and turned off
 // it gives plain clicks; the room's corners are found within 1 cm (worked out in the browser: this room has no edges.json); five edge-to-edge sizes, each measured N times with the clicks
 // off by a hand's wobble (gaussian, 5 px), come out within 2 cm of the truth with Snap to edges (and how plain clicks do).
@@ -11,7 +11,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
-const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8360/';
+const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8460/';
 const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
 const SHOTS = opt('--shots'), N = +(opt('--n') || 12), SD = 5; if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let fails = 0, n = 0; const check = (name, ok, detail = '') => { n++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(62)} ${detail}`); if (!ok) fails++; };

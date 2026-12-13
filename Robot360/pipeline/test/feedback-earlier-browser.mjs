@@ -1,7 +1,7 @@
 // Browser check of "Sent earlier" in the Feedback box (Hafiz 9 Dec): a picture opens large, an item opens in full.
 // It SENDS one feedback item, so point the server at a scratch data folder (never Robot360_Data):
 //   ROBOT360_DATA=<scratch data> node Robot360/pipeline/viewer-template/serve.mjs --session <run>   (another window)
-//   node Robot360/pipeline/test/feedback-earlier-browser.mjs http://127.0.0.1:8360/ --dir <scratch data>/feedback [--shots <folder>]
+//   node Robot360/pipeline/test/feedback-earlier-browser.mjs http://127.0.0.1:8460/ --dir <scratch data>/feedback [--shots <folder>]
 // Sends an item with a long note, a marked picture and two added pictures, answers it with a long reply
 // (robot360 feedback answer), then checks: the list cuts the note and the answer to a few lines; a click on the picture
 // shows it large, the arrows step through all three, Esc closes only the picture; a click on the item shows the
@@ -16,7 +16,7 @@ const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-const BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8360/';
+const BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8460/';
 const DIR = opt('--dir') ? resolve(opt('--dir')) : null;
 if (!DIR) { console.error('--dir <the scratch feedback folder the server writes to> is needed'); process.exit(2); }
 const SHOTS = opt('--shots') ? resolve(opt('--shots')) : null; if (SHOTS) mkdirSync(SHOTS, { recursive: true });

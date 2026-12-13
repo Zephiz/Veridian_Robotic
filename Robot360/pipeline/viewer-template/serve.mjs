@@ -1,5 +1,5 @@
 // Local server for the 360 viewer.
-// - serves this folder on http://127.0.0.1:8360 (or the next free port) - video needs HTTP range requests for seeking
+// - serves this folder on http://127.0.0.1:8460 (or the next free port) - video needs HTTP range requests for seeking
 // - /still?f=<frame> returns that frame of the full-size export as a JPEG (used when the viewer is paused);
 //   which export is named in data/viewer.json (written by the Robot360 pipeline)
 // - /api/notes, /api/snapshot/<id>.jpg store the viewer's notes in data/annotations.json and data/snapshots/
@@ -37,7 +37,7 @@ import { outsideApi, shareExtra, refuseOutsideWrite, fromOutside } from './outsi
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const arg = name => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
-const PORT = Number(arg('--port') || process.env.PORT || 8360);
+const PORT = Number(arg('--port') || process.env.PORT || 8460);
 // reachable from other devices on this network (phones, tablets, laptops) unless --local-only; --lan is the old
 // switch for this and is no longer needed
 const HOST = listenHost();
@@ -174,9 +174,9 @@ function siteServer() {
     ...['Desktop', join('OneDrive', 'Desktop'), 'Documents', ''].map(d => join(home, d, 'Veridian_Robotic', ...rel))];
   return c.find(f => f && existsSync(f)) || null;
 }
-async function runningSite(site) {      // the port of a site viewer already showing this site (8370-8379), or 0
+async function runningSite(site) {      // the port of a site viewer already showing this site (8470-8479), or 0
   // (this app's only: the new Robot360 app's server on 8370 answers /api/site with the same site ids, Hafiz 13 Dec)
-  for (let p = 8370; p < 8380; p++) {
+  for (let p = 8470; p < 8480; p++) {
     try { const r = await fetch(`http://127.0.0.1:${p}/api/site`, { signal: AbortSignal.timeout(800) }); if (r.ok) { const j = await r.json(); if (j.id === site && j.app === 'veridian-robotic') return p; } } catch { }
   }
   return 0;

@@ -1,9 +1,9 @@
 // Browser check of the point cloud view and measuring on a running viewer (Playwright + Chromium).
-//   node test/measure-check.cjs [url, default http://127.0.0.1:8360/] [screenshot folder]
+//   node test/measure-check.cjs [url, default http://127.0.0.1:8460/] [screenshot folder]
 // Measures, on run 003: the east corridor wall to wall and floor to ceiling in the 360 view (frame 2121), and the
 // start corridor in the point cloud; compares each against the cloud itself. Clears data/measurements.json first.
 const { chromium } = require('playwright');
-const URL = process.argv[2] || 'http://127.0.0.1:8360/', SHOTS = process.argv[3] || require('os').tmpdir();
+const URL = process.argv[2] || 'http://127.0.0.1:8460/', SHOTS = process.argv[3] || require('os').tmpdir();
 const path = require('path');
 let fails = 0; const check = (name, ok, detail) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${detail}`); if (!ok) fails++; };
 (async () => {

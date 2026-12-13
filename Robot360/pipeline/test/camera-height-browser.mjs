@@ -1,7 +1,7 @@
 // Browser check of the camera height setting (Display menu) on the run 003 test viewer, with Playwright + Chromium.
 //   node test/viewer-run003.mjs <fixtures/run003> <scratch>              (builds <scratch>/viewer)
 //   node viewer-template/serve.mjs --session <scratch>                    (in another window)
-//   node test/camera-height-browser.mjs [http://127.0.0.1:8360/] [--shots <folder>]
+//   node test/camera-height-browser.mjs [http://127.0.0.1:8460/] [--shots <folder>]
 // Default = the pipeline's fit (track.js camera.cz - floorZ); a height set by hand moves the camera for the floor and
 // lidar clicks, is saved in data/camera.json and comes back after a reload; "Fitted" puts it back and removes the file.
 // Changes the scratch viewer's camera height and puts it back at the end: use it on test data only.
@@ -10,7 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
-const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8360/';
+const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8460/';
 const SHOTS = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : null; if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const results = []; const check = (what, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what.padEnd(40)} ${detail}`); };
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, name + '.png') }); };

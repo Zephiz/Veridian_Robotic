@@ -3,9 +3,9 @@
 // picture shows it (the picture compared with a real screenshot inside the open thing's box), and that it is still
 // open after writing in the note box and cancelling (Esc) or sending. Nothing is sent unless --send is given (then
 // point the servers at a scratch data folder, never Robot360_Data).
-//   ROBOT360_DATA=<scratch> node viewer-template/serve.mjs --session <any session>          (8360)
-//   ROBOT360_DATA=<data> node robot360.mjs view --site <site>      (8370; e.g. the site from test/compare-synthetic.mjs)
-//   ROBOT360_DATA=<scratch> node wizard/server.mjs --no-open                                  (8377)
+//   ROBOT360_DATA=<scratch> node viewer-template/serve.mjs --session <any session>          (8460)
+//   ROBOT360_DATA=<data> node robot360.mjs view --site <site>      (8470; e.g. the site from test/compare-synthetic.mjs)
+//   ROBOT360_DATA=<scratch> node wizard/server.mjs --no-open                                  (8477)
 //   node test/feedback-keepopen-browser.mjs [--viewer URL] [--site URL] [--wizard URL] [--shots <folder>]
 // Exit 0 = all PASS.
 import { createRequire } from 'node:module';
@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 
 const argv = process.argv.slice(2), opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
-const VIEWER = opt('--viewer', 'http://127.0.0.1:8360/'), SITE = opt('--site'), WIZ = opt('--wizard');
+const VIEWER = opt('--viewer', 'http://127.0.0.1:8460/'), SITE = opt('--site'), WIZ = opt('--wizard');
 const SHOTS = resolve(opt('--shots', 'feedback-keepopen-shots')); mkdirSync(SHOTS, { recursive: true });
 const results = []; const check = (what, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what.padEnd(58)} ${detail}`); };
 

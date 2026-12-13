@@ -4,7 +4,7 @@
 //       display:none). The picture must now match the page as the browser shows it.
 //  5fca "you dont need to add snip or hide button here in thank you": the Thank-you box has no + Snip or Hide.
 // Sends one note: point the wizard at a scratch data folder, never Robot360_Data.
-//   ROBOT360_DATA=<scratch> node wizard/server.mjs --no-open           (8377)
+//   ROBOT360_DATA=<scratch> node wizard/server.mjs --no-open           (8477)
 //   node test/feedback-wizard-picture-browser.mjs [--wizard URL] [--session <a session there>] [--shots <folder>]
 // Exit 0 = all PASS.
 import { createRequire } from 'node:module';
@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-const WIZ = opt('--wizard') || 'http://127.0.0.1:8377/', SESSION = opt('--session') || '2026-12-04_1430_compare_synth';
+const WIZ = opt('--wizard') || 'http://127.0.0.1:8477/', SESSION = opt('--session') || '2026-12-04_1430_compare_synth';
 const SHOTS = resolve(opt('--shots') || 'feedback-wizard-picture-shots'); mkdirSync(SHOTS, { recursive: true });
 const res = []; const check = (w, ok, d = '') => { res.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${w}  ${d}`); };
 const b = await playwright.chromium.launch(), errs = [];

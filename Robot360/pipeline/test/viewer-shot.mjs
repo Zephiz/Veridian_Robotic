@@ -1,7 +1,7 @@
 // Read-only evidence screenshots of ANY running viewer (a real session too): it changes nothing (no notes, rooms,
 // measurements or settings written; localStorage only in its own throw-away browser).
 //   node Robot360/pipeline/viewer-template/serve.mjs --session <session>        (in another window)
-//   node Robot360/pipeline/test/viewer-shot.mjs [http://127.0.0.1:8360/] --shots <folder> [--at 0.1,0.5,0.9] [--tablet] [--cloud] [--phone]
+//   node Robot360/pipeline/test/viewer-shot.mjs [http://127.0.0.1:8460/] --shots <folder> [--at 0.1,0.5,0.9] [--tablet] [--cloud] [--phone]
 // --at: moments as shares of the run (default 0.1, 0.5, 0.9). --tablet adds a 1024 x 768 touch shot, --cloud a point
 // cloud shot, --phone phone portrait and landscape shots (layout checked: rail, bar, plan and run box on the screen, apart). Checks: the page loads, the video plays to a frame, the floor plan has the path, no script errors.
 // Exit 0 = all PASS, 1 = a FAIL.
@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-const BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8360/';
+const BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8460/';
 const SHOTS = resolve(opt('--shots') || 'viewer-shots'); mkdirSync(SHOTS, { recursive: true });
 const AT = (opt('--at') || '0.1,0.5,0.9').split(',').map(Number).filter(x => x >= 0 && x <= 1);
 const results = []; const check = (what, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what.padEnd(34)} ${detail}`); };

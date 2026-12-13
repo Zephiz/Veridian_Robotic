@@ -5,7 +5,7 @@
 //    carries ?back=<the page you leave, with its moment>&bk=<which page>; the page you arrive at keeps it for this
 //    browser tab (sessionStorage), so it is still there after a reload or a detour to a page that sends you back
 //  - Wizard only on this PC (127.0.0.1 / localhost): phones, tablets and outside links never see it. Greyed when the
-//    capture wizard is not running (it listens on 127.0.0.1:8377 and opens as localhost:8377).
+//    capture wizard is not running (it listens on 127.0.0.1:8477 and opens as localhost:8477).
 //  - narrow screens (phones): ‹ Back stays, the places fold into one "Pages" menu at the same spot
 //  - Feedback (feedback.js): its own small pill right after the bar, on every page (docs/design/UI_SYSTEM.md, Hafiz
 //    10 Dec: "keep the previous feedback button, just ensure it's in the same place across the pages")
@@ -21,7 +21,7 @@
 if (window.R360Nav) return;
 const PLACES = [['wizard', 'Wizard'], ['site', 'Site'], ['360', '360'], ['compare', 'Compare'], ['report', 'Report']];
 const NAME = { wizard: 'capture wizard', site: 'site page', '360': '360 view', compare: 'compare page', report: 'run report' };
-const WIZARD = 'http://localhost:8377/';   // as the wizard opens itself: its saved steps are kept per address
+const WIZARD = 'http://localhost:8477/';   // as the wizard opens itself: its saved steps are kept per address
 const LOCAL = h => /^(127\.\d+\.\d+\.\d+|localhost|\[::1\])$/.test(h);
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const KEY = 'robot360.nav.back:' + location.port + location.pathname;

@@ -6,8 +6,8 @@
 // viewers on two ports stand for two pages of this PC (the wizard, the site viewer and the 360 view each have their
 // own port): a snip kept on one is there on the other.
 //   ROBOT360_DATA=<scratch> ROBOT360_FEEDBACK_KEPT=<scratch>/kept node Robot360/pipeline/viewer-template/serve.mjs --session <run>
-//   ... the same with --port 8361        (node test/viewer-run003.mjs makes <run> from the fixtures)
-//   node Robot360/pipeline/test/feedback-snips-browser.mjs http://127.0.0.1:8360/ http://127.0.0.1:8361/ --dir <scratch>/feedback [--shots <folder>]
+//   ... the same with --port 8461        (node test/viewer-run003.mjs makes <run> from the fixtures)
+//   node Robot360/pipeline/test/feedback-snips-browser.mjs http://127.0.0.1:8460/ http://127.0.0.1:8461/ --dir <scratch>/feedback [--shots <folder>]
 // Exit 0 = all PASS.
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, existsSync, readdirSync } from 'node:fs';

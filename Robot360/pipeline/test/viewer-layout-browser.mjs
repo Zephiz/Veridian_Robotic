@@ -4,7 +4,7 @@
 // without scrolling; in the cloud's free view the eye's cone on the floor plan turns while dragging; Clear in the
 // measurement list asks, deletes all, and Undo / Ctrl+Z bring them back.
 //   node test/viewer-run003.mjs <fixtures/run003> <scratch>      then   node viewer-template/serve.mjs --session <scratch>
-//   node test/viewer-layout-browser.mjs [http://127.0.0.1:8360/] [--shots <folder>]
+//   node test/viewer-layout-browser.mjs [http://127.0.0.1:8460/] [--shots <folder>]
 // Adds and deletes measurements in that scratch viewer: use it on test data only. The robot-camera checks run when the
 // session has a front-camera video (the run 003 test viewer has none: they are skipped and say so).
 import { createRequire } from 'node:module';
@@ -12,7 +12,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
-const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8360/';
+const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8460/';
 const SHOTS = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : null; if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const results = []; const check = (what, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what.padEnd(46)} ${detail}`); };
 const browser = await playwright.chromium.launch(), errors = [];

@@ -1,6 +1,6 @@
 // Browser check of Steady view (index.html, Display menu) on the run 003 test viewer, with Playwright + Chromium.
 //   node test/viewer-run003.mjs <fixtures/run003> <scratch>   then   node viewer-template/serve.mjs --session <scratch>
-//   node test/steady-browser.mjs [http://127.0.0.1:8360/] [--shots <folder>]
+//   node test/steady-browser.mjs [http://127.0.0.1:8460/] [--shots <folder>]
 // Checks: on by default and in the Display menu; following the robot, the view direction shakes far less with it on;
 // switching keeps the view where it is; pointing at a plan direction still lands on it exactly (the exact camera);
 // Locked holds the plan direction; the setting is remembered after a reload.
@@ -9,7 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
-const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8360/';
+const argv = process.argv.slice(2), BASE = argv.find(a => a.startsWith('http')) || 'http://127.0.0.1:8460/';
 const SHOTS = argv.includes('--shots') ? argv[argv.indexOf('--shots') + 1] : null;
 const results = [];
 function check(what, value, ok) { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${what.padEnd(42)} ${value}`); }

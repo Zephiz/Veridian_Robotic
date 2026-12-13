@@ -2,9 +2,9 @@
 // box goes, the button says "draft", the page's clicks and keys work, Feedback brings back the same note, kind, name
 // and picture; leaving the page with a written draft asks first; Esc still throws it away; on the site page, the
 // wizard and a phone. One note IS sent: point the viewer at a scratch data folder, never Robot360_Data.
-//   ROBOT360_DATA=<scratch> node viewer-template/serve.mjs --session <any session>          (8360)
-//   ROBOT360_DATA=<data> node robot360.mjs view --site <site>      (8370, optional)
-//   ROBOT360_DATA=<scratch> node wizard/server.mjs --no-open                                  (8377, optional)
+//   ROBOT360_DATA=<scratch> node viewer-template/serve.mjs --session <any session>          (8460)
+//   ROBOT360_DATA=<data> node robot360.mjs view --site <site>      (8470, optional)
+//   ROBOT360_DATA=<scratch> node wizard/server.mjs --no-open                                  (8477, optional)
 //   node test/feedback-hide-browser.mjs [--viewer URL] [--site URL] [--wizard URL] [--shots <folder>]
 // Exit 0 = all PASS.
 import { createRequire } from 'node:module';
@@ -13,7 +13,7 @@ import { resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 let playwright; try { playwright = require('playwright'); } catch { playwright = (await import('playwright')).default; }
 const argv = process.argv.slice(2), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
-const VIEWER = opt('--viewer') || 'http://127.0.0.1:8360/', SITE = opt('--site'), WIZ = opt('--wizard');
+const VIEWER = opt('--viewer') || 'http://127.0.0.1:8460/', SITE = opt('--site'), WIZ = opt('--wizard');
 const SHOTS = resolve(opt('--shots') || 'feedback-hide-shots'); mkdirSync(SHOTS, { recursive: true });
 const res = []; const check = (w, ok, d = '') => { res.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${w}  ${d}`); };
 const b = await playwright.chromium.launch();
