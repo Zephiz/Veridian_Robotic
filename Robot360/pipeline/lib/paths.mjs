@@ -16,7 +16,16 @@ export const CODE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', 
 const subdirs = d => { try { return readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => join(d, e.name)); } catch { return []; } };
 const roots = process.platform === 'win32' ? 'DEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l => `${l}:\\`).filter(r => existsSync(r)) : [];
 const bases = [join(os.homedir(), 'My Drive'), ...roots.flatMap(r => [join(r, 'My Drive'), ...subdirs(join(r, '.shortcut-targets-by-id')), ...subdirs(join(r, 'Shared drives'))])];
-const FOUND = [...new Set(bases.flatMap(b => [join(b, 'Sync_Workspace', 'Robot360_Data'), join(b, 'Robot360_Data')]))].filter(d => existsSync(d));
+// Legacy (Hafiz, 13 Dec): Robot360 moved to a new app in another repo, which writes its own files into Sync_Workspace.
+// This app's data moved, as is, to Sync_Workspace\Legacy\Robot360_Data. Wherever that exists it is used, also when a
+// saved setting or ROBOT360_DATA still names Sync_Workspace\Robot360_Data, so this app keeps working on its own data and
+// never reads or writes the new app's files. Before the move (no Legacy\Robot360_Data yet) nothing changes.
+export const legacyOf = p => {
+  const m = p && /^(.*[\\/]Sync_Workspace)[\\/]Robot360_Data[\\/]?$/i.exec(p); if (!m) return p;
+  const l = join(m[1], 'Legacy', 'Robot360_Data'); return existsSync(l) ? l : p;
+};
+const FOUND = [...new Set(bases.flatMap(b => [join(b, 'Sync_Workspace', 'Robot360_Data'), join(b, 'Sync_Workspace', 'Legacy', 'Robot360_Data'), join(b, 'Robot360_Data')])
+  .filter(d => existsSync(d)).map(legacyOf))];
 // The same Drive folder can show up twice on one PC (Hafiz's PC, 10 Dec: My Drive mirrored in the home folder, and a
 // second Google account streaming on G: with a shortcut to the same Sync_Workspace). Two copies with the same sessions
 // are one folder: keep the first (the home folder's My Drive comes first), so the wizard doesn't ask which to use.
@@ -28,7 +37,12 @@ export const DATA_CONF = join(CODE_ROOT, 'data_folder.local.json');
 let setting = null; try { setting = JSON.parse(readFileSync(DATA_CONF, 'utf8')).dataRoot || null; } catch { }
 // A folder chosen one level too high (Sync_Workspace instead of Sync_Workspace\Robot360_Data, 8 Dec on a colleague's
 // laptop: its sessions went to Sync_Workspace\sessions where no other laptop looks) means the Robot360_Data inside it.
-export const dataFolderOf = p => p && !/[\\/]Robot360_Data[\\/]?$/i.test(p) && existsSync(join(p, 'Robot360_Data')) ? join(p, 'Robot360_Data') : p;
+// Sync_Workspace picked after the move: its Legacy\Robot360_Data (legacyOf).
+export const dataFolderOf = p => {
+  if (!p) return p;
+  if (!/[\\/]Robot360_Data[\\/]?$/i.test(p)) p = [join(p, 'Robot360_Data'), join(p, 'Legacy', 'Robot360_Data')].find(d => existsSync(d)) || p;
+  return legacyOf(p);
+};
 export const DATA_SETTING = setting;      // as saved on this laptop, before dataFolderOf
 setting = dataFolderOf(setting);
 // where the data folder came from: env | setting | drive (the one found) | choose (several found) | none (not found)

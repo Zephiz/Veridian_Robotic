@@ -22,7 +22,8 @@ How it fits together: docs\HOW_IT_WORKS.md. Robot and camera side: docs\HARDWARE
                          people sent with the Feedback button (Robot360_Data\feedback), and the answers to it
   camera_mount.json      first starting value for the camera fit; after a run the data folder's copy is used
 
-  lib\paths.mjs          where the data folder is (Drive: My Drive\Sync_Workspace\Robot360_Data, or ROBOT360_DATA),
+  lib\paths.mjs          where the data folder is (Drive: My Drive\Sync_Workspace\Legacy\Robot360_Data since 13 Dec, used
+                         even where a setting still names Sync_Workspace\Robot360_Data; or ROBOT360_DATA),
                          and its sessions\ and sites\ folders
   lib\util.mjs           ffmpeg/ffprobe helpers (decode check after every encode), logging, the step cache
                          (re-runs skip finished slow steps), hover-preview thumbnails
@@ -129,6 +130,8 @@ Tests (from the repo folder). Fixtures: ROBOT360_FIXTURES, else <data folder>\fi
                              ROBOT360_DATA=<scratch with sessions/<name>/> node wizard/server.mjs --no-open --port 8399)
   npm run test:safemove      test\safemove.mjs: lib\safemove.mjs with Drive's refusals made up (busy, other drive,
                              copy refused, swap refused, folders); no fixtures, under 1 s
+  node test\legacy-data.mjs  (in test:quick) lib\paths.mjs after the move to Sync_Workspace\Legacy\Robot360_Data: found
+                             there, wins over a new Sync_Workspace\Robot360_Data, old settings follow it; no fixtures, 1 s
   npm run test:navlog        test\navlog-fake.mjs: lib\navlog.mjs against the stand-in robot with a made-up navigation
                              timeline (stop wait, obstacle error, out of range, end); no robot, no fixtures, about 12 s
   test\fake-robot.mjs        a stand-in robot for trying robot360 check without the robot (--host 127.0.0.1);
