@@ -5,6 +5,7 @@ with every change people will notice (in the same pull request), under today's d
 lines after Update & restart, and all of them under "What's new" at the top.
 
 ## 13 Dec 2026
+- Data folder: this app never uses the new Robot360 app's workspace (Sync_Workspace itself, marked .robot360-workspace.json), even if Legacy is renamed or moved. Picking it in the wizard says so. This app marks its own folder (.robot360-legacy.json) so the new app refuses it too.
 - New addresses, so this app and the new Robot360 app never open each other's pages: the wizard is now http://localhost:8477/ (was 8377), 360 viewers 8460-8469 (were 8360-8369), site viewers 8470-8479 (were 8370-8379). After Update & restart the wizard page moves there by itself; a bookmark to 8377 needs changing, and the wizard's remembered steps start fresh once. Phones on the Wi-Fi: open the new ports in the firewall (README, Share on a phone).
 - Wizard and 360 viewer: Site, Compare and Report always open this app's own site viewer.
 - Data folder: this app's sessions, sites, feedback and fixtures moved to Sync_Workspace\Legacy\Robot360_Data on Google Drive. The wizard and viewers find them there by themselves (no setting to change); the new Robot360 app keeps its own files separately.

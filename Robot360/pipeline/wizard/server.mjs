@@ -20,7 +20,7 @@ import { join, dirname, basename, resolve, relative, isAbsolute } from 'node:pat
 import { fileURLToPath } from 'node:url';
 import { readFile as readFileP, copyFile as copyFileP } from 'node:fs/promises';
 import os from 'node:os';
-import { SESSIONS, DATA_ROOT, SITES, MAPS as MAPLIB, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES, dataFolderOf, VIEWER_FILES, workDir, partDir, saveLocalSettings, driveOf, onDriveStream } from '../lib/paths.mjs';
+import { SESSIONS, DATA_ROOT, SITES, MAPS as MAPLIB, DATA_SOURCE, DATA_CONF, DATA_CANDIDATES, dataFolderOf, newAppFolder, VIEWER_FILES, workDir, partDir, saveLocalSettings, driveOf, onDriveStream } from '../lib/paths.mjs';
 import { spacePlan } from '../lib/space.mjs';
 import { saveMap, useMap, listLibrary, acceptAlign, readFloor, floorDir } from '../lib/maplib.mjs';
 import { findStitcher } from '../lib/stitch.mjs';
@@ -1057,6 +1057,7 @@ const actions = {
     const p0 = String(path || '').trim().replace(/^"|"$/g, '');
     if (!p0 || !isAbsolute(p0) || !existsSync(p0) || !statSync(p0).isDirectory()) return { ok: false, error: `Not a folder on this computer: ${p0 || '(empty)'}` };
     const p = dataFolderOf(p0);      // Sync_Workspace picked: its Robot360_Data is meant
+    if (newAppFolder(p)) return { ok: false, error: `${p} is the new Robot360 app's workspace. This app keeps its own data (Sync_Workspace\\Legacy\\Robot360_Data): pick that folder.` };
     saveLocalSettings({ dataRoot: p });     // keeps the temp folder setting
     return { ok: true, out: `Saved for this computer: ${p}${existsSync(join(p, 'sessions')) ? '' : '\n(It has no sessions folder yet: the first session makes one.)'}\n\nPress Quit (top right) and open Capture Wizard.cmd again to use it.` };
   },
