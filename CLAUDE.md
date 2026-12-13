@@ -26,11 +26,12 @@ was sent, the page and what it asks (Hafiz 9 Dec); strike it through once answer
 - Tests: `npm run test:quick` (~10 s), `npm test` (~3 min, run 003 + route2 fixtures), `npm run test:hooks` (guardrails),
   `npm run test:feedback` (no fixtures).
   Fixtures: `ROBOT360_FIXTURES`, else `<data folder>/fixtures/run003`; in the cloud copy them from the Drive folder
-  `Robot360_Data/fixtures` first. Exit code 2 = no fixtures or no ffmpeg. Browser checks: `Robot360/pipeline/README.txt`.
+  `Legacy/Robot360_Data/fixtures` first. Exit code 2 = no fixtures or no ffmpeg. Browser checks: `Robot360/pipeline/README.txt`.
 
 # Where things live
 - Code: this repo only. Data: `ROBOT360_DATA`, else the wizard's setting (`Robot360/data_folder.local.json`), else
-  Google Drive `Sync_Workspace/Robot360_Data` (sessions/, sites/, fixtures/). Resolved in `Robot360/pipeline/lib/paths.mjs`.
+  Google Drive `Sync_Workspace/Legacy/Robot360_Data` (sessions/, sites/, fixtures/; moved there 13 Dec, the new app in
+  another repo writes to Sync_Workspace itself). Resolved in `Robot360/pipeline/lib/paths.mjs`.
 - Insta360 SDK: licensed, never commit, never into Robot360_Data. Shared Drive `Sync_Workspace/Tools/Insta360_SDK`.
 
 # Rules (the hooks in `.claude/settings.json` ask Hafiz before the risky ones; see `.claude/hooks/guard.mjs`)

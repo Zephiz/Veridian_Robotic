@@ -4,6 +4,9 @@ Newest first. One short line per change, in plain words, for the people who use 
 with every change people will notice (in the same pull request), under today's date. The capture wizard shows the new
 lines after Update & restart, and all of them under "What's new" at the top.
 
+## 13 Dec 2026
+- Data folder: this app's sessions, sites, feedback and fixtures moved to Sync_Workspace\Legacy\Robot360_Data on Google Drive. The wizard and viewers find them there by themselves (no setting to change); the new Robot360 app keeps its own files separately.
+
 ## 12 Dec 2026
 - Process: a route run's viewer now starts when the robot reaches point 1, so its walk to point 1 is left out.
 - Process: reprocessing no longer deletes the old 360 video first. The old one stays until the new one is saved, and if Google Drive is busy it tries again; if it still can't, the old viewer keeps working and the message says to close this run's viewers.

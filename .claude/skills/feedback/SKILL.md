@@ -5,7 +5,7 @@ argument-hint: "[list | <item id> | all]"
 ---
 Go through the Feedback items ($ARGUMENTS, default: every open one). Check them at the start of a session and around
 every `git push` (CLAUDE.md; the `push-feedback` hook prints them after a push when the data folder is here), and tell
-Hafiz how many are waiting. They are in `Robot360_Data/feedback/` on Google
+Hafiz how many are waiting. They are in `Legacy/Robot360_Data/feedback/` on Google
 Drive: `<id>.json` (the note, kind, optional typed name, and the context: page, run, video time, mode 360 / Cloud /
 BIM, view direction, a `#view=` link back to that view, browser, window size, the marked region, the code commit),
 `<id>.jpg` (the marked part of the screen), `<id>.a1.jpg`... (snips kept with + on other pages, or pictures attached
@@ -18,9 +18,9 @@ its picture; never commit the pictures.
 1. **Read the open items.**
    - On a computer with Drive and this code: `node Robot360/pipeline/robot360.mjs feedback` (open items, newest
      first), then `robot360 feedback show <id>` for each. Open the picture path it prints with Read.
-   - In a cloud thread: read `C:\Users\hafee\My Drive\Sync_Workspace\Robot360_Data\feedback` on Hafiz's computer
+   - In a cloud thread: read `C:\Users\hafee\My Drive\Sync_Workspace\Legacy\Robot360_Data\feedback` on Hafiz's computer
      (`device_list_dir`, then stage the `.json` and `.jpg` files; the Sync_Workspace folder is approved), or find the
-     `feedback` folder under `Robot360_Data` with the Google Drive connector. An item is open when it has no
+     `feedback` folder under `Legacy/Robot360_Data` with the Google Drive connector. An item is open when it has no
      `<id>.reply.json`, or that file says `"status": "open"`. If neither can be reached, say so in one line and stop.
 2. **Add it to the backlog.** Every item not listed yet gets a line under "From Feedback" in `docs/BACKLOG.md`
    (Hafiz 9 Dec): its id, when it was sent (local time from `context.localTime`), the page, and the note quoted with

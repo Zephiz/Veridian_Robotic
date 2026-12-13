@@ -7,9 +7,9 @@ Get the Robot360 test fixtures ($ARGUMENTS, default run003) and point the tests 
 
 1. Already here? On a laptop with Drive, `<data folder>/fixtures/run003` is found by itself: run `npm run test:quick`.
    If it doesn't say `STOP fixture missing`, you're done.
-2. In the cloud, copy them from Hafiz's computer (the Drive folder `Sync_Workspace\Robot360_Data\fixtures`). This is
+2. In the cloud, copy them from Hafiz's computer (the Drive folder `Sync_Workspace\Legacy\Robot360_Data\fixtures`). This is
    read-only and copies about 125 MB for run003.
-   - `device_list_dir` on `C:\Users\hafee\My Drive\Sync_Workspace\Robot360_Data\fixtures` with `recursive: true`.
+   - `device_list_dir` on `C:\Users\hafee\My Drive\Sync_Workspace\Legacy\Robot360_Data\fixtures` with `recursive: true`.
      If it only shows names, call `device_request_folder_access` once for that exact folder, which is approved for
      this project.
    - `device_stage_files` for every file under `run003/` (and `route2/` if asked). Skip `desktop.ini` and

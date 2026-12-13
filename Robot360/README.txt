@@ -21,7 +21,7 @@ NEW LAPTOP SETUP (to record or process)
      (the wizard drives the X5 over Bluetooth with it; without it, the X5 goes over its Wi-Fi, slower)
   2. git clone https://github.com/Zephiz/Veridian_Robotic  to the Desktop (not inside Google Drive)
   3. Google Drive for desktop, signed in. Add the shared Sync_Workspace folder to My Drive (Add shortcut) if it isn't
-     there. Sessions go to Sync_Workspace\Robot360_Data; the stitcher comes from Sync_Workspace\Tools\Insta360_SDK
+     there. Sessions go to Sync_Workspace\Legacy\Robot360_Data (Sync_Workspace\Robot360_Data before 13 Dec); the stitcher comes from Sync_Workspace\Tools\Insta360_SDK
      (licensed: never into git).
   4. Double-click Capture Wizard.cmd. The top bar shows where sessions are saved; if it says "set the data folder",
      step 1 walks through it once.

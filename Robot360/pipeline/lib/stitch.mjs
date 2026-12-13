@@ -23,7 +23,8 @@ export const DRIVE_SDK = join(os.homedir(), 'My Drive', SDK_REL);
 // Tools folder of the same Sync_Workspace (e.g. G:\.shortcut-targets-by-id\<id>\Sync_Workspace on a laptop that has the
 // shared folder as a shortcut). Then shared-folder shortcuts on every drive letter.
 export function driveSdkRoots() {
-  const ws = [DATA_ROOT, DATA_SETTING].filter(Boolean).flatMap(d => /[\\/]Robot360_Data[\\/]?$/i.test(d) ? [dirname(d)] : [d, dirname(d)]);
+  // Sync_Workspace\Legacy\Robot360_Data (13 Dec): the Tools folder is two levels up.
+  const ws = [DATA_ROOT, DATA_SETTING].filter(Boolean).flatMap(d => /[\\/]Legacy[\\/]Robot360_Data[\\/]?$/i.test(d) ? [dirname(dirname(d))] : /[\\/]Robot360_Data[\\/]?$/i.test(d) ? [dirname(d)] : [d, dirname(d)]);
   const roots = [...ws.map(w => join(w, 'Tools', 'Insta360_SDK')), DRIVE_SDK];
   for (const l of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
     const base = `${l}:\\`; if (!existsSync(base)) continue;
