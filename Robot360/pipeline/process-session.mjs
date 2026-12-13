@@ -55,12 +55,9 @@ function clearOldParts() {
   try { for (const e of readdirSync(PART_DIR)) { const f = join(PART_DIR, e); if (Date.now() - statSync(f).mtimeMs > 30 * 60e3) { rmSync(f, { force: true }); log(`  removed a leftover part of a stopped run: ${e}`); } } } catch { }
 }
 const freeBytes = p => { try { const s = statfsSync(p); return s.bavail * s.bsize; } catch { return null; } };
-const commit = (...files) => {
-  for (const f of files) {
-    rmSync(f, { force: true });
-    try { renameSync(part(f), f); } catch (e) { if (e.code !== 'EXDEV') throw e; copyFileSync(part(f), f); rmSync(part(f)); }
-  }
-};
+// finished outputs into place: the old file stays until the new one is complete beside it, and Drive's busy refusals
+// are tried again (lib/safemove.mjs; 11 Dec a reprocess lost pano_4k.mp4 when Drive said EPERM after the old was deleted)
+const commit = (...files) => { for (const f of files) replaceFile(part(f), f, { onRetry: m => log(`  ${m}`) }); };
 
 async function chooseSession() {
   if (positional[0]) { const p = resolve(positional[0]); if (!existsSync(p)) throw new Error(`No such folder: ${p}`); return p; }
@@ -691,8 +688,7 @@ async function main() {
     const tmpDir = join(PART_DIR, `thumbs_${createHash('sha1').update(thumbsDir).digest('hex').slice(0, 10)}`);
     thumbs = { dir: 'data/thumbs', ...await writeThumbs(pano, tmpDir, { duration: N / fps, label: 'floor-plan hover previews' }) };
     writeJson(join(tmpDir, 'thumbs.json'), thumbs);
-    rmSync(thumbsDir, { recursive: true, force: true });
-    try { renameSync(tmpDir, thumbsDir); } catch (e) { if (e.code !== 'EXDEV') throw e; mkdirSync(thumbsDir, { recursive: true }); for (const n of readdirSync(tmpDir)) copyFileSync(join(tmpDir, n), join(thumbsDir, n)); rmSync(tmpDir, { recursive: true, force: true }); }
+    replaceDir(tmpDir, thumbsDir, { onRetry: m => log(`  ${m}`) });
     steps.mark('thumbs', thumbsKey); log(`  hover previews: ${thumbs.n} pictures (1 per second), all read back OK`);
   }
 

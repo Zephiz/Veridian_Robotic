@@ -99,15 +99,21 @@ try {
   check('front camera time', `cam_t = video_t + ${offC.toFixed(3)} s on the cut (whole: ${offF.toFixed(3)} + ${(cut.c0 / fps).toFixed(3)}); picture check ${dC.toFixed(2)} s (whole: ${dF.toFixed(2)})`,
     Math.abs(offC - offF - cut.c0 / fps) < 1e-6 && Math.abs(dC - dF) < 0.05);
 
-  // ---- a navigation log that says the route ended 12 s before the robot stopped moving (e.g. walked back by hand)
-  const pad = v => String(v).padStart(2, '0'), rt = s => { const d = new Date(Math.round(s) * 1000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
-  const navEnd = mv.last - 12, navFile = join(tmp, 'navstate.jsonl');
-  writeFileSync(navFile, [{ ev: 'start' }, { ev: 'nav', rt: rt(b0 + 2), point: 0, status: 0 }, { ev: 'nav', rt: rt(mv.first - 1), point: 1, status: 3 },
-    { ev: 'nav', rt: rt(b0 + 60), point: 1, status: 4, error: '0x2300', errorName: 'point reached' }, { ev: 'nav', rt: rt(b0 + 61), point: 2, status: 3 },
-    { ev: 'nav', rt: rt(navEnd), point: 2, status: 4, error: '0x2300', errorName: 'point reached' }].map(o => JSON.stringify(o)).join('\n') + '\n');
+  // ---- a navigation log: the robot walks to point 1 first (left out, Hafiz 12 Dec), and the log says the route ended
+  // 12 s before the robot stopped moving (e.g. walked back by hand). The robot's Time field is its local time in
+  // UTC+8 with milliseconds, and its clock is 98 s ahead of the laptop's, whatever this computer's zone is.
+  const ZONE = 8 * 3600, AHEAD = 98, pad = (v, n = 2) => String(v).padStart(n, '0');
+  const rt = s => { const d = new Date(Math.round((s + ZONE) * 1000)); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}.${pad(d.getUTCMilliseconds(), 3)}`; };
+  const line = (s, o) => ({ ev: 'nav', t: s - AHEAD, rt: rt(s), ...o });
+  const navEnd = mv.last - 12, p1 = b0 + 60.437, navFile = join(tmp, 'navstate.jsonl');
+  writeFileSync(navFile, [{ ev: 'start' }, line(b0 + 2, { point: 0, status: 0 }), line(mv.first - 1, { point: 1, status: 3 }),
+    line(p1, { point: 1, status: 0, error: '0x2300', errorName: 'point reached' }), line(b0 + 61, { point: 2, status: 3 }),
+    line(navEnd, { point: 2, status: 0, error: '0x2300', errorName: 'point reached' })].map(o => JSON.stringify(o)).join('\n') + '\n');
   const ns = navSpan(navFile), wn = cutWindow({ samples: S, nav: ns });
-  check('navigation log: start', `${wn.how.start}; route starts ${fmt(Rv(wn.start))} (movement ${fmt(Rv(mv.first))})`, /navigation log/.test(wn.how.start) && Math.abs(wn.start - mv.first) <= 2);
-  check('navigation log: end', `${wn.how.end}; route ends ${fmt(Rv(wn.end))} (log ${fmt(Rv(navEnd))}, movement ${fmt(Rv(mv.last))})`, /navigation log/.test(wn.how.end) && wn.end <= navEnd + 2.01 && wn.end >= navEnd - 2.01);
+  check('navigation log: robot time zone', `UTC${ns.zone.offset >= 0 ? '+' : ''}${ns.zone.offset / 3600} from the ${ns.zone.from} (this computer: ${Intl.DateTimeFormat().resolvedOptions().timeZone})`, ns.zone.offset === ZONE);
+  check('navigation log: start at point 1', `${wn.how.start}; kept from ${fmt(Rv(wn.from))}, point 1 reached ${fmt(Rv(p1))}, robot set off ${fmt(Rv(mv.first - 1))}`,
+    /point 1 reached \(navigation log\)/.test(wn.how.start) && Math.abs(wn.start - p1) < 0.002 && Math.abs(wn.from - (p1 - 1)) < 0.002);
+  check('navigation log: end', `${wn.how.end}; route ends ${fmt(Rv(wn.end))} (log ${fmt(Rv(navEnd))}, movement ${fmt(Rv(mv.last))})`, /navigation log/.test(wn.how.end) && Math.abs(wn.end - navEnd) < 0.002);
   const noNav = navSpan(join(tmp, 'missing.jsonl'));
   check('no navigation log', `navSpan -> ${noNav}; the cut falls back to the movement`, noNav === null);
 } finally { rmSync(tmp, { recursive: true, force: true }); }

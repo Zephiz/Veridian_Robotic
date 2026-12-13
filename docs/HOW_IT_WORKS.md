@@ -91,12 +91,17 @@ row warns but doesn't stop Process.
 2. **Reading the robot map and path.** Occupancy grid and lidar cloud, and the robot path from the on-board recording (`node:sqlite`: Node 22.13+, or 22.5-22.12 with `--experimental-sqlite`, done by itself); checks the path lies on open floor; draws `qa\path.png`.
 3. **Syncing the X5 to the robot.** See [Timing](#timing).
 4. **Getting the stitched 360 export.** Stitches first if `export\` is empty.
-   Then a route run is **cut to the route** (`lib/cut.mjs`): the viewer keeps from 3 s before the robot sets off to
-   5 s after it stops. Start and end come from the wizard's navigation log (`robot\navstate.jsonl`) when there is one,
-   else from the robot's planner path in the on-board recording (`/local_path`, published only while the robot
+   Then a route run is **cut to the route** (`lib/cut.mjs`): the viewer keeps from 1 s before the robot reaches
+   point 1 (its walk to point 1 is left out, Hafiz 12 Dec) to 5 s after the last point, to the millisecond, from the
+   wizard's navigation log (`robot\navstate.jsonl`) when there is one. The robot's Time field is its local time with no
+   zone; its zone comes from the laptop time logged beside it, so processing on a computer in another zone gives the
+   same cut. Without the log: 3 s before the robot sets off to 5 s after it stops, from the robot's planner path in the on-board recording (`/local_path`, published only while the robot
    navigates, so a walk back by hand after the route is left out; 9 Dec run), else from the robot's movement. Only the 4K copy is cut; the export and the originals stay
    whole, and `viewer.json` `masterFrame0` maps paused full-size stills back to the export. `--no-cut` (or
    session.json `"cut": false`) keeps everything; mapping runs are never cut.
+   Every output is put in place with `lib/safemove.mjs`: the old file stays until the new one is complete beside it,
+   and Google Drive's "busy" refusals (EPERM/EBUSY/EACCES) are tried again for 30 s (11 Dec a reprocess lost
+   `pano_4k.mp4` that way). If Drive still refuses, the old file stays and the error says to close this run's viewers.
 5. **Making the 4K playback copy** for the viewer (decode-checked), plus one small picture per second for the
    timeline and floor-plan hover previews (`viewer\data\thumbs`).
 6. **Checking the export starts at the first recorded frame.** Picture motion against the LRV, and sound against the
