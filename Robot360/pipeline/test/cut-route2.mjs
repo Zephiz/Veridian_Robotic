@@ -16,7 +16,7 @@ import { keyframesFromLog, videoWindow } from '../lib/poselog.mjs';
 import { readImu, activity, gyroBias, yawRate } from '../lib/insv.mjs';
 import { fitRobot, xcorrMotion } from '../lib/sync.mjs';
 import { buildTrack, findEvents } from '../lib/track.mjs';
-import { cutWindow, cutFrames, cutInputArgs, navSpan, moveSpan, plannerSpan } from '../lib/cut.mjs';
+import { cutWindow, cutFrames, cutInputArgs, clipFilter, navSpan, moveSpan, plannerSpan } from '../lib/cut.mjs';
 
 const argv = process.argv.slice(2);
 const FIX = argv.find(a => !a.startsWith('--')) || process.env.ROBOT360_FIXTURES_ROUTE2 || join(DATA_ROOT, 'fixtures', 'route2');
@@ -58,11 +58,12 @@ try {
   const R = poses[0].t + fit.D + 0.19;           // what process-session uses before the export start and gyro lag are known
   const total = Math.round(pv.duration * fps), cut = cutFrames(w, { R, fps, frames: total });
   check('cut window', `export ${fmt(cut.c0 / fps)} - ${fmt(cut.c1 / fps)} of ${fmt(pv.duration)} (frames ${cut.c0}-${cut.c1 - 1}); exact start ${fmt(Rv(w.from))}, end ${fmt(Rv(w.to))}`,
-    Math.abs(cut.c0 / fps - Rv(w.from)) < 1 && Math.abs(cut.c1 / fps - Rv(w.to)) < 1 && cut.c0 / fps > 8 && cut.c0 / fps < 12);
+    Math.abs(cut.c0 / fps - Rv(w.from)) < 1 && Math.abs(cut.c1 / fps - Rv(w.to)) < 1 && cut.c0 / fps > 12 && cut.c0 / fps < 15.5);
 
   // ---- the cut video holds exactly frames c0..c1-1 (gray 192x96, as process-session's motion file)
   const F = 192 * 96, vf = ['-map', '0:v:0', '-vf', 'scale=192:96:flags=area,format=gray', '-f', 'rawvideo'];
-  const full = ffBuffer(['-i', PANO2K, ...vf]), part = ffBuffer([...cutInputArgs(cut, fps), '-i', PANO2K, ...vf]);
+  const partVf = ['-map', '0:v:0', '-vf', `${clipFilter(cut)}scale=192:96:flags=area,format=gray`, '-f', 'rawvideo'];
+  const full = ffBuffer(['-i', PANO2K, ...vf]), part = ffBuffer([...cutInputArgs(cut, fps), '-i', PANO2K, ...partVf]);
   const nCut = part.length / F, same = i => full.subarray((cut.c0 + i) * F, (cut.c0 + i + 1) * F).equals(part.subarray(i * F, (i + 1) * F));
   const bad = []; for (let i = 0; i < nCut; i++) if (!same(i)) bad.push(i);
   check('cut video = export frames', `${nCut} frames (expected ${cut.c1 - cut.c0}); ${bad.length ? `${bad.length} differ, first ${bad[0]}` : 'every frame identical to its export frame'}`, nCut === cut.c1 - cut.c0 && !bad.length);
@@ -112,8 +113,9 @@ try {
   const ns = navSpan(navFile), wn = cutWindow({ samples: S, nav: ns });
   check('navigation log: robot time zone', `UTC${ns.zone.offset >= 0 ? '+' : ''}${ns.zone.offset / 3600} from the ${ns.zone.from} (this computer: ${Intl.DateTimeFormat().resolvedOptions().timeZone})`, ns.zone.offset === ZONE);
   check('navigation log: start at point 1', `${wn.how.start}; kept from ${fmt(Rv(wn.from))}, point 1 reached ${fmt(Rv(p1))}, robot set off ${fmt(Rv(mv.first - 1))}`,
-    /point 1 reached \(navigation log\)/.test(wn.how.start) && Math.abs(wn.start - p1) < 0.002 && Math.abs(wn.from - (p1 - 1)) < 0.002);
-  check('navigation log: end', `${wn.how.end}; route ends ${fmt(Rv(wn.end))} (log ${fmt(Rv(navEnd))}, movement ${fmt(Rv(mv.last))})`, /navigation log/.test(wn.how.end) && Math.abs(wn.end - navEnd) < 0.002);
+    /point 1 reached \(navigation log\)/.test(wn.how.start) && Math.abs(wn.start - p1) < 0.002 && Math.abs(wn.from - p1) < 0.002);
+  check('navigation log: end', `${wn.how.end}; route ends ${fmt(Rv(wn.end))} (log ${fmt(Rv(navEnd))}, movement ${fmt(Rv(mv.last))})`,
+    /navigation log/.test(wn.how.end) && Math.abs(wn.end - navEnd) < 0.002 && Math.abs(wn.to - navEnd) < 0.002);
   const noNav = navSpan(join(tmp, 'missing.jsonl'));
   check('no navigation log', `navSpan -> ${noNav}; the cut falls back to the movement`, noNav === null);
 } finally { rmSync(tmp, { recursive: true, force: true }); }

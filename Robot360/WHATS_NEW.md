@@ -4,6 +4,9 @@ Newest first. One short line per change, in plain words, for the people who use 
 with every change people will notice (in the same pull request), under today's date. The capture wizard shows the new
 lines after Update & restart, and all of them under "What's new" at the top.
 
+## 14 Dec 2026
+- Process: route runs now cut to the exact route ends (point 1 reached to last point reached, no margins) with an automatic measured-clock re-cut (`work/cut_clock.json`) and a `Cut ends` check in the QA report, matching the new Robot360 app; also restored the missing `safemove` import in `process-session.mjs`.
+
 ## 13 Dec 2026
 - Data folder: this app never uses the new Robot360 app's workspace (Sync_Workspace itself, marked .robot360-workspace.json), even if Legacy is renamed or moved. Picking it in the wizard says so. This app marks its own folder (.robot360-legacy.json) so the new app refuses it too.
 - New addresses, so this app and the new Robot360 app never open each other's pages: the wizard is now http://localhost:8477/ (was 8377), 360 viewers 8460-8469 (were 8360-8369), site viewers 8470-8479 (were 8370-8379). After Update & restart the wizard page moves there by itself; a bookmark to 8377 needs changing, and the wizard's remembered steps start fresh once. Phones on the Wi-Fi: open the new ports in the firewall (README, Share on a phone).
